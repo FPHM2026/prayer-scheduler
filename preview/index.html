@@ -1681,7 +1681,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-11-25.4";
+const APP_VERSION = "2026-12-01.1";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -4328,7 +4328,11 @@ function renderSlotCard(sl){
   // count of group events, not a first-time/follow-up signal. Same
   // exclusion Completed Sessions already applies.
   const showSessionNum = sessionForHeader && !isGroupAppt(sessionForHeader.apptType);
-  const teamForHeader = teamLabel(sl.team);
+  // A booked slot shows its linked session's team, so each minister's
+  // ✓ (coming) / ✗ (can't make it) shows in the summary (2026-12-01.1:
+  // 2026-11-25.4 removed the body's Team row, which was the only place
+  // these showed; teamLabel() has no marks).
+  const teamForHeader = linked ? ministerNamesOf(linked) : teamLabel(sl.team);
   // The Contacted toggle sits in the summary row so it's usable without
   // expanding the accordion - it's a sibling of the toggle button, not
   // nested inside it (a button can't nest inside another button), placed
@@ -10074,6 +10078,9 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 1, 2026', version: '2026-12-01.1', items: [
+    'Fixed: booked slot cards on Schedule & Planning show the ✓ (coming) or ✗ (can\'t make it) after each minister\'s name again, as in My FPHM. They went missing with the Nov 25 card changes.'
+  ]},
   { date: 'Nov 25, 2026', version: '2026-11-25.4', items: [
     'Changed (phones): the row of tabs is replaced by the name of the tab you\'re on and an "All tabs" button. Tap it to see every tab, tap a tab to go there. Messages shows its unread count on the button. On Schedule & Planning the help sentence is gone and "Add to Waiting List" / "Remove Unused Slots" sit side by side, so your slots show sooner. Tablets and computers are unchanged.',
     'Changed: Prayer Ministers cards no longer have the small on/off, pencil and bin icons beside the name. Open a minister\'s card to find "Edit", "Make inactive" (or "Make active") and "Delete" buttons.',
@@ -10088,9 +10095,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Nov 25, 2026', version: '2026-11-25.1', items: [
     'Changed: on a Pre-Intake card, "Mark link sent" now opens a calendar so you can pick the day you actually sent the intake link (it starts on today; earlier days are fine, future days aren\'t). Tap "Link sent <date>" to change the date, or choose "Mark as not sent" to clear it.'
-  ]},
-  { date: 'Nov 23, 2026', version: '2026-11-23.5', items: [
-    'New: a "Yes/No toggle" answer type for the Session and Intake call notes forms (Settings > Session Notes, open a question, Answer type). It shows as an on/off switch that starts at No; switch it on for Yes. "Show only if" can use it: pick the toggle question and Yes or No. Works in My FPHM too when the Lead writes session notes.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10098,6 +10102,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Nov 23, 2026', version: '2026-11-23.5', items: [
+    'New: a "Yes/No toggle" answer type for the Session and Intake call notes forms (Settings > Session Notes, open a question, Answer type). It shows as an on/off switch that starts at No; switch it on for Yes. "Show only if" can use it: pick the toggle question and Yes or No. Works in My FPHM too when the Lead writes session notes.'
+  ]},
   { date: 'Nov 23, 2026', version: '2026-11-23.4', items: [
     'New: intake call notes. Settings > Session Notes now has two tabs, "Session" (the session notes form, unchanged) and "Intake call", where you set the questions for your notes after the intake call. Open a question and tick "Visible to prayer ministers" if ministers should see that answer; the rest stay with admins. Each question shows "Visible to PMs" or "Admin only".',
     'New: on a Pre-Intake card, tap "Intake call notes" after the call to fill in the form. Once saved, the card shows a green "Call notes saved" tag and the button reads "Intake call notes ✓" (it stays on the card after they move to the Waiting List). Admins see all the answers under "View session notes" and in "Notes from earlier sessions" when writing session notes.',
