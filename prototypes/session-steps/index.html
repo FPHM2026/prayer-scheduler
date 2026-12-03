@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Session Notes Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#474747; --gold:#aa5a3c; --gold-dark:#8a4a30; --gold-tint:#f3e7e0;
+    --primary:#f28a00; --primary-dark:#ce7500; --on-primary:#1a1a1a;
+    --bg:#faf8f4; --card:#fff; --border:#9d8b67; --line:#e2d9c6;
+    --text:#565656; --muted:#636363; --danger:#c0392b; --ok:#2e7d32; --ok-bg:#e9f7ec;
+    --shadow-sm:0 1px 2px rgba(35,28,20,.07),0 1px 1px rgba(35,28,20,.05);
+    --shadow-lg:0 18px 50px rgba(35,28,20,.22);
+    /* category colours */
+    --c-inner:#6b4fa0; --c-physical:#2e7d6b; --c-deliv:#aa5a3c; --c-other:#5f6b7a;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Jost','Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.55;}
+  button{font-family:inherit;font-size:inherit;}
+  h1,h2{font-family:'Playfair Display',Georgia,serif;color:var(--gold-dark);margin:0;}
+  .proto-bar{background:#474747;color:#fff;padding:8px 16px;font-size:14px;text-align:center;}
+  .wrap{max-width:720px;margin:0 auto;padding:16px 16px 120px;}
+  .sess-head{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0;box-shadow:var(--shadow-sm);}
+  .sess-head h1{font-size:22px;}
+  .sess-meta{color:var(--muted);font-size:14px;margin-top:4px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow-sm);}
+  label.q{display:block;font-weight:600;color:var(--navy);margin-bottom:8px;}
+  textarea{width:100%;font:inherit;padding:8px 12px;border:1px solid var(--border);border-radius:6px;min-height:72px;resize:vertical;background:#fff;color:var(--text);}
+  textarea:focus,button:focus-visible,input:focus-visible{outline:3px solid #f2b24d;outline-offset:1px;}
+  .btn{background:var(--primary);color:var(--on-primary);border:none;padding:12px 16px;border-radius:6px;font-weight:700;cursor:pointer;min-height:44px;}
+  .btn:hover{background:var(--primary-dark);}
+  .btn.secondary{background:#fff;border:1px solid var(--navy);color:var(--navy);}
+  .btn.secondary:hover{background:#faf7f1;}
+  .btn.block{width:100%;}
+  .link{background:none;border:none;color:var(--gold-dark);text-decoration:underline;cursor:pointer;padding:8px 4px;min-height:44px;}
+  .link.danger{color:var(--danger);}
+  .section-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:24px 0 8px;}
+  .section-title h2{font-size:19px;}
+  .count{color:var(--muted);font-size:14px;}
+  .empty{border:2px dashed var(--line);border-radius:10px;padding:24px 16px;text-align:center;color:var(--muted);margin-bottom:16px;}
+
+  /* step cards */
+  .step{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--cat,#999);border-radius:10px;padding:16px;margin-bottom:8px;box-shadow:var(--shadow-sm);}
+  .step-num{flex:0 0 32px;height:32px;border-radius:50%;background:var(--cat,#999);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;}
+  .step-body{flex:1;min-width:0;}
+  .step-cat{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cat,#999);}
+  .step-seq{font-size:18px;font-weight:600;color:var(--navy);}
+  .step-detail{font-size:14px;margin-top:4px;}
+  .step-detail .tag{display:inline-block;padding:0 8px;border-radius:10px;background:var(--gold-tint);color:var(--gold-dark);font-weight:600;font-size:13px;margin-right:4px;}
+  .step-detail .tag.yes{background:var(--ok-bg);color:var(--ok);}
+  .step-notes{white-space:pre-wrap;margin-top:4px;font-size:15px;}
+  .step-actions{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:4px;}
+  .cat-inner{--cat:var(--c-inner);} .cat-physical{--cat:var(--c-physical);} .cat-deliverance{--cat:var(--c-deliv);} .cat-other{--cat:var(--c-other);}
+
+  .bottom-bar{position:fixed;left:0;right:0;bottom:0;background:rgba(250,248,244,.97);border-top:1px solid var(--line);padding:12px 16px;box-shadow:0 -4px 16px rgba(35,28,20,.08);}
+  .bottom-bar .inner{max-width:720px;margin:0 auto;display:flex;gap:8px;}
+  .bottom-bar .btn{flex:1;}
+
+  /* sheet */
+  .sheet-bg{position:fixed;inset:0;background:rgba(30,25,20,.45);display:none;align-items:flex-end;justify-content:center;z-index:50;}
+  .sheet-bg.open{display:flex;}
+  .sheet{background:#fff;width:100%;max-width:720px;max-height:92dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 24px;box-shadow:var(--shadow-lg);animation:up .22s ease;}
+  @keyframes up{from{transform:translateY(40px);opacity:.4;}to{transform:none;opacity:1;}}
+  .sheet-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .sheet-head h2{flex:1;font-size:20px;}
+  .crumb{font-size:14px;color:var(--muted);margin-bottom:16px;}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .choice{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff;border:2px solid var(--line);border-left:6px solid var(--cat,var(--border));border-radius:10px;padding:12px 16px;cursor:pointer;min-height:64px;color:var(--navy);}
+  .choice:hover{border-color:var(--cat,var(--border));background:#fdfbf7;}
+  .choice b{font-size:17px;}
+  .choice small{color:var(--muted);font-size:13px;}
+  .seq-list{display:flex;flex-direction:column;gap:8px;}
+  .seq-list .choice{min-height:52px;flex-direction:row;align-items:center;justify-content:space-between;}
+  .used{font-size:12px;color:var(--muted);font-weight:500;}
+  .seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .seg button{flex:1 1 auto;min-height:44px;padding:8px 12px;border:1px solid var(--border);background:#fff;border-radius:6px;color:var(--navy);cursor:pointer;}
+  .seg button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy);}
+  input[type=text]{width:100%;font:inherit;padding:8px 12px;border:1px solid var(--border);border-radius:6px;min-height:44px;}
+  .guess{font-size:12px;font-weight:600;color:#7a5a00;background:#fff4d6;border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:middle;}
+  .sheet-foot{display:flex;gap:8px;margin-top:16px;}
+  .sheet-foot .btn{flex:1;}
+
+  /* saved view */
+  .saved .need{white-space:pre-wrap;}
+  pre{background:#f4f1ea;border-radius:8px;padding:12px;font-size:12px;overflow:auto;}
+  @media (max-width:480px){ .choices{grid-template-columns:1fr;} .sess-head h1{font-size:20px;} }
+</style>
+</head>
+<body>
+<div class="proto-bar">Prototype only. Nothing here is saved to SharePoint. Reload to start again.</div>
+<div class="wrap" id="app"></div>
+
+<div class="sheet-bg" id="sheetBg" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<script>
+// ---- Placeholder lists: Andrew to supply the real sequences per category ----
+const CATEGORIES = [
+  { id:'inner',       name:'Inner healing',    hint:'Wounds, memories, lies believed' },
+  { id:'physical',    name:'Physical healing', hint:'Body, illness, pain' },
+  { id:'deliverance', name:'Deliverance',      hint:'Spiritual oppression' },
+  { id:'other',       name:'Other',            hint:'Anything else' }
+];
+const SEQUENCES = {
+  inner:       ['Forgiveness','Listening prayer','Healing a memory','Breaking agreements with lies','Generational healing'],
+  physical:    ['Prayer for healing','Speaking to the body','Forgiveness','Listening prayer'],
+  deliverance: ['Renouncing and breaking ties','Closing doors','Casting out','Generational healing'],
+  other:       ['Blessing','Impartation','Listening prayer']
+};
+const EFFECTS = ['Yes','Some','No','Not sure'];
+
+const state = { need:'', steps:[], saved:false };
+let draft = null; // step being added/edited: {editIndex, page, cat, seq, effect, notes}
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const catOf = id => CATEGORIES.find(c => c.id === id);
+
+function render(){
+  if (state.saved) return renderSaved();
+  const steps = state.steps.map((s,i) => stepCard(s,i)).join('');
+  $('#app').innerHTML = `
+    <div class="sess-head">
+      <h1>Session notes</h1>
+      <div class="sess-meta">Jane Sample · Session #2 · Tue, Dec 9, 2026, 7:00 PM<br>Team: Peter B. (Lead), Mary S.</div>
+    </div>
+    <div class="card">
+      <label class="q" for="need">Chief prayer need</label>
+      <textarea id="need" placeholder="What did they come for prayer about?">${esc(state.need)}</textarea>
+    </div>
+    <div class="section-title"><h2>Steps</h2><span class="count">${state.steps.length ? state.steps.length + (state.steps.length===1?' step':' steps') : ''}</span></div>
+    ${steps || `<div class="empty">No steps yet. Tap <b>Add step</b> each time you move into a new part of the session.</div>`}
+    <button class="btn secondary block" onclick="openAdd()">+ Add step</button>
+    <div class="bottom-bar"><div class="inner">
+      <button class="btn" onclick="saveNotes()">Save notes</button>
+    </div></div>`;
+  $('#need').addEventListener('input', e => state.need = e.target.value);
+}
+
+function stepCard(s, i, readOnly){
+  const c = catOf(s.cat);
+  const effect = s.effect ? `<span class="tag ${s.effect==='Yes'?'yes':''}">Effect: ${esc(s.effect)}</span>` : '';
+  return `<div class="step cat-${s.cat}">
+    <div class="step-num" aria-hidden="true">${i+1}</div>
+    <div class="step-body">
+      <div class="step-cat">${esc(c.name)}</div>
+      <div class="step-seq">${esc(s.seq)}</div>
+      ${effect ? `<div class="step-detail">${effect}</div>` : ''}
+      ${s.notes ? `<div class="step-notes">${esc(s.notes)}</div>` : ''}
+      ${readOnly ? '' : `<div class="step-actions">
+        <button class="link" onclick="openEdit(${i})">Edit</button>
+        ${i>0 ? `<button class="link" onclick="move(${i},-1)">Move up</button>` : ''}
+        ${i<state.steps.length-1 ? `<button class="link" onclick="move(${i},1)">Move down</button>` : ''}
+        <button class="link danger" onclick="removeStep(${i})">Remove</button>
+      </div>`}
+    </div>
+  </div>`;
+}
+
+// ---- Add / edit step sheet: 1 category → 2 sequence → 3 details ----
+function openAdd(){ draft = { editIndex:null, page:1, cat:null, seq:null, effect:null, notes:'' }; renderSheet(); openSheet(); }
+function openEdit(i){ const s = state.steps[i]; draft = { editIndex:i, page:3, ...s }; renderSheet(); openSheet(); }
+function openSheet(){ $('#sheetBg').classList.add('open'); document.body.style.overflow='hidden'; }
+function closeSheet(){ $('#sheetBg').classList.remove('open'); document.body.style.overflow=''; draft=null; }
+
+function renderSheet(){
+  const n = draft.editIndex === null ? state.steps.length + 1 : draft.editIndex + 1;
+  const c = draft.cat && catOf(draft.cat);
+  let body = '';
+  if (draft.page === 1){
+    body = `<div class="crumb">What kind of ministry is this step?</div>
+      <div class="choices">${CATEGORIES.map(k => `
+        <button class="choice cat-${k.id}" onclick="pickCat('${k.id}')"><b>${k.name}</b><small>${k.hint}</small></button>`).join('')}
+      </div>`;
+  } else if (draft.page === 2){
+    const usedCounts = {};
+    state.steps.forEach(s => { if (s.cat===draft.cat) usedCounts[s.seq] = (usedCounts[s.seq]||0)+1; });
+    body = `<div class="crumb"><span class="step-cat cat-${c.id}">${c.name}</span> · Which sequence?</div>
+      <div class="seq-list">${SEQUENCES[draft.cat].map(q => `
+        <button class="choice cat-${c.id}" onclick="pickSeq(this.dataset.v)" data-v="${esc(q)}"><b>${esc(q)}</b>${usedCounts[q]?`<span class="used">used ${usedCounts[q]}× already</span>`:''}</button>`).join('')}
+        <div class="card" style="margin:8px 0 0">
+          <label class="q" for="seqOther">Something else</label>
+          <div style="display:flex;gap:8px"><input type="text" id="seqOther" placeholder="Type the sequence name"><button class="btn secondary" onclick="pickSeq($('#seqOther').value.trim())">Use</button></div>
+        </div>
+      </div>
+      <div class="sheet-foot"><button class="btn secondary" onclick="draft.page=1;renderSheet()">Back</button></div>`;
+  } else {
+    body = `<div class="crumb"><span class="step-cat cat-${c.id}">${c.name}</span> · <b>${esc(draft.seq)}</b>
+        <button class="link" onclick="draft.page=2;renderSheet()">Change</button></div>
+      <label class="q">Was there an effect? <span class="guess">my guess, confirm</span></label>
+      <div class="seg" role="group">${EFFECTS.map(e => `<button aria-pressed="${draft.effect===e}" onclick="draft.effect=draft.effect==='${e}'?null:'${e}';renderSheet()">${e}</button>`).join('')}</div>
+      <label class="q" for="stepNotes">Notes for this step <span class="guess">my guess, confirm</span></label>
+      <textarea id="stepNotes" placeholder="What happened, what the Lord showed, anything to follow up">${esc(draft.notes)}</textarea>
+      <div class="sheet-foot">
+        <button class="btn secondary" onclick="closeSheet()">Cancel</button>
+        <button class="btn" onclick="commitStep()">${draft.editIndex===null?'Add this step':'Save step'}</button>
+      </div>`;
+  }
+  $('#sheet').innerHTML = `<div class="sheet-head"><h2 id="sheetTitle">${draft.editIndex===null?'Add step':'Edit step'} ${n}</h2>
+    <button class="link" onclick="closeSheet()" aria-label="Close">Close</button></div>${body}`;
+  const ta = $('#stepNotes'); if (ta) ta.addEventListener('input', e => draft.notes = e.target.value);
+}
+function pickCat(id){ if (draft.cat !== id) draft.seq = null; draft.cat = id; draft.page = 2; renderSheet(); }
+function pickSeq(v){ if (!v) return; draft.seq = v; draft.page = 3; renderSheet(); }
+function commitStep(){
+  const s = { cat:draft.cat, seq:draft.seq, effect:draft.effect, notes:(draft.notes||'').trim() };
+  if (draft.editIndex === null) state.steps.push(s); else state.steps[draft.editIndex] = s;
+  closeSheet(); render();
+}
+function move(i,d){ const a = state.steps; [a[i],a[i+d]] = [a[i+d],a[i]]; render(); }
+function removeStep(i){ if (confirm('Remove step ' + (i+1) + '?')) { state.steps.splice(i,1); render(); } }
+document.addEventListener('keydown', e => { if (e.key==='Escape' && draft) closeSheet(); });
+
+// ---- Saved view: what earlier-notes / My FPHM would show ----
+function saveNotes(){ state.saved = true; render(); window.scrollTo(0,0); }
+function renderSaved(){
+  const totals = {};
+  state.steps.forEach(s => totals[s.cat] = (totals[s.cat]||0)+1);
+  $('#app').innerHTML = `
+    <div class="sess-head saved">
+      <h1>Notes saved</h1>
+      <div class="sess-meta">This is roughly how the notes would read later (earlier notes, My FPHM).</div>
+    </div>
+    <div class="card"><label class="q">Chief prayer need</label><div class="need">${esc(state.need) || '<i>Not entered</i>'}</div></div>
+    <div class="card"><label class="q">Ministry used</label>${CATEGORIES.filter(c=>totals[c.id]).map(c=>`<span class="step-detail"><span class="tag">${c.name}: ${totals[c.id]}</span></span>`).join(' ') || '<i>No steps</i>'}</div>
+    ${state.steps.map((s,i)=>stepCard(s,i,true)).join('')}
+    <details class="card"><summary>Technical: the saved record</summary><pre>${esc(JSON.stringify({ type:'FPHMSessionNotes', formVersion:2, need:state.need, steps:state.steps }, null, 2))}</pre></details>
+    <button class="btn secondary block" onclick="state.saved=false;render()">Back to editing</button>`;
+}
+render();
+</script>
+</body>
+</html>
