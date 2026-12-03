@@ -97,6 +97,14 @@
   .seg.sm{margin-bottom:0;flex-wrap:nowrap;} .seg.sm button{flex:1;}
   .sp-list{margin:8px 0 0;padding-left:20px;font-size:15px;}
   .sp-list li{margin-bottom:4px;} .sp-bits{color:var(--muted);font-size:14px;}
+  .ih-block{border:1px solid var(--line);border-left:4px solid var(--c-inner);border-radius:8px;padding:12px;margin:0 0 8px 24px;background:#f7f4fb;}
+  .ih-block .sp-field{margin-top:8px;} .ih-li .tag{margin-left:8px;}
+  .ih-block textarea{min-height:56px;}
+  .seg.seg-wrap button{flex:1 1 auto;}
+  .ground-btn{background:var(--c-inner);color:#fff;margin:-4px 0 8px;}
+  .ground-btn:hover{background:#563e83;}
+  .ih-li{list-style:none;margin-left:-4px;padding-left:8px;border-left:3px solid var(--c-inner);}
+  @media (max-width:560px){ .ih-block{margin-left:12px;} }
   .errline{color:var(--danger);font-weight:600;min-height:1.2em;margin-top:8px;}
   @media (max-width:560px){ .sp-grid{grid-template-columns:1fr;} }
 
@@ -193,9 +201,14 @@ function stepCard(s, i, readOnly){
 
 function delivSummary(d){
   d = d || {};
-  const sp = (d.respond==='Yes' ? d.spirits||[] : []);
-  const removed = sp.filter(x=>x.removed==='Yes').length;
-  const lines = sp.map(x => {
+  const all = (d.respond==='Yes' ? d.spirits||[] : []);
+  const sp = all.filter(x => x.kind!=='inner');
+  const key = x => (x.name||'').trim().toLowerCase() || Math.random();
+  const nSpirits = new Set(sp.map(key)).size;
+  const removed = new Set(sp.filter(x=>x.removed==='Yes').map(key)).size;
+  const lines = all.map(x => {
+    if (x.kind==='inner') return `<li class="ih-li"><span class="step-cat cat-inner">Inner healing</span> for the ground of <b>${esc(x.forName||'this spirit')}</b>: ${esc(x.seq||'—')}
+      ${x.effect?`<span class="tag ${x.effect==='Yes'?'yes':''}">Effect: ${esc(x.effect)}</span>`:''}${x.notes?`<div class="sp-bits">${esc(x.notes)}</div>`:''}</li>`;
     const bits = [x.func, x.underlings!=='' && x.underlings!=null ? x.underlings+' underlings' : '',
       x.ground==='Yes' ? 'Ground'+(x.groundDetails?': '+x.groundDetails:'') : '',
       x.leader==='Yes' ? 'Leader'+(x.leaderDetails?': '+x.leaderDetails:'') : '',
@@ -204,7 +217,7 @@ function delivSummary(d){
     return `<li><b>${esc(x.name||'Unnamed spirit')}</b> ${tag}${bits.length?`<div class="sp-bits">${esc(bits.join(' · '))}</div>`:''}</li>`;
   }).join('');
   return `<div class="step-seq">Tested for spirits: ${esc(d.test||'—')}</div>
-    <div class="step-detail">Evil spirits responded: <b>${esc(d.respond||'—')}</b>${sp.length?` · ${sp.length} spirit${sp.length>1?'s':''}, ${removed} removed`:''}</div>
+    <div class="step-detail">Evil spirits responded: <b>${esc(d.respond||'—')}</b>${nSpirits?` · ${nSpirits} spirit${nSpirits>1?'s':''}, ${removed} removed`:''}</div>
     ${lines?`<ul class="sp-list">${lines}</ul>`:''}`;
 }
 
@@ -240,7 +253,7 @@ function renderSheet(){
     const radio = (key, opts) => `<div class="seg" role="group">${opts.map(o => `<button aria-pressed="${d[key]===o}" onclick="setDeliv('${key}',this.dataset.v)" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
     const spirits = d.respond==='Yes' ? `
       <label class="q">Spirit inventory <span class="req">required</span></label>
-      ${d.spirits.map((x,i) => spiritCard(x,i)).join('')}
+      ${d.spirits.map((x,i) => x.kind==='inner' ? innerCard(x,i) : spiritCard(x,i)).join('')}
       <button class="btn secondary block" onclick="addSpirit()">+ Add spirit</button>` : '';
     body = `<div class="crumb"><span class="step-cat cat-deliverance">Deliverance</span> · <button class="link" style="min-height:0;padding:0" onclick="draft.page=1;renderSheet()">Change category</button></div>
       <label class="q">Did you test for spirits? <span class="req">required</span></label>${radio('test', DELIV_TEST)}
@@ -281,10 +294,40 @@ function spiritCard(x, i){
     return `<label class="sp-field ${col.type==='number'?'':'sp-wide'}"><span class="sp-label">${esc(col.label)}</span>
       <input type="${col.type==='number'?'number':'text'}" ${col.type==='number'?'inputmode="numeric" min="0"':''} data-sp="${i}.${col.id}" value="${esc(x[col.id])}"></label>`;
   };
-  return `<div class="spirit"><div class="spirit-head"><b>Spirit ${i+1}</b>
-      ${draft.deliv.spirits.length>1?`<button class="link danger" onclick="removeSpirit(${i})">Remove row</button>`:''}</div>
-    <div class="sp-grid">${SPIRIT_COLS.map(field).join('')}</div></div>`;
+  const list = draft.deliv.spirits, nextIsInner = list[i+1] && list[i+1].kind==='inner';
+  const num = list.slice(0,i+1).filter(e=>e.kind!=='inner').length;
+  const groundBtn = x.ground==='Yes' && !nextIsInner
+    ? `<button class="btn ground-btn block" onclick="addGroundHealing(${i})">+ Deal with the ground: add inner healing</button>` : '';
+  return `<div class="spirit"><div class="spirit-head"><b>Spirit ${num}${x.name?': '+esc(x.name):''}</b>
+      ${list.length>1?`<button class="link danger" onclick="removeSpirit(${i})">Remove row</button>`:''}</div>
+    <div class="sp-grid">${SPIRIT_COLS.map(field).join('')}</div></div>${groundBtn}`;
 }
+function innerCard(x, i){
+  const list = draft.deliv.spirits, next = list[i+1];
+  const seqs = SEQUENCES.inner;
+  const backBtn = !(next && next.kind!=='inner')
+    ? `<button class="btn secondary block" onclick="backToSpirit(${i})">+ Back to ${esc(x.forName||'the spirit')}: add their row again</button>` : '';
+  return `<div class="ih-block cat-inner">
+    <div class="spirit-head"><b><span class="step-cat cat-inner">Inner healing</span> for the ground of ${esc(x.forName||'this spirit')}</b>
+      <button class="link danger" onclick="removeSpirit(${i})">Remove</button></div>
+    <span class="sp-label">Which sequence?</span>
+    <div class="seg seg-wrap" role="group">${seqs.map(q=>`<button aria-pressed="${x.seq===q}" onclick="setSpirit(${i},'seq',this.dataset.v)" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <label class="sp-field"><span class="sp-label">Or something else</span><input type="text" data-sp="${i}.seqOther" value="${esc(x.seqOther ?? (x.seq && !seqs.includes(x.seq) ? x.seq : ''))}" placeholder="Type the sequence name"></label>
+    <span class="sp-label" style="display:block;margin-top:8px">Was there an effect?</span>
+    <div class="seg" role="group">${EFFECTS.map(e=>`<button aria-pressed="${x.effect===e}" onclick="setSpirit(${i},'effect','${e}')">${e}</button>`).join('')}</div>
+    <label class="sp-field"><span class="sp-label">Notes</span><textarea data-sp="${i}.notes" style="min-height:56px">${esc(x.notes)}</textarea></label>
+  </div>${backBtn}`;
+}
+function addGroundHealing(i){ keepScroll(() => {
+  const sp = draft.deliv.spirits[i];
+  draft.deliv.spirits.splice(i+1, 0, { kind:'inner', forName: sp.name.trim(), seq:null, seqOther:'', effect:null, notes:'' });
+}); }
+function backToSpirit(i){ keepScroll(() => {
+  const ih = draft.deliv.spirits[i];
+  // copy name + function from the spirit this healing was for; ground starts blank
+  const src = [...draft.deliv.spirits.slice(0,i)].reverse().find(e => e.kind!=='inner') || {};
+  draft.deliv.spirits.splice(i+1, 0, { ...newSpirit(), name: src.name||ih.forName||'', func: src.func||'' });
+}); }
 function keepScroll(fn){ const sh = $('#sheet'), y = sh.scrollTop; fn(); renderSheet(); sh.scrollTop = y; }
 function setDeliv(k, v){ keepScroll(() => {
   draft.deliv[k] = v;
@@ -307,9 +350,11 @@ function commitStep(){
     const d = draft.deliv, err = $('#delivErr');
     const msg = !d.test ? 'Please answer "Did you test for spirits?"'
       : !d.respond ? 'Please answer "Did evil spirits respond?"'
-      : d.respond==='Yes' && !d.spirits.some(x=>x.name.trim()) ? 'Please name at least one spirit in the inventory.' : '';
+      : d.respond==='Yes' && !d.spirits.some(x=>x.kind!=='inner' && x.name.trim()) ? 'Please name at least one spirit in the inventory.' : '';
     if (msg){ err.textContent = msg; return; }
-    const spirits = d.respond==='Yes' ? d.spirits.filter(x => Object.entries(x).some(([k,v]) => v!==null && String(v).trim()!=='')) : [];
+    const spirits = d.respond!=='Yes' ? [] : d.spirits
+      .map(x => x.kind==='inner' ? { kind:'inner', forName:x.forName, seq:(x.seqOther||'').trim() || x.seq, effect:x.effect, notes:(x.notes||'').trim() } : x)
+      .filter(x => x.kind==='inner' ? x.seq || x.notes : Object.entries(x).some(([k,v]) => v!==null && String(v).trim()!==''));
     s = { cat:'deliverance', deliv:{ test:d.test, respond:d.respond, spirits }, notes:(draft.notes||'').trim() };
   } else s = { cat:draft.cat, seq:draft.seq, effect:draft.effect, notes:(draft.notes||'').trim() };
   if (draft.editIndex === null) state.steps.push(s); else state.steps[draft.editIndex] = s;
