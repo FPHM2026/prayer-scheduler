@@ -299,13 +299,14 @@ function delivSummary(d){
              : d.test==='Addressed by name' ? 'Addressed by name' + (d.testName ? ': ' + d.testName : '') : '—';
   const lines = sp.map(x => {
     const bits = [];
+    if (x.underlings) bits.push('Underlings: ' + (x.underlings==='Yes' ? (x.howMany || 'Yes') : 'No'));
     if (x.func) bits.push('Function: ' + x.func);
-    if (x.underlings==='Yes') bits.push('Underlings: ' + (x.howMany || 'yes'));
-    if (x.leader==='Yes') bits.push('Leader above: ' + (x.leaderName || 'yes'));
-    if (x.ground==='Yes') bits.push('Ground: ' + ([...x.groundWhy, x.groundDetails].filter(Boolean).join(', ') || 'yes'));
+    if (x.leader) bits.push('Leader: ' + (x.leader==='Yes' ? (x.leaderName || 'Yes') : 'No'));
+    if (x.ground) bits.push('Ground: ' + (x.ground==='Yes' ? ([...x.groundWhy, x.groundDetails].filter(Boolean).join(', ') || 'Yes') : 'No'));
     if (x.ground==='Yes' && x.deal==='No') bits.push('Ground not dealt with' + (x.dealDetails ? ': ' + x.dealDetails : ''));
-    if (x.manif==='Yes') bits.push('Manifestations' + (x.manifDetails ? ': ' + x.manifDetails : ''));
-    const tag = x.removed==='Yes' ? '<span class="tag yes">Removed</span>' : x.removed==='No' ? '<span class="tag">Not removed</span>' : '';
+    if (x.manif) bits.push('Manifestations: ' + (x.manif==='Yes' ? (x.manifDetails || 'Yes') : 'No'));
+    if (x.removed) bits.push('Removed: ' + x.removed);
+    const tag = '';
     const ih = x.ground==='Yes' && x.deal==='Yes' ? ihLines(x.ih) : '';
     return `<li><b>${esc(x.name||'Unnamed spirit')}</b> ${tag}${bits.length?`<div class="sp-bits">${esc(bits.join(' · '))}</div>`:''}
       ${ih ? `<div class="sp-bits" style="margin-top:4px"><span class="step-cat cat-inner">Inner healing for the ground</span></div><ul class="sp-list" style="margin-top:4px">${ih}</ul>` : ''}</li>`;
