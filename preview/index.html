@@ -771,6 +771,10 @@
   .tag.linksent{background:var(--ok-bg);color:var(--ok);}
   .tag.pmvis{background:var(--ok-bg);color:var(--ok);}
   .tag.adminonly{background:#f1ede4;color:var(--muted);}
+  .tag.reports{background:var(--navy);color:#fff;}
+  .locked-list{margin:4px 0 0;padding-left:20px;}
+  .report-setup{margin:0 0 16px;}
+  .report-setup h3{margin:0 0 8px;}
   .qlabel .tag{margin-left:4px;vertical-align:middle;}
   .flag-btn{color:var(--muted);}
   .flag-btn.active{color:var(--primary);}
@@ -1235,6 +1239,7 @@
       </div>
       <p class="errbox" role="alert" id="formEditorMsg" hidden></p>
       </div>
+      <div id="formEditorReports" hidden></div>
       <div id="formEditorIntro"></div>
       <div id="formEditorSections"></div>
       <div class="toolbar" style="margin-top:16px;">
@@ -1681,7 +1686,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-08.1";
+const APP_VERSION = "2026-12-08.2";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7537,6 +7542,7 @@ function renderFormEditor(){
   const box = $('#formEditorSections');
   if(!box) return;
   if(activeEditor==='intake') renderFormEditorIntro();
+  renderFormEditorReports();
   if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
   const opened = openState(box);
   box.innerHTML = D().SECTIONS.map((sec,sIdx)=>`<div class="ed-section">${renderSectionEditor(sec,sIdx,opened)}</div>`).join('');
@@ -7618,6 +7624,73 @@ function editorGroupRow(key, avatarText, name, countLabel, summaryHtml, bodyHtml
   </div>`;
 }
 
+// Questions used by reports (Peter's prayer-type report spec, 2026-12-07).
+// A question with locked:true can't be deleted, given another answer type,
+// or have its choices (or grid rows/columns) changed in the editor; its text
+// can still be edited and it can be moved. reportKey says which report data
+// it is: 'request' = the intake call's "what prayer was asked for" ticks.
+const REPORT_REQUEST_KEY = 'request';
+const UNSURE_OPTION = 'Unsure / not discussed';
+function isLockedQ(q){ return !!(q && q.locked); }
+function lockedAt(sIdx, qIdx){ const q = D().SECTIONS[sIdx].questions[qIdx]; return isLockedQ(q) ? q : null; }
+function lockedRefuse(){ notifyError("This question is used by reports, so it can't be deleted, given another answer type or have its choices changed."); }
+function reportsTagHtml(q){ return isLockedQ(q) ? ' <span class="tag reports">Used by reports</span>' : ''; }
+// Locked questions in the last saved copy that the draft removed or changed.
+function lockedProblems(draft){
+  const saved = activeEditor==='call' ? callSchema : activeEditor==='notes' ? notesSchema : null;
+  if(!saved || !Array.isArray(saved.SECTIONS)) return [];
+  const flat = sc => { const m = new Map(); (sc.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>m.set(q.id,q))); return m; };
+  const now = flat(draft), same = (a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]), out = [];
+  flat(saved).forEach((q,id)=>{
+    if(!q.locked) return;
+    const d = now.get(id);
+    if(!d || !d.locked || d.type!==q.type || !same(d.options,q.options) || !same(d.rows,q.rows) || !same(d.columns,q.columns)) out.push(`"${q.label}"`);
+  });
+  return out;
+}
+// Intake call editor: until a question is marked as the request question,
+// a card offers to mark one (tick-box questions only), guessing the one whose
+// choices mention inner healing, physical healing and deliverance.
+function reportRequestCandidates(){
+  const out = [];
+  D().SECTIONS.forEach((sec,si)=>(sec.questions||[]).forEach((q,qi)=>{
+    if(q.type==='checkboxes' || (q.type==='choicegrid' && (q.columns||[]).length===1 && !q.rowsFrom)) out.push({ si, qi, q });
+  }));
+  return out;
+}
+function renderFormEditorReports(){
+  const box = $('#formEditorReports');
+  if(!box) return;
+  const hide = () => { box.hidden = true; box.innerHTML = ''; };
+  if(activeEditor!=='call' || !D()) return hide();
+  const all = []; D().SECTIONS.forEach(s=>(s.questions||[]).forEach(q=>all.push(q)));
+  if(all.some(q=>q.reportKey===REPORT_REQUEST_KEY)) return hide();
+  const cands = reportRequestCandidates();
+  const listOf = q => q.type==='checkboxes' ? (q.options||[]) : (q.rows||[]);
+  const guess = cands.find(c=>{ const t = listOf(c.q).join(' ').toLowerCase(); return t.includes('inner') && t.includes('physical') && t.includes('deliverance'); });
+  box.hidden = false;
+  box.innerHTML = `<div class="card report-setup">
+    <h3>Reports: the prayer asked for</h3>
+    <p class="helptext">Choose the question where you tick what prayer the person asked for on the intake call (inner healing, physical healing, deliverance). Reports will use it, so it gets locked: it can't be deleted and its choices can't be changed by accident. It also gets an "${escapeHtml(UNSURE_OPTION)}" choice and needs at least one tick. Then press Save changes.</p>
+    ${cands.length ? `<div class="field"><label for="reportReqPick">Question</label>
+      <select id="reportReqPick">${cands.map(c=>`<option value="${c.si}:${c.qi}" ${c===guess?'selected':''}>${escapeHtml(c.q.label||c.q.id)} (${escapeHtml(listOf(c.q).join(', '))})</option>`).join('')}</select></div>
+      <div class="toolbar"><button type="button" class="btn" onclick="useForReports()">Use for reports</button></div>`
+    : `<p class="helptext"><strong>There's no tick-box question in this form yet.</strong> Add one with the answer type "Checkboxes" and the choices Inner healing, Physical healing and Deliverance, then come back here.</p>`}
+  </div>`;
+}
+window.useForReports = function(){
+  const pick = $('#reportReqPick');
+  if(!pick || !pick.value) return;
+  const [si, qi] = pick.value.split(':').map(Number);
+  const q = D().SECTIONS[si].questions[qi];
+  const list = q.type==='checkboxes' ? 'options' : 'rows';
+  if(!Array.isArray(q[list])) q[list] = [];
+  if(!q[list].some(o=>String(o).trim().toLowerCase()===UNSURE_OPTION.toLowerCase())) q[list].push(UNSURE_OPTION);
+  if(q.type==='choicegrid') delete q.limitPerColumn;   // one column limited to one tick would allow only one
+  q.locked = true; q.reportKey = REPORT_REQUEST_KEY; q.required = true;
+  markSchemaDirty();
+  renderFormEditor();
+};
 // Session Notes only: "Only on the recipient's first session" (2026-11-23).
 // Intake call notes only: whether ministers see this answer in My FPHM.
 function pmVisibleToggleHtml(sIdx, qIdx, q){
@@ -7656,7 +7729,7 @@ function renderSectionEditor(sec, sIdx, opened){
   const actions = `
     <button class="icon-btn icon-btn-lg" title="Move up" onclick="moveSection(${sIdx},-1)" ${sIdx===0?'disabled':''}>${ICONS.arrowUp}</button>
     <button class="icon-btn icon-btn-lg" title="Move down" onclick="moveSection(${sIdx},1)" ${sIdx===D().SECTIONS.length-1?'disabled':''}>${ICONS.arrowDown}</button>
-    <button class="icon-btn icon-btn-lg danger" title="Delete section" onclick="deleteSection(${sIdx})">${ICONS.trash}</button>`;
+    <button class="icon-btn icon-btn-lg danger" title="${sec.questions.some(isLockedQ) ? 'Holds a question used by reports' : 'Delete section'}" onclick="deleteSection(${sIdx})" ${sec.questions.some(isLockedQ)?'disabled':''}>${ICONS.trash}</button>`;
   const body = `
     <div class="field"><label>Section title</label>
       <input type="text" value="${escapeHtml(sec.title||'')}" oninput="updateSectionField(${sIdx},'title',this.value)">
@@ -7819,6 +7892,7 @@ function sortButtonsHtml(sIdx, qIdx, field){
   </div>`;
 }
 window.sortQuestionList = function(sIdx, qIdx, field, dir){
+  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   const q = D().SECTIONS[sIdx].questions[qIdx];
   if(!Array.isArray(q[field])) return;
   // numeric-aware and case-insensitive, so "2" comes before "10" and "apple" with "Banana".
@@ -7876,6 +7950,7 @@ function gridEditorHtml(q, sIdx, qIdx){
       <input type="text" value="${escapeHtml(q.notesLabel||'')}" placeholder="Notes" oninput="updateQuestionField(${sIdx},${qIdx},'notesLabel',this.value)"></div>` : ''}`;
 }
 window.onGridRowsMode = function(sIdx, qIdx, mode){
+  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   const q = D().SECTIONS[sIdx].questions[qIdx];
   if(mode==='from') q.rowsFrom = { id:'', value:'' }; else delete q.rowsFrom;
   edSetDirty(true); renderFormEditor();
@@ -7896,13 +7971,16 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
   const wasOpen = opened.has(q.id) ? opened.get(q.id) : false;
   const visSummary = describeVisibleIf(q.visibleIf);
   const summaryHtml = escapeHtml([q.required ? 'Required' : 'Optional', visSummary || 'Always shown', q.firstSessionOnly ? 'First session only' : null].filter(Boolean).join(' · '))
-    + (activeEditor==='call' ? ' ' + pmVisTagHtml(q) : '');
+    + (activeEditor==='call' ? ' ' + pmVisTagHtml(q) : '') + reportsTagHtml(q);
+  const locked = isLockedQ(q);
+  const lockedList = arr => `<ul class="locked-list">${(arr||[]).map(o=>`<li>${escapeHtml(o)}</li>`).join('')}</ul>`;
   const avatar = { text:'Ab', email:'@', number:'#', textarea:'¶', radio:'◉', select:'▾', checkboxes:'☑', choicegrid:'▦', checkboxgrid:'▦', rowtable:'▤', toggle:'⏻' }[q.type] || '?';
   const actions = `
     <button class="icon-btn icon-btn-lg" title="Move up" onclick="moveQuestion(${sIdx},${qIdx},-1)" ${qIdx===0?'disabled':''}>${ICONS.arrowUp}</button>
     <button class="icon-btn icon-btn-lg" title="Move down" onclick="moveQuestion(${sIdx},${qIdx},1)" ${qIdx===sec.questions.length-1?'disabled':''}>${ICONS.arrowDown}</button>
-    <button class="icon-btn icon-btn-lg danger" title="Delete question" onclick="deleteQuestion(${sIdx},${qIdx})">${ICONS.trash}</button>`;
+    ${locked ? '' : `<button class="icon-btn icon-btn-lg danger" title="Delete question" onclick="deleteQuestion(${sIdx},${qIdx})">${ICONS.trash}</button>`}`;
   const body = `
+    ${locked ? `<p class="helptext"><span class="tag reports">Used by reports</span> This question can't be deleted, its answer type is fixed and its choices can't be changed, so reports keep working. You can still edit the question text and move it, and tick its answers when filling in the form.</p>` : ''}
     <div class="field"><label>Question text</label>
       <input type="text" value="${escapeHtml(q.label||'')}" oninput="updateQuestionField(${sIdx},${qIdx},'label',this.value)">
     </div>
@@ -7913,18 +7991,20 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
     </div>` : ''}
     <div class="field-row">
       <div class="field"><label>Answer type</label>
-        <select onchange="onQuestionTypeChange(${sIdx},${qIdx},this.value)">
+        <select onchange="onQuestionTypeChange(${sIdx},${qIdx},this.value)" ${locked?'disabled':''}>
           ${questionTypesForEditor().map(t=>`<option value="${t}" ${q.type===t?'selected':''}>${GRID_LABELS[t]||t}</option>`).join('')}
         </select>
       </div>
       <div class="field" style="display:flex;align-items:flex-end;">
         <label style="display:flex;align-items:center;gap:6px;font-weight:400;">
-          <input type="checkbox" ${q.required?'checked':''} onchange="updateQuestionFieldAndRerender(${sIdx},${qIdx},'required',this.checked)"> Required
+          <input type="checkbox" ${q.required||locked?'checked':''} ${locked?'disabled':''} onchange="updateQuestionFieldAndRerender(${sIdx},${qIdx},'required',this.checked)"> Required
         </label>
       </div>
     </div>
-    ${GRID_TYPES.includes(q.type) ? gridEditorHtml(q, sIdx, qIdx) : ''}
-    ${hasOptions ? `<div class="field"><label>Choices (one per line)</label>
+    ${GRID_TYPES.includes(q.type) && locked ? `<div class="field"><label>Rows</label>${lockedList(q.rows)}</div><div class="field"><label>Columns</label>${lockedList(q.columns)}</div>` : ''}
+    ${GRID_TYPES.includes(q.type) && !locked ? gridEditorHtml(q, sIdx, qIdx) : ''}
+    ${hasOptions && locked ? `<div class="field"><label>Choices</label>${lockedList(q.options)}</div>` : ''}
+    ${hasOptions && !locked ? `<div class="field"><label>Choices (one per line)</label>
       <textarea rows="4" oninput="updateQuestionOptions(${sIdx},${qIdx},this.value)">${escapeHtml((q.options||[]).join('\n'))}</textarea>
       ${sortButtonsHtml(sIdx, qIdx, 'options')}
     </div>` : ''}
@@ -7955,19 +8035,23 @@ window.updateQuestionField = function(sIdx, qIdx, field, value){
   markSchemaDirty();
 };
 window.updateQuestionFieldAndRerender = function(sIdx, qIdx, field, value){
+  if(field==='required' && lockedAt(sIdx, qIdx)) value = true;
   D().SECTIONS[sIdx].questions[qIdx][field] = value;
   markSchemaDirty();
   renderFormEditor();
 };
 window.updateGridList = function(sIdx, qIdx, which, text){
+  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   D().SECTIONS[sIdx].questions[qIdx][which] = text.split('\n').map(s=>s.trim()).filter(Boolean);
   edSetDirty(true);
 };
 window.updateQuestionOptions = function(sIdx, qIdx, text){
+  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   D().SECTIONS[sIdx].questions[qIdx].options = text.split('\n').map(s=>s.trim()).filter(Boolean);
   markSchemaDirty();
 };
 window.onQuestionTypeChange = function(sIdx, qIdx, newType){
+  if(lockedAt(sIdx, qIdx)){ lockedRefuse(); renderFormEditor(); return; }
   const q = D().SECTIONS[sIdx].questions[qIdx];
   q.type = newType;
   if(TYPES_WITH_OPTIONS.includes(newType) && !Array.isArray(q.options)) q.options = ['Yes','No'];
@@ -7991,6 +8075,7 @@ window.addQuestion = function(sIdx){
   renderFormEditor();
 };
 window.deleteQuestion = async function(sIdx, qIdx){
+  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   const q = D().SECTIONS[sIdx].questions[qIdx];
   if(!(await askConfirm(`Delete the question "${q.label}"? Any other question whose visibility depends on this one will need to be fixed manually.`))) return;
   D().SECTIONS[sIdx].questions.splice(qIdx,1);
@@ -8036,6 +8121,7 @@ window.addFormSection = function(){
 };
 window.deleteSection = async function(sIdx){
   const sec = D().SECTIONS[sIdx];
+  if(sec.questions.some(isLockedQ)) return notifyError("This section holds a question used by reports. Move that question to another section first, then delete this one.");
   if(!(await askConfirm(`Delete the whole "${sec.title}" section and all ${sec.questions.length} question(s) in it?`))) return;
   D().SECTIONS.splice(sIdx,1);
   markSchemaDirty();
@@ -8120,10 +8206,12 @@ async function saveFormSchema(){
     if(s.visibleIf && s.visibleIf.id && !hasValue(s.visibleIf)) noValue.push(`Section "${s.title}"`);
     s.questions.forEach(q=>{ if(q.visibleIf && q.visibleIf.id && !hasValue(q.visibleIf)) noValue.push(`Question "${q.label}"`); });
   });
-  if(dupes.length || brokenRefs.length || noValue.length || rowSrc.length || tbBad.length || tblBad.length){
+  const lockBad = lockedProblems(draft);
+  if(dupes.length || brokenRefs.length || noValue.length || rowSrc.length || tbBad.length || tblBad.length || lockBad.length){
     msg.hidden = false;
     msg.className = 'errbox';
     msg.innerHTML = [
+      lockBad.length ? `These questions are used by reports and were removed or changed - press "Discard unsaved changes" to get them back: ${lockBad.join(', ')}.` : '',
       dupes.length ? `Duplicate question id(s): ${[...new Set(dupes)].join(', ')}.` : '',
       brokenRefs.length ? `These have a "show only if" pointing at a question that no longer exists or hasn't been chosen yet: ${brokenRefs.join(', ')}.` : '',
       noValue.length ? `These have a "show only if" with no value chosen, so they would never show - pick a value: ${noValue.join(', ')}.` : '',
@@ -8712,6 +8800,8 @@ function notesVisibleAnswers(){
           else if(Array.isArray(src[r])){ const keep = src[r].filter(c=>cols.includes(c)); if(keep.length) clean[r] = keep; }
         });
         if(q.rowsFrom && rows.length===0) return;
+        // A locked (used by reports) one-column grid needs at least one tick.
+        if(q.required && q.locked && q.type==='choicegrid' && cols.length===1 && !Object.keys(clean).length){ missing.push(q.label + ' (tick at least one)'); return; }
         if(q.required && !(q.type==='choicegrid' && cols.length===1) && rows.some(r=>!(r in clean))){ missing.push(q.label + ' (every row)'); return; }
         if(Object.keys(clean).length) out[q.id] = clean;
         const gn = a[q.id + '__notes'];
@@ -8735,6 +8825,28 @@ function notesVisibleAnswers(){
   });
   return { answers: out, missing };
 }
+// Prayer received, for the later prayer-type report (Peter's spec,
+// 2026-12-07). Worked out on every save (edits too) from the step-by-step
+// notes: steps[].cat is a fixed id - inner | physical | deliverance | other -
+// never renamed. Notes filled in with the question form have no steps, so
+// they save received:null. Same function in index.html, preview/index.html,
+// portal/index.html and prototypes/session-steps: change them together.
+function notesReceived(steps){
+  if(!Array.isArray(steps)) return null;
+  const has = c => steps.some(s=>s && s.cat===c);
+  const deliv = steps.filter(s=>s && s.cat==='deliverance');
+  const spirits = [].concat(...deliv.map(s=>s.deliv && Array.isArray(s.deliv.spirits) ? s.deliv.spirits : []));
+  // inner healing for a spirit's ground inside deliverance
+  const innerWithinDeliverance = spirits.some(sp=>sp && sp.ground==='Yes' && sp.deal==='Yes' && Array.isArray(sp.ih) && sp.ih.length>0);
+  let deliveranceOutcome = null;
+  if(deliv.length){
+    const responded = deliv.some(s=>s.deliv && s.deliv.respond==='Yes');
+    deliveranceOutcome = !responded ? 'noResponse'
+      : (spirits.length && spirits.every(sp=>sp && sp.removed==='Yes')) ? 'allRemoved' : 'someNotRemoved';
+  }
+  return { inner: has('inner') || innerWithinDeliverance, physical: has('physical'), deliverance: has('deliverance'),
+    other: has('other'), innerWithinDeliverance, deliveranceOutcome };
+}
 function notesRecord(answers){
   const c = notesCtx, s = c.session;
   const nameOf = id => (ministers.find(m=>m.id===id)||{}).name || '';
@@ -8746,7 +8858,9 @@ function notesRecord(answers){
     session: { id: s.id, recipName: s.recipName, date: s.date, time: s.time, endTime: s.endTime,
       lead: lead ? nameOf(lead.id) : '', ministers: s.ministers.map(m=>({ name: nameOf(m.id), role: m.role })) },
     schema: c.schema,
-    answers
+    answers,
+    ...(Array.isArray(c.steps) ? { steps: c.steps } : {}),
+    received: notesReceived(c.steps)
   };
 }
 // Preview of the form as currently edited (including unsaved changes) - no
@@ -10078,6 +10192,10 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 8, 2026', version: '2026-12-08.2', items: [
+    'New (getting ready for a prayer-type report in 2027): Settings > Session Notes > Intake call shows a "Reports: the prayer asked for" card. Pick the question where you tick what prayer the person asked for (inner healing, physical healing, deliverance) and tap "Use for reports", then Save changes. That question gets an "Unsure / not discussed" choice, needs at least one tick, and is locked with a "Used by reports" tag: it can\'t be deleted and its answer type and choices can\'t be changed. You can still edit its wording, move it, and tick its answers as usual.',
+    'Behind the scenes: saved session notes now carry a short summary of the prayer received (inner healing, physical healing, deliverance, other). It fills in once the new step-by-step notes form is in use; nothing changes on screen.'
+  ]},
   { date: 'Dec 8, 2026', version: '2026-12-08.1', items: [
     'Fixed: on the Statistics tab, the Edit button next to each Sunday Drop-In and Journey to Freedom session opens that session again, so you can enter the head count or change the ministers.'
   ]},
@@ -10092,9 +10210,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Nov 25, 2026', version: '2026-11-25.3', items: [
     'Fixed: anyone who has already had a session (completed, or scheduled on a date that has passed) no longer shows on Pre-Intake, whether or not an intake form is linked. They show on the Waiting List instead, with days waiting counted from when they were added if there\'s no form. Drop-In, Training and Journey sessions don\'t count.'
-  ]},
-  { date: 'Nov 25, 2026', version: '2026-11-25.2', items: [
-    'New (temporary): a "Missing Call Notes" tab lists everyone who has no intake call notes yet, newest activity first, with a search box and an Everyone / Current only switch (current = waiting or with a booked session). Tap "Write call notes" to fill in the usual intake call notes form; the person drops off the list once saved. The notes go on their Pre-Intake/Waiting card if they have one, otherwise on their first session. The tab will be removed once the back-fill is done.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10102,6 +10217,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Nov 25, 2026', version: '2026-11-25.2', items: [
+    'New (temporary): a "Missing Call Notes" tab lists everyone who has no intake call notes yet, newest activity first, with a search box and an Everyone / Current only switch (current = waiting or with a booked session). Tap "Write call notes" to fill in the usual intake call notes form; the person drops off the list once saved. The notes go on their Pre-Intake/Waiting card if they have one, otherwise on their first session. The tab will be removed once the back-fill is done.'
+  ]},
   { date: 'Nov 25, 2026', version: '2026-11-25.1', items: [
     'Changed: on a Pre-Intake card, "Mark link sent" now opens a calendar so you can pick the day you actually sent the intake link (it starts on today; earlier days are fine, future days aren\'t). Tap "Link sent <date>" to change the date, or choose "Mark as not sent" to clear it.'
   ]},

@@ -1328,6 +1328,8 @@ function notesVisibleAnswers(){
           else if(Array.isArray(src[r])){ const keep = src[r].filter(c=>cols.includes(c)); if(keep.length) clean[r] = keep; }
         });
         if(q.rowsFrom && rows.length===0) return;
+        // A locked (used by reports) one-column grid needs at least one tick.
+        if(q.required && q.locked && q.type==='choicegrid' && cols.length===1 && !Object.keys(clean).length){ missing.push(q.label + ' (tick at least one)'); return; }
         if(q.required && !(q.type==='choicegrid' && cols.length===1) && rows.some(r=>!(r in clean))){ missing.push(q.label + ' (every row)'); return; }
         if(Object.keys(clean).length) out[q.id] = clean;
         const gn = a[q.id + '__notes'];
@@ -1352,6 +1354,28 @@ function notesVisibleAnswers(){
   return { answers: out, missing };
 }
 
+// Prayer received, for the later prayer-type report (Peter's spec,
+// 2026-12-07). Worked out on every save (edits too) from the step-by-step
+// notes: steps[].cat is a fixed id - inner | physical | deliverance | other -
+// never renamed. Notes filled in with the question form have no steps, so
+// they save received:null. Same function in index.html, preview/index.html,
+// portal/index.html and prototypes/session-steps: change them together.
+function notesReceived(steps){
+  if(!Array.isArray(steps)) return null;
+  const has = c => steps.some(s=>s && s.cat===c);
+  const deliv = steps.filter(s=>s && s.cat==='deliverance');
+  const spirits = [].concat(...deliv.map(s=>s.deliv && Array.isArray(s.deliv.spirits) ? s.deliv.spirits : []));
+  // inner healing for a spirit's ground inside deliverance
+  const innerWithinDeliverance = spirits.some(sp=>sp && sp.ground==='Yes' && sp.deal==='Yes' && Array.isArray(sp.ih) && sp.ih.length>0);
+  let deliveranceOutcome = null;
+  if(deliv.length){
+    const responded = deliv.some(s=>s.deliv && s.deliv.respond==='Yes');
+    deliveranceOutcome = !responded ? 'noResponse'
+      : (spirits.length && spirits.every(sp=>sp && sp.removed==='Yes')) ? 'allRemoved' : 'someNotRemoved';
+  }
+  return { inner: has('inner') || innerWithinDeliverance, physical: has('physical'), deliverance: has('deliverance'),
+    other: has('other'), innerWithinDeliverance, deliveranceOutcome };
+}
 function notesRecord(answers){
   const c = notesCtx, s = c.session;
   const nameOf = id => (ministers.find(m=>m.id===id)||{}).name || '';
@@ -1363,7 +1387,9 @@ function notesRecord(answers){
     session: { id: s.id, recipName: s.recipName, date: s.date, time: s.time, endTime: s.endTime,
       lead: lead ? nameOf(lead.id) : '', ministers: s.ministers.map(m=>({ name: nameOf(m.id), role: m.role })) },
     schema: c.schema,
-    answers
+    answers,
+    ...(Array.isArray(c.steps) ? { steps: c.steps } : {}),
+    received: notesReceived(c.steps)
   };
 }
 window.saveSessionNotes = async function(){

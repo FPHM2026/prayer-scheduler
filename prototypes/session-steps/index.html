@@ -439,6 +439,28 @@ function move(i,d){ const a = state.steps; [a[i],a[i+d]] = [a[i+d],a[i]]; render
 function removeStep(i){ if (confirm('Remove step ' + (i+1) + '?')) { state.steps.splice(i,1); render(); } }
 document.addEventListener('keydown', e => { if (e.key==='Escape' && draft) closeSheet(); });
 
+// Prayer received, for the later prayer-type report (Peter's spec,
+// 2026-12-07). Worked out on every save (edits too) from the step-by-step
+// notes: steps[].cat is a fixed id - inner | physical | deliverance | other -
+// never renamed. Notes filled in with the question form have no steps, so
+// they save received:null. Same function in index.html, preview/index.html,
+// portal/index.html and prototypes/session-steps: change them together.
+function notesReceived(steps){
+  if(!Array.isArray(steps)) return null;
+  const has = c => steps.some(s=>s && s.cat===c);
+  const deliv = steps.filter(s=>s && s.cat==='deliverance');
+  const spirits = [].concat(...deliv.map(s=>s.deliv && Array.isArray(s.deliv.spirits) ? s.deliv.spirits : []));
+  // inner healing for a spirit's ground inside deliverance
+  const innerWithinDeliverance = spirits.some(sp=>sp && sp.ground==='Yes' && sp.deal==='Yes' && Array.isArray(sp.ih) && sp.ih.length>0);
+  let deliveranceOutcome = null;
+  if(deliv.length){
+    const responded = deliv.some(s=>s.deliv && s.deliv.respond==='Yes');
+    deliveranceOutcome = !responded ? 'noResponse'
+      : (spirits.length && spirits.every(sp=>sp && sp.removed==='Yes')) ? 'allRemoved' : 'someNotRemoved';
+  }
+  return { inner: has('inner') || innerWithinDeliverance, physical: has('physical'), deliverance: has('deliverance'),
+    other: has('other'), innerWithinDeliverance, deliveranceOutcome };
+}
 // ---- saved view ----
 function saveNotes(){ state.saved = true; render(); window.scrollTo(0,0); }
 function renderSaved(){
@@ -450,7 +472,7 @@ function renderSaved(){
     <div class="card"><label class="q">Chief prayer need</label><div class="need">${esc(state.need) || '<i>Not entered</i>'}</div></div>
     <div class="card"><label class="q">Ministry used</label>${CATEGORIES.filter(c=>totals[c.id]).map(c=>`<span class="step-detail"><span class="tag">${c.name}: ${totals[c.id]}</span></span>`).join(' ') || '<i>No steps</i>'}</div>
     ${state.steps.map((s,i)=>stepCard(s,i,true)).join('')}
-    <details class="card"><summary>Technical: the saved record</summary><pre>${esc(JSON.stringify({ type:'FPHMSessionNotes', formVersion:2, need:state.need, steps:state.steps }, null, 2))}</pre></details>
+    <details class="card"><summary>Technical: the saved record</summary><pre>${esc(JSON.stringify({ type:'FPHMSessionNotes', formVersion:2, need:state.need, steps:state.steps, received:notesReceived(state.steps) }, null, 2))}</pre></details>
     <button class="btn secondary block" onclick="state.saved=false;render()">Back to editing</button>`;
 }
 render();
