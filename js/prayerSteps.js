@@ -21,10 +21,8 @@
 
   const YN = 'yesno';
   const q = (id, label, type, extra) => Object.assign({ id, label, type }, extra || {});
-  const COMMON = () => [
-    q('details', 'Details', 'text'),
-    q('effect', 'Was there an effect?', 'choice', { options:['Yes','Some','No','Not sure'], short:'Effect' })
-  ];
+  const EFFECT = () => q('effect', 'Was there an effect?', 'choice', { options:['Yes','Some','No','Not sure'], short:'Effect' });
+  const COMMON = () => [ q('details', 'Details', 'text'), EFFECT() ];
   const seq = (name, questions) => ({ name, questions: questions || [] });
 
   const DEFAULT_TYPES = [
@@ -49,9 +47,9 @@
         seq('Generational healing')
       ],
       common: COMMON() },
-    { id:'physical', name:'Physical healing', hint:'Body, illness, pain', kind:'sequences',
-      sequences: [ seq('Prayer for healing'), seq('Speaking to the body'), seq('Forgiveness') ],
-      common: COMMON() },
+    { id:'physical', name:'Physical healing', hint:'Body, illness, pain', kind:'sequences', oneSequence:true,
+      sequences: [ seq('Prayer for healing'), seq('Speaking to the body'), seq('Forgiveness'), seq('Listening prayer') ],
+      common: [ EFFECT() ] },
     { id:'deliverance', name:'Deliverance', hint:'Spiritual oppression', kind:'deliverance', groundType:'inner',
       testQuestions: [
         q('test', 'Did you test for spirits?', 'choice', { options:['Yes','Addressed by name'], required:true, short:'Tested for spirits' }),
@@ -75,9 +73,9 @@
         q('manif', 'Was there manifestations?', YN, { short:'Manifestations' }),
         q('manifDetails', 'Details', 'text', { showIf:{ id:'manif', is:'Yes' } })
       ] },
-    { id:'other', name:'Other', hint:'Anything else', kind:'sequences',
-      sequences: [ seq('Blessing'), seq('Impartation') ],
-      common: COMMON() }
+    { id:'other', name:'Other', hint:'Anything else', kind:'sequences', oneSequence:true,
+      sequences: [ seq('Blessing'), seq('Impartation'), seq('Listening prayer') ],
+      common: [ EFFECT() ] }
   ];
   const LOCKED_IDS = { test: ['respond'], spirit: ['name','ground','deal','removed'] };
   const RESERVED_IDS = ['spirits','ih','ihDone','seq','a','cat','notes'];
@@ -99,7 +97,12 @@
   // Missing fixed types are filled from the defaults so the four always exist.
   function typesOf(schema){
     const t = schema && Array.isArray(schema.PRAYER_TYPES) && schema.PRAYER_TYPES.length ? schema.PRAYER_TYPES : DEFAULT_TYPES;
-    return DEFAULT_TYPES.map(d => clone(t.find(x => x.id===d.id) || d));
+    return DEFAULT_TYPES.map(d => {
+      const x = clone(t.find(y => y.id===d.id) || d);
+      // Physical healing / Other: one sequence per step, as in the prototype.
+      if(x.kind==='sequences' && x.oneSequence===undefined) x.oneSequence = !!d.oneSequence;
+      return x;
+    });
   }
   function hasSteps(schema){
     return !!(schema && (schema.SECTIONS||[]).some(s => (s.questions||[]).some(x => x.type==='steps')));
@@ -126,6 +129,12 @@
   // Deliverance spirit: questions up to and including "deal" follow showIf
   // only; the rest wait until the ground question is settled (Ground = No,
   // Deal = No, or the inner healing for the ground is finished).
+  // "Did evil spirits respond?" appears once "Did you test for spirits?" is answered.
+  function testVisible(type, d){
+    const list = type.testQuestions || [];
+    const vis = visibleQs(list, d);
+    return list.some(x => x.id==='test') && blank(d.test) ? vis.filter(x => x.id!=='respond') : vis;
+  }
   function spiritSettled(sp){ return sp.ground==='No' || sp.deal==='No' || (sp.deal==='Yes' && !!sp.ihDone); }
   function spiritVisible(type, sp){
     const list = type.spiritQuestions || [];
@@ -150,7 +159,7 @@
     const notes = String(s.notes||'').trim();
     if(type.kind==='deliverance'){
       const d = s.deliv || {};
-      const out = keepAnswers(visibleQs(type.testQuestions, d), d);
+      const out = keepAnswers(testVisible(type, d), d);
       const ground = typeById(types, type.groundType||'inner');
       out.spirits = d.respond==='Yes' ? (d.spirits||[]).map(sp => {
         const o = keepAnswers(spiritVisible(type, sp), sp);
@@ -165,7 +174,7 @@
     const type = typeById(types, s.cat);
     if(type.kind==='deliverance'){
       const d = s.deliv || {};
-      const miss = visibleQs(type.testQuestions, d).find(x => x.required && blank(d[x.id]));
+      const miss = testVisible(type, d).find(x => x.required && blank(d[x.id]));
       if(miss) return `Please answer "${miss.label}"`;
       if(d.respond==='Yes' && !(d.spirits||[]).some(sp => !blank(sp.name))) return 'Please name at least one spirit.';
       return '';
@@ -173,31 +182,50 @@
     return (s.entries||[]).some(e => e.seq) ? '' : `Please choose at least one ${type.name.toLowerCase()} sequence.`;
   }
 
-  // ---- read-only summary ----------------------------------------------
+  // ---- read-only summary (same wording as the prototype) ---------------
   const shortOf = x => x.short || String(x.label||'').replace(/\?\s*$/, '');
   const valText = v => Array.isArray(v) ? v.join(', ') : String(v);
-  // "Label: value" for each answer, with a Yes followed by its text / tick
-  // box follow-ups merged in: Underlings: 10, Ground: Trauma, details.
-  function bits(list, a){
-    const vis = visibleQs(list, a), used = new Set(), out = [];
+  // [{id, text}] "Label: value" for each answer, with a Yes followed by its
+  // text / tick box follow-ups merged in: Underlings: 10, Ground: Trauma.
+  function bitList(list, a, skip){
+    const vis = visibleQs(list, a), used = new Set(skip || []), out = [];
     vis.forEach(x => {
       if(used.has(x.id) || blank(a[x.id])) return;
-      if(x.id==='name') return;
       let val = valText(a[x.id]);
       const kids = vis.filter(k => k.showIf && k.showIf.id===x.id && ['text','textarea','number','checks'].includes(k.type) && !blank(a[k.id]));
-      if(kids.length && (x.type===YN || x.type==='choice')){
-        kids.forEach(k => used.add(k.id));
-        val = (val==='Yes' ? '' : val + ', ') + kids.map(k => valText(a[k.id])).join(', ');
-      }
-      out.push(`${shortOf(x)}: ${val}`);
+      kids.forEach(k => used.add(k.id));
+      if(kids.length && (x.type===YN || x.type==='choice')) val = (val==='Yes' ? '' : val + ', ') + kids.map(k => valText(a[k.id])).join(', ');
+      out.push({ id:x.id, text:`${shortOf(x)}: ${val}`, kids:kids.map(k=>k.id) });
     });
     return out;
   }
+  const bits = (list, a, skip) => bitList(list, a, skip).map(b => b.text);
+  const effectTag = v => blank(v) ? '' : ` <span class="ps-tag${v==='Yes' ? ' ps-yes' : ''}">Effect: ${esc(v)}</span>`;
   function entriesHtml(type, entries){
     return (entries||[]).filter(e => e.seq).map(e => {
-      const b = bits(entryQs(type, e), e.a||{});
-      return `<li class="ps-ih"><b>${esc(e.seq)}</b>${b.length ? `<div class="ps-bits">${esc(b.join(' · '))}</div>` : ''}</li>`;
+      const a = e.a || {};
+      const b = bits(entryQs(type, e), a, ['effect']);
+      return `<li class="ps-ih"><b>${esc(e.seq)}</b>${effectTag(a.effect)}${b.length ? `<div class="ps-bits">${esc(b.join(' · '))}</div>` : ''}</li>`;
     }).join('');
+  }
+  // Spirit lines in Andrew's order (2026-12-08): Underlings, Function,
+  // Leader, Ground, Manifestations, Removed; any added questions after.
+  const SPIRIT_ORDER = ['underlings','func','leader','ground','deal','manif','removed'];
+  function spiritBits(type, x){
+    const list = bitList(type.spiritQuestions, x, ['name']);
+    const rank = b => { const k = SPIRIT_ORDER.indexOf(b.id); return k<0 ? 100 : k; };
+    return list.filter(b => b.id!=='deal' || x.deal==='No').sort((p, q2) => rank(p) - rank(q2)).map(b => {
+      if(b.id==='deal') return 'Ground not dealt with' + (blank(x.dealDetails) ? '' : ': ' + x.dealDetails);
+      return b.text;
+    });
+  }
+  function testSummary(type, d){
+    const list = type.testQuestions || [];
+    let line = '';
+    if(d.test==='Yes') line = 'Yes' + (Array.isArray(d.testHow) && d.testHow.length ? ` (${d.testHow.join(', ')})` : '');
+    else if(!blank(d.test)) line = valText(d.test) + (blank(d.testName) ? '' : ': ' + d.testName);
+    const other = bits(list, d, ['test','testHow','testName','respond']);
+    return { line: line || '—', other };
   }
   function stepBodyHtml(types, s){
     const type = typeById(types, s.cat);
@@ -208,15 +236,23 @@
       const removed = sp.filter(x => x.removed==='Yes').length;
       const ground = typeById(types, type.groundType||'inner');
       const lines = sp.map(x => {
-        const b = bits(type.spiritQuestions, x);
-        const ih = x.deal==='Yes' ? entriesHtml(ground, x.ih) : '';
+        const b = spiritBits(type, x);
+        const ih = x.ground==='Yes' && x.deal==='Yes' ? entriesHtml(ground, x.ih) : '';
         return `<li><b>${esc(x.name || 'Unnamed spirit')}</b>${b.length ? `<div class="ps-bits">${esc(b.join(' · '))}</div>` : ''}
           ${ih ? `<div class="ps-sub">${esc(ground.name)} for the ground</div><ul class="ps-list">${ih}</ul>` : ''}</li>`;
       }).join('');
-      const tb = bits(type.testQuestions, d);
-      return `${tb.length ? `<div class="ps-line">${esc(tb.join(' · '))}</div>` : ''}
-        ${sp.length ? `<div class="ps-bits">${sp.length} spirit${sp.length>1?'s':''}, ${removed} removed</div>` : ''}
+      const t = testSummary(type, d);
+      return `<div class="ps-seq">Tested for spirits: ${esc(t.line)}</div>
+        <div class="ps-detail">Evil spirits responded: <b>${esc(d.respond || '—')}</b>${sp.length ? ` · ${sp.length} spirit${sp.length>1?'s':''}, ${removed} removed` : ''}</div>
+        ${t.other.length ? `<div class="ps-bits">${esc(t.other.join(' · '))}</div>` : ''}
         ${lines ? `<ul class="ps-list">${lines}</ul>` : ''}`;
+    }
+    if(type.oneSequence){
+      return (s.entries||[]).filter(e => e.seq).map(e => {
+        const a = e.a || {};
+        const b = bits(entryQs(type, e), a, ['effect']);
+        return `<div class="ps-seq">${esc(e.seq)}</div>${blank(a.effect) ? '' : `<div class="ps-detail">${effectTag(a.effect)}</div>`}${b.length ? `<div class="ps-bits">${esc(b.join(' · '))}</div>` : ''}`;
+      }).join('');
     }
     const l = entriesHtml(type, s.entries);
     return l ? `<ul class="ps-list">${l}</ul>` : '';
@@ -235,24 +271,38 @@
     const types = typesOf(schema);
     const list = (Array.isArray(steps) ? steps : []).filter(s => s && typeById(types, s.cat));
     if(!list.length) return '';
-    return `<div class="ps-wrap ps-readonly">${list.map((s,i) => stepCardHtml(types, s, i, '')).join('')}</div>`;
+    const totals = types.filter(t => list.some(s => s.cat===t.id))
+      .map(t => `<span class="ps-tag">${esc(t.name)}: ${list.filter(s => s.cat===t.id).length}</span>`).join(' ');
+    return `<div class="ps-wrap ps-readonly"><div class="ps-totals">${totals}</div>${list.map((s,i) => stepCardHtml(types, s, i, '')).join('')}</div>`;
   }
 
   // ---- filling in: one instance per Prayer steps question ---------------
+  // The step list sits in the form; adding or editing a step opens its own
+  // sheet over the notes, like the prototype (2026-12-09).
   function mount(host, opts){
     const types = opts.types;
     const steps = Array.isArray(opts.steps) ? opts.steps : [];
-    const ask = opts.confirm || (m => Promise.resolve(window.confirm(m)));
-    let ed = null; // { index, draft, page:'cat'|'form' }
+    const ask0 = opts.confirm || (m => Promise.resolve(window.confirm(m)));
+    // The app's own confirm box must show above the step sheet.
+    async function ask(m){
+      const before = new Set(document.querySelectorAll('.modal-bg.open'));
+      const pr = ask0(m);
+      const raised = [...document.querySelectorAll('.modal-bg.open')].filter(x => !before.has(x));
+      raised.forEach(x => x.style.zIndex = '70');
+      asking++;
+      try { return await pr; } finally { asking--; raised.forEach(x => x.style.zIndex = ''); }
+    }
+    let ed = null; // { index, draft, page:'cat'|'seq'|'form' }
     let err = '';
+    let bg = null, sheet = null;
 
     const getp = path => path.split('.').reduce((o,k) => o==null ? o : o[k], ed.draft);
     const setp = (path, v) => { const ks = path.split('.'), last = ks.pop(); ks.reduce((o,k) => o[k], ed.draft)[last] = v; };
-    const scroller = () => host.closest('.modal') || document.scrollingElement;
-    function rerender(after){
-      const sc = scroller(), y = sc ? sc.scrollTop : 0;
-      render();
-      if(sc) sc.scrollTop = y;
+    function rerenderSheet(after, top){
+      if(!sheet) return;
+      const y = sheet.scrollTop;
+      sheet.innerHTML = editorHtml();
+      sheet.scrollTop = top ? 0 : y;
       if(after) after();
     }
     const changed = () => { if(opts.onChange) opts.onChange(steps); };
@@ -260,18 +310,18 @@
     // field builders -----------------------------------------------------
     function field(base, x, a){
       const p = base + x.id, cur = a[x.id];
-      const lab = `<span class="ps-label">${esc(x.label)}${x.required ? ' <span class="ps-req">required</span>' : ''}</span>`;
+      const lab = `<span class="ps-label">${esc(x.label)}</span>`;
       if(x.type===YN || x.type==='choice'){
-        return `<div class="ps-field">${lab}<div class="ps-seg${optsOf(x).length>2?' ps-wide':''}" role="group" aria-label="${esc(x.label)}">${optsOf(x).map(o =>
+        return `<div class="ps-field" data-q="${esc(x.id)}">${lab}<div class="ps-seg${optsOf(x).length>2?' ps-wide':''}" role="group" aria-label="${esc(x.label)}">${optsOf(x).map(o =>
           `<button type="button" aria-pressed="${cur===o}" data-act="set" data-p="${esc(p)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
       }
       if(x.type==='checks'){
         const arr = Array.isArray(cur) ? cur : [];
-        return `<div class="ps-field">${lab}<div class="ps-pills" role="group" aria-label="${esc(x.label)}">${optsOf(x).map(o =>
+        return `<div class="ps-field" data-q="${esc(x.id)}">${lab}<div class="ps-pills" role="group" aria-label="${esc(x.label)}">${optsOf(x).map(o =>
           `<button type="button" aria-pressed="${arr.includes(o)}" data-act="tog" data-p="${esc(p)}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div></div>`;
       }
-      if(x.type==='textarea') return `<label class="ps-field">${lab}<textarea rows="2" data-b="${esc(p)}" placeholder="${esc(x.placeholder||'')}">${esc(cur||'')}</textarea></label>`;
-      return `<label class="ps-field">${lab}<input type="${x.type==='number'?'number':'text'}" ${x.type==='number'?'inputmode="decimal"':''} data-b="${esc(p)}" value="${esc(cur ?? '')}" placeholder="${esc(x.placeholder||'')}"></label>`;
+      if(x.type==='textarea') return `<label class="ps-field" data-q="${esc(x.id)}">${lab}<textarea rows="2" data-b="${esc(p)}" placeholder="${esc(x.placeholder||'')}">${esc(cur||'')}</textarea></label>`;
+      return `<label class="ps-field" data-q="${esc(x.id)}">${lab}<input type="${x.type==='number'?'number':'text'}" ${x.type==='number'?'inputmode="decimal"':''} data-b="${esc(p)}" value="${esc(cur ?? '')}" placeholder="${esc(x.placeholder||'')}"></label>`;
     }
     function entriesEditor(base, type, entries){
       return entries.map((e, j) => {
@@ -289,7 +339,7 @@
             <button type="button" class="ps-link" data-act="set" data-p="${esc(p)}.seq" data-v="">Change</button>
             <button type="button" class="ps-link ps-danger" data-act="del" data-p="${esc(base)}" data-i="${j}" data-what="sequence">Remove</button></div>
           ${visibleQs(entryQs(type, e), a).map(x => field(`${p}.a.`, x, a)).join('')}</div>`;
-      }).join('') + `<button type="button" class="ps-btn ps-secondary ps-block" data-act="addEntry" data-p="${esc(base)}">+ Add ${entries.length ? 'another' : 'a'} ${esc(type.name.toLowerCase())} sequence</button>`;
+      }).join('') + `<button type="button" class="ps-btn ps-secondary ps-block" data-act="addEntry" data-p="${esc(base)}">+ Add ${entries.length ? 'another' : 'an'} ${esc(type.name.toLowerCase())} sequence</button>`;
     }
     function spiritCard(type, sp, i){
       const p = `deliv.spirits.${i}`;
@@ -315,40 +365,54 @@
       return `<div class="ps-spirit" id="ps-sp-${i}"><div class="ps-entry-head"><b>Spirit ${i+1}${sp.name ? ': ' + esc(sp.name) : ''}</b>
         ${n>1 ? `<button type="button" class="ps-link ps-danger" data-act="del" data-p="deliv.spirits" data-i="${i}" data-what="spirit">Remove spirit</button>` : ''}</div>${f}</div>`;
     }
+    const foot = () => `<label class="ps-field ps-gap"><span class="ps-label">Notes for this part of the session</span><textarea rows="2" data-b="notes" placeholder="Anything else from this part of the session">${esc(ed.draft.notes||'')}</textarea></label>
+      ${err ? `<div class="ps-err" role="alert">${esc(err)}</div>` : ''}
+      <div class="ps-foot"><button type="button" class="ps-btn ps-secondary" data-act="cancel">Cancel</button>
+        <button type="button" class="ps-btn" data-act="commit">${ed.index===null ? 'Add this step' : 'Save step'}</button></div>`;
     function editorHtml(){
       const d = ed.draft, n = ed.index===null ? steps.length+1 : ed.index+1;
-      const title = `<div class="ps-ed-head"><b>${ed.index===null ? 'Add step' : 'Edit step'} ${n}</b></div>`;
+      const head = `<div class="ps-sheet-head"><h2 id="psSheetTitle">${ed.index===null ? 'Add step' : 'Edit step'} ${n}</h2>
+        <button type="button" class="ps-link" data-act="cancel">Close</button></div>`;
       if(ed.page==='cat'){
-        return `<div class="ps-editor">${title}<div class="ps-crumb">What kind of ministry is this step?</div>
-          <div class="ps-cats">${types.map(t => `<button type="button" class="ps-choice ps-cat-${esc(t.id)}" data-act="cat" data-v="${esc(t.id)}"><b>${esc(t.name)}</b>${t.hint ? `<small>${esc(t.hint)}</small>` : ''}</button>`).join('')}</div>
-          <div class="ps-foot"><button type="button" class="ps-btn ps-secondary" data-act="cancel">Cancel</button></div></div>`;
+        return `${head}<div class="ps-crumb">What kind of ministry is this step?</div>
+          <div class="ps-cats">${types.map(t => `<button type="button" class="ps-choice ps-cat-${esc(t.id)}" data-act="cat" data-v="${esc(t.id)}"><b>${esc(t.name)}</b>${t.hint ? `<small>${esc(t.hint)}</small>` : ''}</button>`).join('')}</div>`;
       }
       const type = typeById(types, d.cat);
+      const crumb = `<div class="ps-crumb ps-cat-${esc(d.cat)}"><span class="ps-catname">${esc(type.name)}</span> · <button type="button" class="ps-link ps-inline" data-act="changeCat">Change category</button></div>`;
+      if(ed.page==='seq'){
+        return `${head}<div class="ps-crumb ps-cat-${esc(d.cat)}"><span class="ps-catname">${esc(type.name)}</span> · Which sequence?</div>
+          <div class="ps-seqlist">${(type.sequences||[]).map(s => `<button type="button" class="ps-choice ps-cat-${esc(d.cat)}" data-act="pickSeq" data-v="${esc(s.name)}"><b>${esc(s.name)}</b></button>`).join('')}
+            <div class="ps-entry"><label class="ps-field" style="margin-top:0"><span class="ps-label">Something else</span>
+              <span class="ps-row"><input type="text" data-b="entries.0.other" value="${esc((d.entries[0]||{}).other||'')}" placeholder="Type the sequence name">
+              <button type="button" class="ps-btn ps-secondary" data-act="useOther" data-p="entries.0">Use</button></span></label></div></div>
+          <div class="ps-foot"><button type="button" class="ps-btn ps-secondary" data-act="changeCat">Back</button></div>`;
+      }
       let body = '';
       if(type.kind==='deliverance'){
         const dv = d.deliv;
-        body = visibleQs(type.testQuestions, dv).map(x => field('deliv.', x, dv)).join('');
+        body = testVisible(type, dv).map(x => field('deliv.', x, dv)).join('');
         if(dv.respond==='Yes'){
           body += `<div class="ps-label ps-gap">Spirit inventory</div>${dv.spirits.map((sp,i) => spiritCard(type, sp, i)).join('')}
             <button type="button" class="ps-btn ps-secondary ps-block" data-act="addSpirit">+ Add spirit</button>`;
         }
-      } else body = entriesEditor('entries', type, d.entries);
-      return `<div class="ps-editor ps-cat-${esc(d.cat)}">${title}
-        <div class="ps-crumb"><span class="ps-catname">${esc(type.name)}</span> · <button type="button" class="ps-link ps-inline" data-act="changeCat">Change category</button></div>
-        ${body}
-        <label class="ps-field ps-gap"><span class="ps-label">Notes for this part of the session</span><textarea rows="2" data-b="notes">${esc(d.notes||'')}</textarea></label>
-        ${err ? `<div class="ps-err" role="alert">${esc(err)}</div>` : ''}
-        <div class="ps-foot"><button type="button" class="ps-btn ps-secondary" data-act="cancel">Cancel</button>
-          <button type="button" class="ps-btn" data-act="commit">${ed.index===null ? 'Add this step' : 'Save step'}</button></div></div>`;
+        return head + crumb + body + foot();
+      }
+      if(type.oneSequence){
+        const e = d.entries[0], a = e.a || (e.a = {});
+        return `${head}<div class="ps-crumb ps-cat-${esc(d.cat)}"><span class="ps-catname">${esc(type.name)}</span> · <b>${esc(e.seq)}</b>
+          <button type="button" class="ps-link ps-inline" data-act="toSeq">Change</button></div>
+          ${visibleQs(entryQs(type, e), a).map(x => field('entries.0.a.', x, a)).join('')}` + foot();
+      }
+      return head + crumb + entriesEditor('entries', type, d.entries) + foot();
     }
     function render(){
-      if(ed){ host.innerHTML = `<div class="ps-wrap">${editorHtml()}</div>`; return; }
       const actions = i => `<div class="ps-actions">
         <button type="button" class="ps-link" data-act="edit" data-i="${i}">Edit</button>
         ${i>0 ? `<button type="button" class="ps-link" data-act="move" data-i="${i}" data-d="-1">Move up</button>` : ''}
         ${i<steps.length-1 ? `<button type="button" class="ps-link" data-act="move" data-i="${i}" data-d="1">Move down</button>` : ''}
         <button type="button" class="ps-link ps-danger" data-act="remove" data-i="${i}">Remove</button></div>`;
       host.innerHTML = `<div class="ps-wrap">
+        ${steps.length ? `<div class="ps-count">${steps.length} ${steps.length===1 ? 'step' : 'steps'}</div>` : ''}
         ${steps.length ? steps.map((s,i) => stepCardHtml(types, s, i, actions(i))).join('') : `<div class="ps-empty">No steps yet. Tap <b>Add step</b> each time you move into a new part of the session.</div>`}
         <button type="button" class="ps-btn ps-secondary ps-block" data-act="add">+ Add step</button></div>`;
     }
@@ -357,57 +421,100 @@
       if(t.kind==='deliverance') return { cat, deliv:{ spirits:[] }, notes:'' };
       return { cat, entries:[{ seq:null, a:{} }], notes:'' };
     }
-
-    host.addEventListener('input', e => {
+    let asking = 0;
+    function onKey(e){ if(e.key==='Escape' && ed && !asking){ e.stopPropagation(); e.preventDefault(); closeSheet(); } }
+    function openSheet(){
+      if(!bg){
+        bg = document.createElement('div');
+        bg.className = 'ps-sheet-bg';
+        bg.setAttribute('role','dialog'); bg.setAttribute('aria-modal','true'); bg.setAttribute('aria-labelledby','psSheetTitle');
+        bg.innerHTML = '<div class="ps-sheet ps-wrap"></div>';
+        sheet = bg.firstChild;
+        bg.addEventListener('input', onInput);
+        bg.addEventListener('click', onClick);
+        document.body.appendChild(bg);
+      }
+      document.addEventListener('keydown', onKey, true);
+      rerenderSheet(null, true);
+      requestAnimationFrame(() => bg && bg.classList.add('open'));
+      const t = sheet.querySelector('button'); if(t) t.focus({ preventScroll:true });
+    }
+    function closeSheet(){
+      ed = null; err = '';
+      document.removeEventListener('keydown', onKey, true);
+      if(bg){ bg.remove(); bg = null; sheet = null; }
+      const b = host.querySelector('[data-act="add"]'); if(b) b.focus({ preventScroll:true });
+    }
+    function onInput(e){
       const el = e.target.closest('[data-b]');
       if(el && ed) setp(el.dataset.b, el.value);
-    });
-    host.addEventListener('click', async e => {
+    }
+    async function onClick(e){
       const b = e.target.closest('button[data-act]');
-      if(!b || !host.contains(b)) return;
+      if(!b) return;
       const act = b.dataset.act, p = b.dataset.p, i = +b.dataset.i;
-      if(act==='add'){ ed = { index:null, page:'cat', draft:null }; err=''; return rerender(() => host.scrollIntoView({ block:'nearest' })); }
-      if(act==='edit'){ ed = { index:i, page:'form', draft: clone(steps[i]) }; err='';
-        const d = ed.draft;
+      if(act==='add'){ ed = { index:null, page:'cat', draft:null }; err=''; return openSheet(); }
+      if(act==='edit'){
+        ed = { index:i, page:'form', draft: clone(steps[i]) }; err='';
+        const d = ed.draft, t = typeById(types, d.cat);
         if(d.cat==='deliverance'){ d.deliv = d.deliv || { spirits:[] }; d.deliv.spirits = d.deliv.spirits || []; d.deliv.spirits.forEach(sp => { sp.ih = sp.ih||[]; if(sp.deal==='Yes') sp.ihDone = true; }); }
-        else if(!(d.entries||[]).length) d.entries = [{ seq:null, a:{} }];
-        return rerender(() => host.scrollIntoView({ block:'start' })); }
-      if(act==='move'){ const d = +b.dataset.d; [steps[i], steps[i+d]] = [steps[i+d], steps[i]]; changed(); return rerender(); }
-      if(act==='remove'){ if(await ask(`Remove step ${i+1}?`)){ steps.splice(i,1); changed(); rerender(); } return; }
+        else if(!(d.entries||[]).length){ d.entries = [{ seq:null, a:{} }]; if(t && t.oneSequence) ed.page = 'seq'; }
+        return openSheet();
+      }
+      if(act==='move'){ const d = +b.dataset.d; [steps[i], steps[i+d]] = [steps[i+d], steps[i]]; changed(); return render(); }
+      if(act==='remove'){ if(await ask(`Remove step ${i+1}?`)){ steps.splice(i,1); changed(); render(); } return; }
       if(!ed) return;
-      if(act==='cancel'){ ed = null; err=''; return rerender(() => host.scrollIntoView({ block:'nearest' })); }
+      if(act==='cancel') return closeSheet();
       if(act==='cat'){
         const v = b.dataset.v;
         if(!ed.draft || ed.draft.cat!==v) ed.draft = Object.assign(startDraft(v), { notes: ed.draft ? ed.draft.notes : '' });
-        ed.page = 'form'; err=''; return rerender(() => host.scrollIntoView({ block:'start' }));
+        const t = typeById(types, v);
+        ed.page = t.oneSequence && !ed.draft.entries[0].seq ? 'seq' : 'form'; err='';
+        return rerenderSheet(null, true);
       }
-      if(act==='changeCat'){ ed.page = 'cat'; return rerender(() => host.scrollIntoView({ block:'start' })); }
+      if(act==='changeCat'){ ed.page = 'cat'; return rerenderSheet(null, true); }
+      if(act==='toSeq'){ ed.page = 'seq'; return rerenderSheet(null, true); }
+      if(act==='pickSeq'){
+        const e0 = ed.draft.entries[0];
+        if(e0.seq!==b.dataset.v) e0.a = {};
+        e0.seq = b.dataset.v; ed.page = 'form'; return rerenderSheet(null, true);
+      }
       if(act==='set'){
         const v = b.dataset.v || null;
         setp(p, getp(p)===v && v!==null ? null : v);
         if(p==='deliv.respond' && v==='Yes' && !ed.draft.deliv.spirits.length) ed.draft.deliv.spirits.push({ ih:[] });
         const m = p.match(/^deliv\.spirits\.(\d+)\.deal$/);
         if(m){ const sp = ed.draft.deliv.spirits[+m[1]]; if(sp.deal==='Yes' && !(sp.ih||[]).length) sp.ih = [{ seq:null, a:{} }]; }
-        return rerender();
+        return rerenderSheet();
       }
-      if(act==='tog'){ const arr = Array.isArray(getp(p)) ? getp(p).slice() : []; const v = b.dataset.v, k = arr.indexOf(v); k<0 ? arr.push(v) : arr.splice(k,1); setp(p, arr); return rerender(); }
-      if(act==='useOther'){ const v = String(getp(p+'.other')||'').trim(); if(v){ setp(p+'.seq', v); rerender(); } return; }
-      if(act==='addEntry'){ getp(p).push({ seq:null, a:{} }); return rerender(); }
-      if(act==='addSpirit'){ ed.draft.deliv.spirits.push({ ih:[] }); return rerender(); }
-      if(act==='del'){ if(await ask(`Remove this ${b.dataset.what}?`)){ getp(p).splice(i,1); rerender(); } return; }
+      if(act==='tog'){ const arr = Array.isArray(getp(p)) ? getp(p).slice() : []; const v = b.dataset.v, k = arr.indexOf(v); k<0 ? arr.push(v) : arr.splice(k,1); setp(p, arr); return rerenderSheet(); }
+      if(act==='useOther'){
+        const v = String(getp(p+'.other')||'').trim();
+        if(!v) return;
+        setp(p+'.seq', v);
+        if(ed.page==='seq'){ setp(p+'.a', {}); ed.page = 'form'; return rerenderSheet(null, true); }
+        return rerenderSheet();
+      }
+      if(act==='addEntry'){ getp(p).push({ seq:null, a:{} }); return rerenderSheet(); }
+      if(act==='addSpirit'){ ed.draft.deliv.spirits.push({ ih:[] }); return rerenderSheet(); }
+      if(act==='del'){ if(await ask(`Remove this ${b.dataset.what}?`)){ getp(p).splice(i,1); rerenderSheet(); } return; }
       if(act==='return'){
         ed.draft.deliv.spirits[i].ihDone = true;
-        rerender(() => { const el = host.querySelector('#ps-sp-'+i); if(el){ const f = el.querySelectorAll('.ps-field'); (f[f.length-1]||el).scrollIntoView({ block:'center' }); } });
+        rerenderSheet(() => {
+          const el = sheet.querySelector(`#ps-sp-${i} [data-q="removed"]`) || sheet.querySelector('#ps-sp-'+i);
+          if(el){ el.scrollIntoView({ block:'center', behavior:'smooth' }); el.classList.add('ps-flash'); }
+        });
         return;
       }
       if(act==='commit'){
         err = stepProblem(types, ed.draft);
-        if(err) return rerender(() => { const x = host.querySelector('.ps-err'); if(x) x.scrollIntoView({ block:'center' }); });
+        if(err) return rerenderSheet(() => { const x = sheet.querySelector('.ps-err'); if(x) x.scrollIntoView({ block:'center' }); });
         const s = cleanStep(types, ed.draft);
         if(ed.index===null) steps.push(s); else steps[ed.index] = s;
-        ed = null; changed(); rerender(() => host.scrollIntoView({ block:'nearest' }));
+        closeSheet(); changed(); render();
       }
-    });
+    }
+    host.addEventListener('click', onClick);
     render();
     return { steps, isEditing: () => !!ed };
   }
@@ -462,7 +569,27 @@
   .ps-ihtitle{color:var(--ps-inner,#6b4fa0);}
   .ps-foot{display:flex;gap:8px;margin-top:16px;} .ps-foot .ps-btn{flex:1;}
   .ps-err{color:var(--danger,#c0392b);font-weight:600;margin-top:8px;}
-  @media (max-width:480px){ .ps-cats{grid-template-columns:1fr;} .ps-step{padding:12px;} }
+
+  .ps-sheet-bg{position:fixed;inset:0;background:rgba(30,25,20,.45);display:flex;align-items:flex-end;justify-content:center;z-index:60;}
+  .ps-sheet{background:#fff;width:100%;max-width:720px;max-height:92dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 24px;box-shadow:0 18px 50px rgba(35,28,20,.22);animation:psUp .22s ease;display:block;-webkit-overflow-scrolling:touch;}
+  @keyframes psUp{from{transform:translateY(40px);opacity:.4;}to{transform:none;opacity:1;}}
+  .ps-sheet-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .ps-sheet-head h2{flex:1;font-size:20px;margin:0;font-family:'Playfair Display',Georgia,serif;color:var(--gold-dark,#8a4a30);}
+  .ps-sheet .ps-crumb{margin-bottom:16px;}
+  .ps-seqlist{display:flex;flex-direction:column;gap:8px;}
+  .ps-seqlist .ps-choice{min-height:52px;flex-direction:row;align-items:center;}
+  .ps-seq{font-size:18px;font-weight:600;color:var(--navy,#474747);}
+  .ps-detail{font-size:14px;margin-top:4px;}
+  .ps-tag{display:inline-block;padding:0 8px;border-radius:10px;background:var(--gold-tint,#f3e7e0);color:var(--gold-dark,#8a4a30);font-weight:600;font-size:13px;}
+  .ps-tag.ps-yes{background:#e9f7ec;color:#2e7d32;}
+  .ps-ih .ps-tag{margin-left:8px;}
+  .ps-count{align-self:flex-end;color:var(--muted,#636363);font-size:14px;}
+  .ps-totals{display:flex;flex-wrap:wrap;gap:4px;}
+  .ps-totals:empty{display:none;}
+  .ps-flash{animation:psFlash 1.6s ease;}
+  @keyframes psFlash{0%,40%{background:#fff4d6;}100%{background:transparent;}}
+  .ps-choice:hover{border-color:var(--ps-c,#999);background:#fdfbf7;}
+    @media (max-width:480px){ .ps-cats{grid-template-columns:1fr;} .ps-step{padding:12px;} }
   `;
   function injectCss(){
     if(typeof document==='undefined' || document.getElementById('ps-css')) return;

@@ -1252,6 +1252,7 @@
       </div>
       <p class="errbox" role="alert" id="formEditorMsg" hidden></p>
       </div>
+      <div id="formEditorSteps" hidden></div>
       <div id="formEditorReports" hidden></div>
       <div id="formEditorIntro"></div>
       <div id="formEditorSections"></div>
@@ -1700,7 +1701,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.2";
+const APP_VERSION = "2026-12-09.3";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7559,9 +7560,10 @@ function renderFormEditor(){
   if(!box) return;
   const types = activeEditor==='notes' && prayerTypesMode;
   $('#formEditorAddSectionBar').style.display = types ? 'none' : '';
-  if(types){ $('#formEditorReports').hidden = true; renderPrayerTypesEditor(box); return; }
+  if(types){ $('#formEditorReports').hidden = true; $('#formEditorSteps').hidden = true; renderPrayerTypesEditor(box); return; }
   if(activeEditor==='intake') renderFormEditorIntro();
   renderFormEditorReports();
+  renderFormEditorSteps();
   if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
   const opened = openState(box);
   box.innerHTML = D().SECTIONS.map((sec,sIdx)=>`<div class="ed-section">${renderSectionEditor(sec,sIdx,opened)}</div>`).join('');
@@ -7677,6 +7679,61 @@ function reportRequestCandidates(){
   }));
   return out;
 }
+// Session form: switch to step-by-step notes (prototype layout: Chief
+// prayer need, then Steps). Adds the Prayer steps question and offers to
+// remove the old sequence / effect / deliverance questions it replaces.
+// Nothing is saved until Save changes.
+function stepsOldQuestions(){
+  const out = [];
+  const re = /sequence|effect|deliver|spirit|manifest|underling/i;
+  D().SECTIONS.forEach((sec,si)=>(sec.questions||[]).forEach((q,qi)=>{
+    if(q.type==='steps' || isLockedQ(q)) return;
+    if(re.test(q.label||'') || re.test(sec.title||'')) out.push({ si, qi, q, sec });
+  }));
+  return out;
+}
+function renderFormEditorSteps(){
+  const box = $('#formEditorSteps');
+  if(!box) return;
+  if(activeEditor!=='notes' || !D() || !window.FPHMSteps){ box.hidden = true; box.innerHTML = ''; return; }
+  const has = FPHMSteps.hasSteps(D());
+  const old = has ? stepsOldQuestions() : [];
+  if(has && !old.length){ box.hidden = true; box.innerHTML = ''; return; }
+  box.hidden = false;
+  box.innerHTML = has
+    ? `<div class="card report-setup"><h3>Step-by-step notes: remove the old questions?</h3>
+        <p class="helptext">The Steps question now records sequences, effects and deliverance. These questions look like the ones it replaces, so ministers would be asked twice:</p>
+        <ul>${old.map(o=>`<li>${escapeHtml(o.q.label||'(no text)')} <span class="muted">(${escapeHtml(o.sec.title||'section')})</span></li>`).join('')}</ul>
+        <div class="toolbar"><button class="btn" onclick="stepsRemoveOld()">Remove these ${old.length} questions</button></div>
+        <p class="helptext">Then press Save changes. "Discard unsaved changes" puts them back if you change your mind.</p></div>`
+    : `<div class="card report-setup"><h3>Turn on step-by-step notes</h3>
+        <p class="helptext">Adds a <strong>Steps</strong> question after "Chief prayer need". Ministers then tap "+ Add step" through the session and pick Inner healing, Physical healing, Deliverance or Other. Change what each type asks on the Prayer types tab.</p>
+        <div class="toolbar"><button class="btn" onclick="stepsTurnOn()">Add the Steps question</button></div></div>`;
+}
+window.stepsTurnOn = function(){
+  if(FPHMSteps.hasSteps(D())) return;
+  const q = { id: 'steps', label: 'Steps', type: 'steps', required: false };
+  const all = []; D().SECTIONS.forEach(s=>(s.questions||[]).forEach(x=>all.push(x.id)));
+  if(all.includes(q.id)) q.id = 'steps_' + Math.random().toString(36).slice(2,7);
+  let placed = false;
+  D().SECTIONS.forEach(sec=>{
+    if(placed) return;
+    const i = (sec.questions||[]).findIndex(x=>/chief prayer need/i.test(x.label||''));
+    if(i>=0){ sec.questions.splice(i+1, 0, q); placed = true; }
+  });
+  if(!placed){ if(!D().SECTIONS.length) D().SECTIONS.push({ title:'Session Notes', questions:[] }); D().SECTIONS[0].questions.push(q); }
+  markSchemaDirty(); renderFormEditor();
+};
+window.stepsRemoveOld = function(){
+  const old = stepsOldQuestions();
+  // remove from the end so indexes stay right
+  old.sort((a,b)=> b.si-a.si || b.qi-a.qi).forEach(o=>D().SECTIONS[o.si].questions.splice(o.qi,1));
+  // drop sections left empty, and visibleIf pointing at removed questions
+  const gone = new Set(old.map(o=>o.q.id));
+  D().SECTIONS = D().SECTIONS.filter(s=>(s.questions||[]).length);
+  D().SECTIONS.forEach(s=>{ if(s.visibleIf && gone.has(s.visibleIf.id)) delete s.visibleIf; (s.questions||[]).forEach(x=>{ if(x.visibleIf && gone.has(x.visibleIf.id)) delete x.visibleIf; if(x.rowsFrom && gone.has(x.rowsFrom.id)) delete x.rowsFrom; }); });
+  markSchemaDirty(); renderFormEditor();
+};
 function renderFormEditorReports(){
   const box = $('#formEditorReports');
   if(!box) return;
@@ -8341,9 +8398,10 @@ function renderPrayerTypesEditor(box){
            <p class="helptext">When "Deal with the ground?" is Yes, the ${escapeHtml(ground ? ground.name : 'Inner healing')} sequences open right under it, and the questions after it wait until that's done.</p>
            ${ptListHtml(p+'.spiritQuestions', '+ Add spirit question')}`
         : `<div class="pt-sub">Sequences</div>
+           <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:0 0 8px;"><input type="checkbox" ${t.oneSequence?'checked':''} onchange="ptSetR(${ptJs(p)},'oneSequence',this.checked)"> One sequence per step (ministers pick one from a list, then answer its questions)</label>
            <div class="pt-list">${(t.sequences||[]).map((sq,i)=>ptSequenceHtml(p+'.sequences', sq, i, t.sequences.length)).join('')}</div>
            <button type="button" class="btn secondary" onclick="ptAddSequence(${ptJs(p+'.sequences')})">+ Add sequence</button>
-           <div class="pt-sub">Asked for every sequence</div>
+           <div class="pt-sub">${t.oneSequence ? 'Asked after the sequence is picked' : 'Asked for every sequence'}</div>
            ${ptListHtml(p+'.common', '+ Add question for every sequence')}`;
       return `<section class="settings-card pt-type ps-cat-${t.id}">
         <h2>${escapeHtml(t.name)}</h2>
@@ -10450,6 +10508,11 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.3', items: [
+    'Changed: step-by-step session notes now work like the prototype. "+ Add step" opens its own sheet over the notes: pick the kind of ministry, fill it in, then "Add this step". Physical healing and Other pick one sequence from a list, then ask "Was there an effect?". "Did evil spirits respond?" appears once you answer "Did you test for spirits?". Saved steps read like the prototype (effect tags, "Tested for spirits: Yes (HS prompt)", spirit details in the order Underlings, Function, Leader, Ground, Manifestations, Removed).',
+    'New: Settings > Session Notes > Session shows "Turn on step-by-step notes". "Add the Steps question" puts it after Chief prayer need; then "Remove these questions" takes out the old sequence, effect and deliverance questions. Press Save changes to make it live.',
+    'New: on the Prayer types tab, Physical healing and Other have "One sequence per step" ticked. Untick it to let ministers add several sequences in one step, like Inner healing.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.2', items: [
     'New: step-by-step session notes. In Settings > Session Notes > Session, add a question and set its Answer type to "Prayer steps (add steps through the session)", then Save. The minister then taps "+ Add step" as the session goes, picks Inner healing, Physical healing, Deliverance or Other, and fills in that step. Nothing changes until you add this question. Once it is in, delete the old sequences and Deliverance questions from the form so they aren\'t asked twice.',
     'New: Settings > Session Notes > Prayer types, where you change what each prayer type asks: its sequences, the follow-up questions for each sequence (with "show only if"), the questions asked for every sequence, and for Deliverance the testing and spirit questions. Questions tagged "Used by reports" can be reworded but not removed. Saved notes keep the prayer types they were written with.',
@@ -10464,9 +10527,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 8, 2026', version: '2026-12-08.1', items: [
     'Fixed: on the Statistics tab, the Edit button next to each Sunday Drop-In and Journey to Freedom session opens that session again, so you can enter the head count or change the ministers.'
-  ]},
-  { date: 'Dec 1, 2026', version: '2026-12-01.1', items: [
-    'Fixed: booked slot cards on Schedule & Planning show the ✓ (coming) or ✗ (can\'t make it) after each minister\'s name again, as in My FPHM. They went missing with the Nov 25 card changes.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10474,6 +10534,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 1, 2026', version: '2026-12-01.1', items: [
+    'Fixed: booked slot cards on Schedule & Planning show the ✓ (coming) or ✗ (can\'t make it) after each minister\'s name again, as in My FPHM. They went missing with the Nov 25 card changes.'
+  ]},
   { date: 'Nov 25, 2026', version: '2026-11-25.4', items: [
     'Changed (phones): the row of tabs is replaced by the name of the tab you\'re on and an "All tabs" button. Tap it to see every tab, tap a tab to go there. Messages shows its unread count on the button. On Schedule & Planning the help sentence is gone and "Add to Waiting List" / "Remove Unused Slots" sit side by side, so your slots show sooner. Tablets and computers are unchanged.',
     'Changed: Prayer Ministers cards no longer have the small on/off, pencil and bin icons beside the name. Open a minister\'s card to find "Edit", "Make inactive" (or "Make active") and "Delete" buttons.',
