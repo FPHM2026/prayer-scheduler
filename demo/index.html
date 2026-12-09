@@ -537,6 +537,9 @@
   .st-rec-date{font-weight:700;min-width:11em;}
   .st-rec-count{flex:1 1 10em;}
   .st-rec-edit{min-height:auto;padding:8px 16px;}
+  .st-rec-actions{display:inline-flex;gap:8px;margin-left:auto;}
+  button.btn.st-rec-del{color:var(--danger);border-color:var(--danger);}
+  button.btn.st-rec-del:hover:not(:disabled){background:#fbeae6;}
   #statNote{width:100%;box-sizing:border-box;}
   #statSectionsList{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));}
   .st-sec-item{padding:8px 0;}
@@ -9884,18 +9887,18 @@ function renderStatRecords(){
       <span class="st-rec-date">${escapeHtml(fmtShortDay(s.date))}${s.time ? ' · '+escapeHtml(fmt12(s.time)) : ''}</span>
       <span class="st-rec-count">${s.attendees!=null ? `${s.attendees} ${s.apptType==='Journey'?'participants':'prayer recipients'}${s.attendeesProvisional?' <span class="tag">provisional</span>':''}` : '<span class="st-nyr">No count yet</span>'}</span>
       ${s.apptType==='Journey' ? `<span class="st-rec-team helptext">${s.ministers.length} minister${s.ministers.length===1?'':'s'}</span>` : ''}
-      <button type="button" class="btn secondary st-rec-edit" onclick="editSession(${s.id})">Edit</button>
+      <span class="st-rec-actions"><button type="button" class="btn secondary st-rec-edit" onclick="editSession(${s.id})">Edit</button><button type="button" class="btn secondary st-rec-edit st-rec-del" onclick="deleteSession(${s.id})">Delete</button></span>
     </div>`;
   const drops = sessions.filter(s=>s.apptType==='Drop-in' && s.status!=='Waiting' && s.date && s.date>=yearFrom).sort((a,b)=>b.date.localeCompare(a.date));
   const journ = sessions.filter(s=>s.apptType==='Journey' && s.status!=='Waiting' && s.date && s.date>=yearFrom).sort((a,b)=>b.date.localeCompare(a.date));
   box.innerHTML = `
     <div class="settings-card"><h2>Sunday Drop-In</h2>
-      <p class="helptext">Each Sunday Drop-In since January ${yearFrom.slice(0,4)}. Edit one to enter how many prayer recipients came.</p>
+      <p class="helptext">Each Sunday Drop-In since January ${yearFrom.slice(0,4)}. Edit one to enter how many prayer recipients came, or delete one entered by mistake.</p>
       <div class="toolbar"><button type="button" class="btn secondary" onclick="openModal(null, null, {forceKind:'session', preset:'dropin'})">+ Sunday Drop-In</button></div>
       ${drops.length ? drops.map(row).join('') : '<p class="helptext">None recorded yet.</p>'}
     </div>
     <div class="settings-card"><h2>Journey to Freedom</h2>
-      <p class="helptext">Each Journey to Freedom session since January ${yearFrom.slice(0,4)}. Sessions a few weeks apart are grouped into one run automatically. Edit one to set the ministers who were there and how many participants came.</p>
+      <p class="helptext">Each Journey to Freedom session since January ${yearFrom.slice(0,4)}. Sessions a few weeks apart are grouped into one run automatically. Edit one to set the ministers who were there and how many participants came, or delete one entered by mistake.</p>
       <div class="toolbar"><button type="button" class="btn secondary" onclick="openModal(null, null, {forceKind:'session', preset:'journey'})">+ Journey to Freedom session</button></div>
       ${journ.length ? journ.map(row).join('') : '<p class="helptext">None recorded yet.</p>'}
     </div>`;
