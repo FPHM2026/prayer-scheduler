@@ -552,6 +552,8 @@
     #statDownloads .btn{width:100%;}
   }
   .pt-type h2{border-left:6px solid var(--ps-c,#999);padding-left:8px;}
+  .pt-under-session{margin-top:32px;padding-top:24px;border-top:2px solid var(--border);}
+  .pt-under-title{margin:0 0 8px;}
   .pt-sub{font-weight:700;color:var(--navy);margin:16px 0 8px;}
   .pt-list{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}
   .pt-q,.pt-seq{border:1px solid var(--line);border-radius:8px;background:#fff;}
@@ -1386,7 +1388,6 @@
       <nav class="subtabs" aria-label="Which notes form" id="notesFormSubtabs" style="margin-top:12px;" hidden>
         <button class="active" data-notesform="notes" onclick="switchNotesSettingsForm('notes')">Session</button>
         <button data-notesform="call" onclick="switchNotesSettingsForm('call')">Intake call</button>
-        <button data-notesform="types" onclick="switchNotesSettingsForm('types')">Prayer types</button>
       </nav>
       <div class="errbox" id="notesSetupMsg" hidden style="margin:16px 0;"></div>
       <div id="notesQuestionsHost" style="margin-top:12px;"></div>
@@ -1701,7 +1702,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.6";
+const APP_VERSION = "2026-12-09.7";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7568,6 +7569,14 @@ function renderFormEditor(){
   const opened = openState(box);
   box.innerHTML = D().SECTIONS.map((sec,sIdx)=>`<div class="ed-section">${renderSectionEditor(sec,sIdx,opened)}</div>`).join('');
   if(activeEditor==='intake') renderFormEditorLiability();
+  // Prayer types sit under the Session form once it is the step-by-step form.
+  if(activeEditor==='notes' && window.FPHMSteps && FPHMSteps.hasSteps(D())){
+    const wrap = document.createElement('div');
+    wrap.className = 'pt-under-session';
+    wrap.innerHTML = `<h2 class="pt-under-title">Prayer types</h2><p class="helptext">What each step asks when a minister taps "+ Add step": the sequences to pick from, the questions for each sequence, and for Deliverance the testing questions and the questions for each spirit. Questions marked "Used by reports" can be reworded but not removed. Save changes saves these with the Session form. Notes already written keep the prayer types they were filled in with.</p><div class="pt-under-body"></div>`;
+    box.appendChild(wrap);
+    renderPrayerTypesEditor(wrap.querySelector('.pt-under-body'));
+  }
 }
 
 function visibleIfPickerHtml(kind, sIdx, qIdx, cond, candidateQuestions){
@@ -7708,7 +7717,7 @@ function renderFormEditorSteps(){
   box.hidden = false;
   box.innerHTML = stepsFormCurrent(D())
     ? `<div class="card report-setup"><h3>Step-by-step session notes</h3>
-        <p class="helptext">Ministers fill in <strong>Chief prayer need</strong>, then tap "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Change the sequences and questions for each step on the <a href="#" onclick="event.preventDefault();switchNotesSettingsForm('types')">Prayer types</a> tab.</p></div>`
+        <p class="helptext">Ministers fill in <strong>Chief prayer need</strong>, then tap "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Change the sequences and questions for each step under <strong>Prayer types</strong> further down this page.</p></div>`
     : `<div class="card report-setup"><h3>Replace these sections with the step-by-step form</h3>
         <p class="helptext">Session notes now use the prototype's structure: Chief prayer need, then steps. The sections below are the old form. Tap the button to swap them for the new structure, then press <strong>Save changes</strong>. Notes already written keep their own copy of the old form, so nothing in them changes.</p>
         <div class="toolbar"><button class="btn" onclick="stepsReplaceForm()">Replace with the step-by-step form</button></div></div>`;
@@ -8609,7 +8618,8 @@ function showNotesEditor(){
   host.hidden = false;
   // "Prayer types" edits the Session form's PRAYER_TYPES with the same
   // Save / Discard / Preview buttons as the Session tab.
-  prayerTypesMode = notesSettingsForm==='types';
+  if(notesSettingsForm==='types') notesSettingsForm = 'notes';
+  prayerTypesMode = false;
   showEditor(notesSettingsForm==='call' ? 'call' : 'notes');
 }
 function sessionNotesFor(sessionId){ return sessionNotes.find(n=>n.sessionId===sessionId) || null; }
@@ -10566,6 +10576,9 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.7', items: [
+    'Changed: Prayer types are now on the Session tab of Settings > Session Notes, under the Session form, instead of on their own tab. Save changes saves both together.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.6', items: [
     'Changed: Settings > Session Notes > Session has a "Replace with the step-by-step form" button. It swaps the old sections (Primary questions, Inner healing, Physical healing and so on) for the new structure: Chief prayer need, then Steps. Press Save changes after. Notes already written keep their own copy of the old form.'
   ]},
@@ -10580,11 +10593,6 @@ const CHANGE_LOG = [
     'Changed: step-by-step session notes now work like the prototype. "+ Add step" opens its own sheet over the notes: pick the kind of ministry, fill it in, then "Add this step". Physical healing and Other pick one sequence from a list, then ask "Was there an effect?". "Did evil spirits respond?" appears once you answer "Did you test for spirits?". Saved steps read like the prototype (effect tags, "Tested for spirits: Yes (HS prompt)", spirit details in the order Underlings, Function, Leader, Ground, Manifestations, Removed).',
     'New: Settings > Session Notes > Session shows "Turn on step-by-step notes". "Add the Steps question" puts it after Chief prayer need; then "Remove these questions" takes out the old sequence, effect and deliverance questions. Press Save changes to make it live.',
     'New: on the Prayer types tab, Physical healing and Other have "One sequence per step" ticked. Untick it to let ministers add several sequences in one step, like Inner healing.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.2', items: [
-    'New: step-by-step session notes. In Settings > Session Notes > Session, add a question and set its Answer type to "Prayer steps (add steps through the session)", then Save. The minister then taps "+ Add step" as the session goes, picks Inner healing, Physical healing, Deliverance or Other, and fills in that step. Nothing changes until you add this question. Once it is in, delete the old sequences and Deliverance questions from the form so they aren\'t asked twice.',
-    'New: Settings > Session Notes > Prayer types, where you change what each prayer type asks: its sequences, the follow-up questions for each sequence (with "show only if"), the questions asked for every sequence, and for Deliverance the testing and spirit questions. Questions tagged "Used by reports" can be reworded but not removed. Saved notes keep the prayer types they were written with.',
-    'Works the same for the session\'s Lead in My FPHM, and saved notes show each step as a card when you view them.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10592,6 +10600,11 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.2', items: [
+    'New: step-by-step session notes. In Settings > Session Notes > Session, add a question and set its Answer type to "Prayer steps (add steps through the session)", then Save. The minister then taps "+ Add step" as the session goes, picks Inner healing, Physical healing, Deliverance or Other, and fills in that step. Nothing changes until you add this question. Once it is in, delete the old sequences and Deliverance questions from the form so they aren\'t asked twice.',
+    'New: Settings > Session Notes > Prayer types, where you change what each prayer type asks: its sequences, the follow-up questions for each sequence (with "show only if"), the questions asked for every sequence, and for Deliverance the testing and spirit questions. Questions tagged "Used by reports" can be reworded but not removed. Saved notes keep the prayer types they were written with.',
+    'Works the same for the session\'s Lead in My FPHM, and saved notes show each step as a card when you view them.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.1', items: [
     'New: on the Statistics tab, each Sunday Drop-In and Journey to Freedom session in the list at the bottom has a Delete button next to Edit, for one entered by mistake. It asks first, and a deleted session can\'t be brought back.'
   ]},
