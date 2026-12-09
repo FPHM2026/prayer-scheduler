@@ -529,6 +529,10 @@
   .st-pill.up{background:#E6F2E3;color:#3C7A3C;}
   .st-pill.down{background:#EFEDE8;color:#7A7468;}
   .st-table{min-width:560px;font-size:var(--fs-sm);}
+  .st-table.st-p5{min-width:0;}
+  .st-p5 th,.st-p5 td{text-align:left;vertical-align:top;}
+  .st-p5 td:nth-child(2){white-space:nowrap;}
+  @media (max-width:640px){ .st-p5 th,.st-p5 td{padding:8px 4px;} .st-p5 td:nth-child(2){white-space:normal;min-width:6.5em;} }
   .st-table thead th{color:#7A7468;font-size:var(--fs-xs);border-bottom:2px solid #A39577;}
   .st-min td,.st-min th{padding:8px;}
   .st-total th,.st-total td{font-weight:700;border-top:2px solid #A39577;}
@@ -9886,7 +9890,7 @@ function renderStatistics(){
       <div class="st-label">Ministry leader's copy</div>
       <h2>Journey to Freedom: Ministers by Session</h2>
       <p>Prayer ministers present at each session of each run.</p>
-      <div class="table-scroll"><table class="st-table">
+      <div class="table-scroll"><table class="st-table st-p5">
         <thead><tr><th>Year</th><th>Session</th><th>Prayer ministers present</th></tr></thead>
         <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${escapeHtml(r.run)}</th><td>${stCell(r.date)}</td><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>
     </div>`);
