@@ -9434,7 +9434,7 @@ function stJourneyRuns(P){
   const perYear = {};
   runs.forEach(r=>{
     perYear[r.year] = (perYear[r.year]||0)+1;
-    r.name = r.year+', '+(ST_ORD[perYear[r.year]-1] || ('#'+perYear[r.year]))+' run';
+    r.name = String(r.year);
     r.held = r.sessions.filter(s=>s.date<=P.rep);
     const ids = new Set(); r.held.forEach(s=>s.ministers.forEach(m=>ids.add(m.id)));
     r.ministerCount = ids.size;
@@ -9443,7 +9443,7 @@ function stJourneyRuns(P){
     const known = r.counts.filter(c=>c!=null);
     r.avg = known.length ? Math.round(known.reduce((a,c)=>a+c,0)/known.length) : null;
     r.provisional = r.held.some(s=>s.attendeesProvisional);
-    r.datesText = stDatesText(r.sessions)+', '+r.year;
+    r.datesText = stDatesText(r.sessions);
   });
   return runs;
 }
@@ -9786,7 +9786,7 @@ function stCell(v, prov){ return v===null || v===undefined ? '<span class="st-ny
 function stJourneyRows(M){
   if(!M.runs.length) return [{ name:'—', dates:null, ministers:null, perMin:null, counts:null, avg:null, prov:false }];
   return M.runs.map(r=>{
-    if(!r.held.length) return { name:r.name, dates:r.datesText+' (scheduled)', ministers:'—', perMin:'—', counts:'—', avg:'—', prov:false };
+    if(!r.held.length) return { name:r.name, dates:'Scheduled', ministers:'—', perMin:'—', counts:'—', avg:'—', prov:false };
     const recorded = r.counts.some(c=>c!=null);
     return { name:r.name, dates:r.datesText, ministers:String(r.ministerCount), perMin:r.perSessionMinisters.join(', '),
       counts: recorded ? r.counts.map(c=>c==null?'?':c).join(', ') : null,
@@ -9864,8 +9864,8 @@ function renderStatistics(){
       ${on('journey') ? `<h2>Journey to Freedom</h2>
       <p>The Journey to Freedom workshop runs twice a year over a series of weekly sessions.</p>
       <div class="table-scroll"><table class="st-table">
-        <thead><tr><th>Sessions</th><th>Prayer ministers (all sessions)</th><th>Ministers each session</th><th>Participants each session</th><th>Average participants</th></tr></thead>
-        <tbody>${jRows.map(r=>`<tr><th scope="row">${stCell(r.dates)}</th><td>${stCell(r.ministers)}</td><td>${stCell(r.perMin)}</td><td>${stCell(r.counts, r.prov)}</td><td>${stCell(r.avg, r.prov)}</td></tr>`).join('')}</tbody></table></div>
+        <thead><tr><th>Year</th><th>Sessions</th><th>Prayer ministers (run)</th><th>Ministers each session</th><th>Participants each session</th><th>Average participants</th></tr></thead>
+        <tbody>${jRows.map(r=>`<tr><th scope="row">${escapeHtml(r.name)}</th><td>${stCell(r.dates)}</td><td>${stCell(r.ministers)}</td><td>${stCell(r.perMin)}</td><td>${stCell(r.counts, r.prov)}</td><td>${stCell(r.avg, r.prov)}</td></tr>`).join('')}</tbody></table></div>
       <p class="st-cap">${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.</p>` : ''}
     </div>`);
   if(on('team')) pages.push(`
@@ -9885,10 +9885,10 @@ function renderStatistics(){
     <div class="st-page" data-page="5">
       <div class="st-label">Ministry leader's copy</div>
       <h2>Journey to Freedom: Ministers by Session</h2>
-      <p>Prayer ministers present at each Journey to Freedom session.</p>
+      <p>Prayer ministers present at each session of each run.</p>
       <div class="table-scroll"><table class="st-table">
-        <thead><tr><th>Session</th><th>Prayer ministers present</th></tr></thead>
-        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${stCell(r.date)}</th><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>
+        <thead><tr><th>Year</th><th>Session</th><th>Prayer ministers present</th></tr></thead>
+        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${escapeHtml(r.run)}</th><td>${stCell(r.date)}</td><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>
     </div>`);
   box.innerHTML = pages.join('');
   stSyncDownloads(M);
@@ -10041,8 +10041,8 @@ async function downloadStatDocx(leaders){
   }
   if(on('journey')){
   kids.push(heading('Journey to Freedom', { pageBreak: !on('dropin') && brk() }), body([{ t:'The Journey to Freedom workshop runs twice a year over a series of weekly sessions.' }]));
-  const jh = ['Sessions','Prayer ministers (all sessions)','Ministers each session','Participants each session','Average participants'];
-  kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[c2(v(r.dates), { b:true, left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [3900, 1300, 1400, 1500, 1200]));
+  const jh = ['Year','Sessions','Prayer ministers (run)','Ministers each session','Participants each session','Average participants'];
+  kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[cell(r.name, { b:true, left:true }), c2(v(r.dates), { left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [1500, 2400, 1300, 1400, 1500, 1200]));
   kids.push(caption(`${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.`));
   }
   if(leaders){
@@ -10060,9 +10060,9 @@ async function downloadStatDocx(leaders){
     }
     if(on('journeyMin')){
     kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk(), after:2 }));
-    kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each Journey to Freedom session.' }]));
+    kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each session of each run.' }]));
     const p5 = stPage5Rows(M);
-    kids.push(table([ ['Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[c2(v(r.date), { b:true, left:true }), c2(v(r.names), { left:true })]) ], [3000, 6800]));
+    kids.push(table([ ['Year','Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[cell(r.run, { b:true, left:true }), c2(v(r.date), { left:true }), c2(v(r.names), { left:true })]) ], [2000, 2000, 5800]));
     }
   }
   const doc = new D.Document({
