@@ -19,6 +19,7 @@
      CLAUDE.md "Intake Forms" section. -->
 <script src="js/formConfig.js"></script>
 <script src="js/formEngine.js"></script>
+<script src="js/prayerSteps.js"></script>
 <style>
   /* Palette sampled from creeksidechurch.ca and the Freedom Prayer Healing Ministry
      page/logo (creeksidechurch.ca/freedom-prayer): --gold is the ministry's terracotta
@@ -546,6 +547,15 @@
     .st-card td.cy{font-size:1.3rem;}
     #statDownloads .btn{width:100%;}
   }
+  .pt-type h2{border-left:6px solid var(--ps-c,#999);padding-left:8px;}
+  .pt-sub{font-weight:700;color:var(--navy);margin:16px 0 8px;}
+  .pt-list{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}
+  .pt-q,.pt-seq{border:1px solid var(--line);border-radius:8px;background:#fff;}
+  .pt-seq{background:#fdfbf7;}
+  .pt-q summary,.pt-seq summary{cursor:pointer;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-height:44px;}
+  .pt-q-label{font-weight:600;color:var(--navy);}
+  .pt-q-meta{color:var(--muted);font-size:var(--fs-xs);}
+  .pt-q-body{padding:0 16px 16px;}
   .settings-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow-sm);}
   .settings-card h2{font-size:var(--fs-lg);margin:0 0 4px;color:var(--navy);}
   /* Admin push switch (Settings > Notifications), same look as the portal's. */
@@ -1238,7 +1248,7 @@
       <div id="formEditorReports" hidden></div>
       <div id="formEditorIntro"></div>
       <div id="formEditorSections"></div>
-      <div class="toolbar" style="margin-top:16px;">
+      <div class="toolbar" id="formEditorAddSectionBar" style="margin-top:16px;">
         <button class="btn secondary" id="btnFormEditorAddSection">+ Add section</button>
       </div>
       <div id="formEditorLiability" style="margin-top:16px;"></div>
@@ -1368,6 +1378,7 @@
       <nav class="subtabs" aria-label="Which notes form" id="notesFormSubtabs" style="margin-top:12px;" hidden>
         <button class="active" data-notesform="notes" onclick="switchNotesSettingsForm('notes')">Session</button>
         <button data-notesform="call" onclick="switchNotesSettingsForm('call')">Intake call</button>
+        <button data-notesform="types" onclick="switchNotesSettingsForm('types')">Prayer types</button>
       </nav>
       <div class="errbox" id="notesSetupMsg" hidden style="margin:16px 0;"></div>
       <div id="notesQuestionsHost" style="margin-top:12px;"></div>
@@ -1682,7 +1693,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.1";
+const APP_VERSION = "2026-12-09.2";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7323,7 +7334,7 @@ const QUESTION_TYPES = ['text','email','number','textarea','radio','select','che
 // public intake form's renderer doesn't know them. choicegrid = one pick per
 // row (Google's 'multiple choice grid'); checkboxgrid = any number per row.
 const GRID_TYPES = ['choicegrid','checkboxgrid'];
-const GRID_LABELS = { choicegrid:'multiple choice grid', checkboxgrid:'checkbox grid', rowtable:'add-rows table', toggle:'Yes/No toggle' };
+const GRID_LABELS = { choicegrid:'multiple choice grid', checkboxgrid:'checkbox grid', rowtable:'add-rows table', toggle:'Yes/No toggle', steps:'Prayer steps (add steps through the session)' };
 // Add-rows table: the minister adds/removes rows themselves; every column has
 // its own kind (text, number, yes/no, or yes/no that opens a text box on Yes).
 const TABLE_TYPE = 'rowtable';
@@ -7343,7 +7354,8 @@ function defaultTableColumns(){
   ];
 }
 // 'toggle' = a Yes/No on/off switch (2026-11-23), notes forms only.
-function questionTypesForEditor(){ return activeEditor!=='intake' ? QUESTION_TYPES.concat(['toggle'], GRID_TYPES, [TABLE_TYPE]) : QUESTION_TYPES; }
+// 'steps' = step-by-step prayer notes (js/prayerSteps.js), Session form only.
+function questionTypesForEditor(){ return activeEditor==='notes' ? QUESTION_TYPES.concat(['toggle'], GRID_TYPES, [TABLE_TYPE, 'steps']) : activeEditor==='call' ? QUESTION_TYPES.concat(['toggle'], GRID_TYPES, [TABLE_TYPE]) : QUESTION_TYPES; }
 const TYPES_WITH_OPTIONS = ['radio','select','checkboxes'];
 
 /* One editor UI, two forms: the same DOM block (#intakeQuestionsView) is
@@ -7370,6 +7382,7 @@ function showEditor(which){
     : notes
     ? 'Edit the questions prayer ministers answer in Session Notes (opened from a session card): sections, questions, answer types and "show only if" branching. Each saved note keeps its own copy of the form it was filled in with, so changing questions later never alters notes already written.'
     : "Edit the intake questionnaire's sections, questions and wording. Changes take effect for anyone opening the public form as soon as you save.";
+  if(which==='notes' && prayerTypesMode) $('#formEditorHelp').textContent = 'Set up what each prayer type asks when a step is added in Session Notes: the sequences to pick from, the follow-up questions for each sequence, and the questions asked for every sequence. Deliverance has its testing questions and the questions asked for each spirit. Questions marked "Used by reports" can be reworded but not removed or changed. Notes already written keep the prayer types they were filled in with. Save here saves the Session form too.';
   $('#formEditorIntro').hidden = notes;
   $('#btnFormEditorPreview').hidden = !notes;
   $('#formEditorLiability').hidden = notes;
@@ -7537,6 +7550,9 @@ window.updateLiabilityBody = function(html){
 function renderFormEditor(){
   const box = $('#formEditorSections');
   if(!box) return;
+  const types = activeEditor==='notes' && prayerTypesMode;
+  $('#formEditorAddSectionBar').style.display = types ? 'none' : '';
+  if(types){ $('#formEditorReports').hidden = true; renderPrayerTypesEditor(box); return; }
   if(activeEditor==='intake') renderFormEditorIntro();
   renderFormEditorReports();
   if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
@@ -8010,6 +8026,7 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
       </label>
     </div>` : ''}
     ${q.type===TABLE_TYPE ? tableEditorHtml(q, sIdx, qIdx) : ''}
+    ${q.type==='steps' ? `<p class="helptext">Ministers add a step each time they move into a new part of the session: pick Inner healing, Physical healing, Deliverance or Other, then fill in what that type asks. Set up what each type asks under the <strong>Prayer types</strong> tab above.</p>` : ''}
     ${q.type==='radio' ? radioTextBoxEditorHtml(q, sIdx, qIdx) : ''}
     ${q.type==='number' ? `<div class="field-row">
       <div class="field"><label>Minimum</label><input type="number" value="${q.min??''}" oninput="updateQuestionField(${sIdx},${qIdx},'min',this.value===''?undefined:Number(this.value))"></div>
@@ -8173,6 +8190,201 @@ window.onVisibleIfValueChange = function(kind, sIdx, qIdx, value, isArray){
   markSchemaDirty();
 };
 
+/* =========================================================================
+   PRAYER TYPES (Settings > Session Notes > Prayer types, 2026-12-09)
+   Edits D().PRAYER_TYPES of the Session form: what each step type asks in
+   the Prayer steps question (js/prayerSteps.js). Saved with the Session
+   form. Paths below are dotted, relative to D().PRAYER_TYPES, e.g.
+   "0.sequences.2.questions". Locked questions (prayer-type report) can
+   only be reworded.
+========================================================================= */
+let prayerTypesMode = false;
+const ptOpen = new Set();
+function ptRoot(){
+  if(!D().PRAYER_TYPES) D().PRAYER_TYPES = FPHMSteps.typesOf(D());
+  return D().PRAYER_TYPES;
+}
+function ptGet(path){ return path.split('.').reduce((o,k)=>o==null?o:o[k], ptRoot()); }
+const ptJs = v => escapeHtml(JSON.stringify(v));
+function ptRerender(){
+  const y = window.scrollY;
+  renderFormEditor();
+  window.scrollTo(0, y);
+}
+window.ptSet = function(path, key, value){ ptGet(path)[key] = value; markSchemaDirty(); };
+window.ptSetR = function(path, key, value){ ptGet(path)[key] = value; markSchemaDirty(); ptRerender(); };
+window.ptToggleOpen = function(key, open){ if(open) ptOpen.add(key); else ptOpen.delete(key); };
+window.ptMove = function(path, i, d){
+  const a = ptGet(path); if(i+d<0 || i+d>=a.length) return;
+  [a[i], a[i+d]] = [a[i+d], a[i]]; markSchemaDirty(); ptRerender();
+};
+window.ptRemove = async function(path, i, what){
+  const a = ptGet(path);
+  if(a[i] && a[i].locked){ lockedRefuse(); return; }
+  if(!(await askConfirm(`Remove ${what}? You can undo this with "Discard unsaved changes" until you save.`))) return;
+  const gone = a[i] && a[i].id;
+  a.splice(i,1);
+  if(gone) a.forEach(x=>{ if(x.showIf && x.showIf.id===gone) delete x.showIf; });
+  markSchemaDirty(); ptRerender();
+};
+window.ptAddQuestion = function(path){
+  const a = ptGet(path);
+  const id = 'q' + Date.now().toString(36) + Math.floor(Math.random()*1000);
+  a.push({ id, label:'New question', type:'yesno' });
+  ptOpen.add(path + '#' + id);
+  markSchemaDirty(); ptRerender();
+};
+window.ptAddSequence = function(path){
+  const a = ptGet(path);
+  let n = a.length + 1; while(a.some(x=>x.name==='New sequence '+n)) n++;
+  a.push({ name:'New sequence '+n, questions:[] });
+  markSchemaDirty(); ptRerender();
+};
+window.ptSetType = function(path, i, type){
+  const x = ptGet(path)[i];
+  if(x.locked){ lockedRefuse(); ptRerender(); return; }
+  x.type = type;
+  if(['choice','checks'].includes(type) && !(x.options||[]).length) x.options = ['Option 1','Option 2'];
+  if(!['choice','checks'].includes(type)) delete x.options;
+  // a question others depend on keeps working only with matching values
+  ptGet(path).forEach(o=>{ if(o.showIf && o.showIf.id===x.id) delete o.showIf; });
+  markSchemaDirty(); ptRerender();
+};
+window.ptSetOptions = function(path, i, text){
+  const x = ptGet(path)[i];
+  if(x.locked) return lockedRefuse();
+  x.options = text.split('\n').map(t=>t.trim()).filter(Boolean);
+  markSchemaDirty();
+};
+window.ptSetShowIf = function(path, i, part, value){
+  const list = ptGet(path), x = list[i];
+  if(x.locked){ lockedRefuse(); ptRerender(); return; }
+  if(part==='id'){
+    if(!value){ delete x.showIf; }
+    else { const t = list.find(o=>o.id===value); x.showIf = { id:value, is: t ? (t.type==='yesno' ? 'Yes' : (t.options||[])[0]||'') : '' }; }
+  } else if(x.showIf) x.showIf.is = value;
+  markSchemaDirty(); ptRerender();
+};
+function ptQuestionHtml(path, x, i, list){
+  const lockedList = arr => `<ul class="locked-list">${(arr||[]).map(o=>`<li>${escapeHtml(o)}</li>`).join('')}</ul>`;
+  const key = path + '#' + x.id;
+  const before = list.slice(0, i).filter(o=>['yesno','choice','checks'].includes(o.type));
+  const target = x.showIf ? list.find(o=>o.id===x.showIf.id) : null;
+  const tOpts = target ? (target.type==='yesno' ? ['Yes','No'] : target.options||[]) : [];
+  const lk = !!x.locked;
+  const typeLabel = (FPHMSteps.Q_TYPES.find(t=>t.id===x.type)||{}).label || x.type;
+  const cond = target ? ` · shows if "${escapeHtml(target.label)}" is ${escapeHtml(x.showIf.is)}` : '';
+  return `<details class="pt-q" ${ptOpen.has(key)?'open':''} ontoggle="ptToggleOpen(${ptJs(key)}, this.open)">
+    <summary><span class="pt-q-label">${escapeHtml(x.label||'(no question text)')}</span>
+      <span class="pt-q-meta">${escapeHtml(typeLabel)}${x.required?' · required':''}${cond}</span>${lk?' <span class="tag reports">Used by reports</span>':''}</summary>
+    <div class="pt-q-body">
+      <div class="field"><label>Question text</label><input type="text" value="${escapeHtml(x.label||'')}" oninput="ptSet(${ptJs(path+'.'+i)},'label',this.value)"></div>
+      <div class="field-row">
+        <div class="field"><label>Answer type</label><select ${lk?'disabled':''} onchange="ptSetType(${ptJs(path)},${i},this.value)">
+          ${FPHMSteps.Q_TYPES.map(t=>`<option value="${t.id}" ${x.type===t.id?'selected':''}>${t.label}</option>`).join('')}</select></div>
+        <div class="field"><label>Short name in summaries</label><input type="text" value="${escapeHtml(x.short||'')}" placeholder="${escapeHtml(String(x.label||'').replace(/\?\s*$/,''))}" oninput="ptSet(${ptJs(path+'.'+i)},'short',this.value.trim()||undefined)"></div>
+      </div>
+      ${['choice','checks'].includes(x.type) ? (lk ? `<div class="field"><label>Choices</label>${lockedList(x.options||[])}</div>`
+        : `<div class="field"><label>Choices (one per line)</label><textarea rows="3" oninput="ptSetOptions(${ptJs(path)},${i},this.value)">${escapeHtml((x.options||[]).join('\n'))}</textarea></div>`) : ''}
+      ${lk ? (x.showIf ? `<p class="helptext">Shows only when "${escapeHtml((target||{}).label||x.showIf.id)}" is ${escapeHtml(x.showIf.is)}. This can't be changed because reports use it.</p>` : '')
+        : `<div class="field-row"><div class="field"><label>Show</label><select onchange="ptSetShowIf(${ptJs(path)},${i},'id',this.value)">
+          <option value="">Always</option>${before.map(o=>`<option value="${escapeHtml(o.id)}" ${x.showIf&&x.showIf.id===o.id?'selected':''}>Only if "${escapeHtml(o.label)}" is…</option>`).join('')}</select></div>
+          ${target ? `<div class="field"><label>Answer</label><select onchange="ptSetShowIf(${ptJs(path)},${i},'is',this.value)">${tOpts.map(o=>`<option ${x.showIf.is===o?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select></div>` : ''}</div>`}
+      <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:8px 0;"><input type="checkbox" ${x.required?'checked':''} ${lk?'disabled':''} onchange="ptSetR(${ptJs(path+'.'+i)},'required',this.checked)"> Required</label>
+      <div class="toolbar">
+        <button type="button" class="btn secondary" ${i===0?'disabled':''} onclick="ptMove(${ptJs(path)},${i},-1)">Move up</button>
+        <button type="button" class="btn secondary" ${i===list.length-1?'disabled':''} onclick="ptMove(${ptJs(path)},${i},1)">Move down</button>
+        ${lk ? '' : `<button type="button" class="btn danger" onclick="ptRemove(${ptJs(path)},${i},'this question')">Remove question</button>`}
+      </div>
+    </div></details>`;
+}
+function ptListHtml(path, addLabel){
+  const list = ptGet(path) || [];
+  return `<div class="pt-list">${list.map((x,i)=>ptQuestionHtml(path, x, i, list)).join('') || '<p class="helptext">No questions.</p>'}</div>
+    <button type="button" class="btn secondary" onclick="ptAddQuestion(${ptJs(path)})">${addLabel}</button>`;
+}
+function ptSequenceHtml(path, sq, i, n){
+  const key = path + '#seq' + i + ':' + sq.name;
+  const qs = sq.questions || (sq.questions = []);
+  return `<details class="pt-seq" ${ptOpen.has(key)?'open':''} ontoggle="ptToggleOpen(${ptJs(key)}, this.open)">
+    <summary><span class="pt-q-label">${escapeHtml(sq.name||'(no name)')}</span><span class="pt-q-meta">${qs.length ? qs.length + ' follow-up question' + (qs.length>1?'s':'') : 'no follow-up questions'}</span></summary>
+    <div class="pt-q-body">
+      <div class="field"><label>Sequence name</label><input type="text" value="${escapeHtml(sq.name||'')}" onchange="ptSetR(${ptJs(path+'.'+i)},'name',this.value.trim())"></div>
+      <div class="pt-sub">Follow-up questions for ${escapeHtml(sq.name||'this sequence')}</div>
+      ${ptListHtml(path+'.'+i+'.questions', '+ Add follow-up question')}
+      <div class="toolbar" style="margin-top:16px;">
+        <button type="button" class="btn secondary" ${i===0?'disabled':''} onclick="ptMove(${ptJs(path)},${i},-1)">Move up</button>
+        <button type="button" class="btn secondary" ${i===n-1?'disabled':''} onclick="ptMove(${ptJs(path)},${i},1)">Move down</button>
+        <button type="button" class="btn danger" onclick="ptRemove(${ptJs(path)},${i},'the sequence ${escapeHtml(JSON.stringify(sq.name||'')).slice(1,-1).replace(/'/g,'')}')">Remove sequence</button>
+      </div>
+    </div></details>`;
+}
+function renderPrayerTypesEditor(box){
+  if(!window.FPHMSteps){ box.innerHTML = '<p class="errbox">The prayer steps code did not load. Reload the page.</p>'; return; }
+  if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
+  const types = ptRoot();
+  const hasQ = FPHMSteps.hasSteps(D());
+  box.innerHTML = (hasQ ? '' : `<p class="errbox" style="margin-bottom:16px;">The Session form has no <strong>Prayer steps</strong> question yet, so these prayer types aren't used. On the Session tab, add a question with the answer type "Prayer steps (add steps through the session)", then Save.</p>`)
+    + types.map((t, ti)=>{
+      const p = String(ti);
+      const ground = types.find(x=>x.id===(t.groundType||'inner'));
+      const body = t.kind==='deliverance'
+        ? `<div class="pt-sub">Testing for spirits</div>${ptListHtml(p+'.testQuestions', '+ Add testing question')}
+           <div class="pt-sub">Questions for each spirit</div>
+           <p class="helptext">When "Deal with the ground?" is Yes, the ${escapeHtml(ground ? ground.name : 'Inner healing')} sequences open right under it, and the questions after it wait until that's done.</p>
+           ${ptListHtml(p+'.spiritQuestions', '+ Add spirit question')}`
+        : `<div class="pt-sub">Sequences</div>
+           <div class="pt-list">${(t.sequences||[]).map((sq,i)=>ptSequenceHtml(p+'.sequences', sq, i, t.sequences.length)).join('')}</div>
+           <button type="button" class="btn secondary" onclick="ptAddSequence(${ptJs(p+'.sequences')})">+ Add sequence</button>
+           <div class="pt-sub">Asked for every sequence</div>
+           ${ptListHtml(p+'.common', '+ Add question for every sequence')}`;
+      return `<section class="settings-card pt-type ps-cat-${t.id}">
+        <h2>${escapeHtml(t.name)}</h2>
+        <div class="field-row">
+          <div class="field"><label>Name shown to ministers</label><input type="text" value="${escapeHtml(t.name||'')}" onchange="ptSetR(${ptJs(p)},'name',this.value.trim()||${ptJs(t.name)})"></div>
+          <div class="field"><label>Hint under the name</label><input type="text" value="${escapeHtml(t.hint||'')}" oninput="ptSet(${ptJs(p)},'hint',this.value)"></div>
+        </div>${body}</section>`;
+    }).join('');
+}
+// Problems that would break filling in or the report; checked on Save.
+function prayerTypesProblems(draft){
+  const out = [];
+  const stepsQs = [];
+  (draft.SECTIONS||[]).forEach(s=>(s.questions||[]).forEach(q=>{ if(q.type==='steps') stepsQs.push(q); }));
+  if(stepsQs.length>1) out.push('The Session form can have only one Prayer steps question.');
+  if(!draft.PRAYER_TYPES) return out;
+  const checkList = (list, where) => {
+    const seen = new Set();
+    (list||[]).forEach((x,i)=>{
+      if(!String(x.label||'').trim()) out.push(`${where}: a question has no text.`);
+      if(seen.has(x.id) || FPHMSteps.RESERVED_IDS.includes(x.id)) out.push(`${where}: "${x.label}" has an id that is already used.`);
+      seen.add(x.id);
+      if(['choice','checks'].includes(x.type) && !(x.options||[]).length) out.push(`${where}: "${x.label}" needs at least one choice.`);
+      if(x.showIf){
+        const t = (list||[]).slice(0,i).find(o=>o.id===x.showIf.id);
+        const opts = t ? (t.type==='yesno' ? ['Yes','No'] : t.options||[]) : [];
+        if(!t || !opts.includes(x.showIf.is)) out.push(`${where}: "${x.label}" shows only for an answer that no longer exists. Pick it again.`);
+      }
+    });
+  };
+  draft.PRAYER_TYPES.forEach(t=>{
+    if(t.kind==='deliverance'){
+      checkList(t.testQuestions, `${t.name}, testing`);
+      checkList(t.spiritQuestions, `${t.name}, spirits`);
+      FPHMSteps.LOCKED_IDS.test.forEach(id=>{ if(!(t.testQuestions||[]).some(x=>x.id===id && x.locked)) out.push(`${t.name}: a question used by reports is missing. Press "Discard unsaved changes".`); });
+      FPHMSteps.LOCKED_IDS.spirit.forEach(id=>{ if(!(t.spiritQuestions||[]).some(x=>x.id===id && x.locked)) out.push(`${t.name}: a question used by reports is missing. Press "Discard unsaved changes".`); });
+    } else {
+      const names = (t.sequences||[]).map(s=>String(s.name||'').trim());
+      if(!names.length) out.push(`${t.name} needs at least one sequence.`);
+      if(names.some(n=>!n)) out.push(`${t.name}: a sequence has no name.`);
+      if(names.some((n,i)=>n && names.indexOf(n)!==i)) out.push(`${t.name}: two sequences have the same name.`);
+      (t.sequences||[]).forEach(sq=>checkList(sq.questions, `${t.name}, ${sq.name}`));
+      checkList(t.common, `${t.name}, every sequence`);
+    }
+  });
+  return [...new Set(out)];
+}
+
 async function saveFormSchema(){
   const msg = $('#formEditorMsg');
   msg.hidden = true;
@@ -8203,6 +8415,12 @@ async function saveFormSchema(){
     s.questions.forEach(q=>{ if(q.visibleIf && q.visibleIf.id && !hasValue(q.visibleIf)) noValue.push(`Question "${q.label}"`); });
   });
   const lockBad = lockedProblems(draft);
+  const ptBad = notes && !call && window.FPHMSteps ? prayerTypesProblems(draft) : [];
+  if(ptBad.length){
+    msg.hidden = false; msg.className = 'errbox';
+    msg.textContent = 'Prayer types: ' + ptBad.join(' ');
+    return;
+  }
   if(dupes.length || brokenRefs.length || noValue.length || rowSrc.length || tbBad.length || tblBad.length || lockBad.length){
     msg.hidden = false;
     msg.className = 'errbox';
@@ -8311,7 +8529,10 @@ function showNotesEditor(){
   }
   msg.hidden = true;
   host.hidden = false;
-  showEditor(notesSettingsForm);
+  // "Prayer types" edits the Session form's PRAYER_TYPES with the same
+  // Save / Discard / Preview buttons as the Session tab.
+  prayerTypesMode = notesSettingsForm==='types';
+  showEditor(notesSettingsForm==='call' ? 'call' : 'notes');
 }
 function sessionNotesFor(sessionId){ return sessionNotes.find(n=>n.sessionId===sessionId) || null; }
 function callNotesFor(sessionId){ return callNotes.find(n=>n.sessionId===sessionId) || null; }
@@ -8523,7 +8744,20 @@ function renderNotesForm(){
       ${sec.intro ? `<div class="section-intro">${escapeHtml(sec.intro)}</div>` : ''}
       ${(sec.questions||[]).map((q,qi)=>notesQuestionHtml(q,si,qi)).join('')}
     </div>`).join('');
+  mountNotesSteps();
   notesApplyVisibility();
+}
+// Prayer steps question(s): one js/prayerSteps.js instance each. The
+// instance edits notesCtx.answers[qid] (the steps array) in place.
+function mountNotesSteps(){
+  notesCtx.stepsInst = [];
+  if(!window.FPHMSteps) return;
+  const types = FPHMSteps.typesOf(notesCtx.schema);
+  document.querySelectorAll('#notesBody .nt-steps').forEach(el=>{
+    const qid = el.dataset.qid;
+    if(!Array.isArray(notesCtx.answers[qid])) notesCtx.answers[qid] = [];
+    notesCtx.stepsInst.push(FPHMSteps.mount(el, { types, steps: notesCtx.answers[qid], confirm: askConfirm }));
+  });
 }
 // A grid's rows: its own list, or - when rowsFrom is set - the rows of an
 // earlier grid answered with the chosen value (e.g. only the "Yes" rows).
@@ -8604,7 +8838,12 @@ function notesQuestionHtml(q, si, qi){
   const label = `<label class="qlabel"${isChoice?'':` for="${id}"`}>${escapeHtml(q.label||'')}${q.required?'<span class="required-mark">*</span>':''}${notesCtx.kind==='call' ? pmVisTagHtml(q) : ''}</label>`;
   const esc = o => JSON.stringify(o).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
   let input = '';
-  if(q.type==='toggle'){
+  if(q.type==='steps'){
+    // Step-by-step prayer notes: js/prayerSteps.js mounts into this box
+    // after the form renders (mountNotesSteps). The answer is the steps array.
+    if(!Array.isArray(v)) notesCtx.answers[q.id] = [];
+    input = `<div class="nt-steps" data-qid="${escapeHtml(q.id)}"></div>`;
+  } else if(q.type==='toggle'){
     // Yes/No toggle (2026-11-23): an on/off switch, saved as "Yes" or "No";
     // starts off, so an untouched toggle saves "No".
     if(v!=='Yes' && v!=='No') notesCtx.answers[q.id] = 'No';
@@ -8765,6 +9004,13 @@ function notesVisibleAnswers(){
     (sec.questions||[]).forEach(q=>{
       if(!notesEvalCond(q.visibleIf, a) || !notesFirstOk(q)) return;
       const v = a[q.id];
+      if(q.type==='steps'){
+        const list = Array.isArray(v) ? v : [];
+        notesCtx.steps = list;
+        if(!list.length){ if(q.required) missing.push(q.label + ' (add at least one step)'); return; }
+        out[q.id] = list;
+        return;
+      }
       if(q.type===TABLE_TYPE){
         // Keep only known columns; the "Yes" text only when the answer is Yes;
         // rows with nothing filled in are dropped. Required = at least one row.
@@ -8853,7 +9099,10 @@ function notesRecord(answers){
     savedAt: new Date().toISOString(),
     session: { id: s.id, recipName: s.recipName, date: s.date, time: s.time, endTime: s.endTime,
       lead: lead ? nameOf(lead.id) : '', ministers: s.ministers.map(m=>({ name: nameOf(m.id), role: m.role })) },
-    schema: c.schema,
+    // A form with a Prayer steps question saves the prayer types it used,
+    // so the note reads the same however the types are edited later.
+    schema: (window.FPHMSteps && FPHMSteps.hasSteps(c.schema) && !c.schema.PRAYER_TYPES)
+      ? Object.assign({}, c.schema, { PRAYER_TYPES: FPHMSteps.typesOf(c.schema) }) : c.schema,
     answers,
     ...(Array.isArray(c.steps) ? { steps: c.steps } : {}),
     received: notesReceived(c.steps)
@@ -8877,6 +9126,12 @@ window.openNotesPreview = function(){
 window.saveSessionNotes = async function(){
   if(notesCtx && notesCtx.preview) return;
   const msg = $('#notesMsg');
+  if((notesCtx.stepsInst||[]).some(x=>x.isEditing())){
+    msg.hidden = false; msg.className = 'errbox';
+    msg.textContent = 'Finish the step you are adding or editing (Add this step, or Cancel) before saving.';
+    return;
+  }
+  notesCtx.steps = undefined;
   const { answers, missing } = notesVisibleAnswers();
   if(missing.length){
     msg.hidden = false; msg.className = 'errbox';
@@ -10188,6 +10443,11 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.2', items: [
+    'New: step-by-step session notes. In Settings > Session Notes > Session, add a question and set its Answer type to "Prayer steps (add steps through the session)", then Save. The minister then taps "+ Add step" as the session goes, picks Inner healing, Physical healing, Deliverance or Other, and fills in that step. Nothing changes until you add this question. Once it is in, delete the old sequences and Deliverance questions from the form so they aren\'t asked twice.',
+    'New: Settings > Session Notes > Prayer types, where you change what each prayer type asks: its sequences, the follow-up questions for each sequence (with "show only if"), the questions asked for every sequence, and for Deliverance the testing and spirit questions. Questions tagged "Used by reports" can be reworded but not removed. Saved notes keep the prayer types they were written with.',
+    'Works the same for the session\'s Lead in My FPHM, and saved notes show each step as a card when you view them.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.1', items: [
     'New: on the Statistics tab, each Sunday Drop-In and Journey to Freedom session in the list at the bottom has a Delete button next to Edit, for one entered by mistake. It asks first, and a deleted session can\'t be brought back.'
   ]},
@@ -10200,12 +10460,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 1, 2026', version: '2026-12-01.1', items: [
     'Fixed: booked slot cards on Schedule & Planning show the ✓ (coming) or ✗ (can\'t make it) after each minister\'s name again, as in My FPHM. They went missing with the Nov 25 card changes.'
-  ]},
-  { date: 'Nov 25, 2026', version: '2026-11-25.4', items: [
-    'Changed (phones): the row of tabs is replaced by the name of the tab you\'re on and an "All tabs" button. Tap it to see every tab, tap a tab to go there. Messages shows its unread count on the button. On Schedule & Planning the help sentence is gone and "Add to Waiting List" / "Remove Unused Slots" sit side by side, so your slots show sooner. Tablets and computers are unchanged.',
-    'Changed: Prayer Ministers cards no longer have the small on/off, pencil and bin icons beside the name. Open a minister\'s card to find "Edit", "Make inactive" (or "Make active") and "Delete" buttons.',
-    'Changed: on a booked session card, "Mark Completed" is now the big orange button. "Assign to a Slot", Session Notes, Add to Calendar and Edit sit underneath, with Delete last. The name and team are no longer shown a second time inside the card, and a session booked without a slot now says "Booked" like the others instead of "Scheduled".',
-    'Changed: when you open an empty slot, it asks "Who should take this slot?" and lists Waiting List people first, then Pre-Intake people, each tagged "No intake form yet".'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10213,6 +10467,12 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Nov 25, 2026', version: '2026-11-25.4', items: [
+    'Changed (phones): the row of tabs is replaced by the name of the tab you\'re on and an "All tabs" button. Tap it to see every tab, tap a tab to go there. Messages shows its unread count on the button. On Schedule & Planning the help sentence is gone and "Add to Waiting List" / "Remove Unused Slots" sit side by side, so your slots show sooner. Tablets and computers are unchanged.',
+    'Changed: Prayer Ministers cards no longer have the small on/off, pencil and bin icons beside the name. Open a minister\'s card to find "Edit", "Make inactive" (or "Make active") and "Delete" buttons.',
+    'Changed: on a booked session card, "Mark Completed" is now the big orange button. "Assign to a Slot", Session Notes, Add to Calendar and Edit sit underneath, with Delete last. The name and team are no longer shown a second time inside the card, and a session booked without a slot now says "Booked" like the others instead of "Scheduled".',
+    'Changed: when you open an empty slot, it asks "Who should take this slot?" and lists Waiting List people first, then Pre-Intake people, each tagged "No intake form yet".'
+  ]},
   { date: 'Nov 25, 2026', version: '2026-11-25.3', items: [
     'Fixed: anyone who has already had a session (completed, or scheduled on a date that has passed) no longer shows on Pre-Intake, whether or not an intake form is linked. They show on the Waiting List instead, with days waiting counted from when they were added if there\'s no form. Drop-In, Training and Journey sessions don\'t count.'
   ]},

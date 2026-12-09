@@ -21,6 +21,7 @@
      file. See CLAUDE.md "Intake Forms" section. -->
 <script src="../js/formConfig.js"></script>
 <script src="../js/formEngine.js"></script>
+<script src="../js/prayerSteps.js"></script>
 <style>
   /* Same design tokens and components as the main scheduler app - this is
      deliberately the SAME look, just fewer tabs and no admin actions on
@@ -1043,7 +1044,20 @@ function renderNotesForm(){
       ${sec.intro ? `<div class="section-intro">${escapeHtml(sec.intro)}</div>` : ''}
       ${(sec.questions||[]).map((q,qi)=>notesQuestionHtml(q,si,qi)).join('')}
     </div>`).join('');
+  mountNotesSteps();
   notesApplyVisibility();
+}
+// Prayer steps question(s): one js/prayerSteps.js instance each (copy of
+// the admin app's). The instance edits notesCtx.answers[qid] in place.
+function mountNotesSteps(){
+  notesCtx.stepsInst = [];
+  if(!window.FPHMSteps) return;
+  const types = FPHMSteps.typesOf(notesCtx.schema);
+  document.querySelectorAll('#notesBody .nt-steps').forEach(el=>{
+    const qid = el.dataset.qid;
+    if(!Array.isArray(notesCtx.answers[qid])) notesCtx.answers[qid] = [];
+    notesCtx.stepsInst.push(FPHMSteps.mount(el, { types, steps: notesCtx.answers[qid], confirm: askConfirm }));
+  });
 }
 // Same rules as FPHM.evalCond, except that "equals"/"notEquals" against a
 // checkbox answer (an array) mean "includes" / "does not include" - a
@@ -1136,7 +1150,11 @@ function notesQuestionHtml(q, si, qi){
   const label = `<label class="qlabel"${isChoice?'':` for="${id}"`}>${escapeHtml(q.label||'')}${q.required?'<span class="required-mark">*</span>':''}</label>`;
   const esc = o => JSON.stringify(o).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
   let input = '';
-  if(q.type==='toggle'){
+  if(q.type==='steps'){
+    // Step-by-step prayer notes: js/prayerSteps.js mounts here (mountNotesSteps).
+    if(!Array.isArray(v)) notesCtx.answers[q.id] = [];
+    input = `<div class="nt-steps" data-qid="${escapeHtml(q.id)}"></div>`;
+  } else if(q.type==='toggle'){
     // Yes/No toggle (2026-11-23): an on/off switch, saved as "Yes" or "No";
     // starts off, so an untouched toggle saves "No".
     if(v!=='Yes' && v!=='No') notesCtx.answers[q.id] = 'No';
@@ -1297,6 +1315,13 @@ function notesVisibleAnswers(){
     (sec.questions||[]).forEach(q=>{
       if(!notesEvalCond(q.visibleIf, a) || !notesFirstOk(q)) return;
       const v = a[q.id];
+      if(q.type==='steps'){
+        const list = Array.isArray(v) ? v : [];
+        notesCtx.steps = list;
+        if(!list.length){ if(q.required) missing.push(q.label + ' (add at least one step)'); return; }
+        out[q.id] = list;
+        return;
+      }
       if(q.type===TABLE_TYPE){
         // Keep only known columns; the "Yes" text only when the answer is Yes;
         // rows with nothing filled in are dropped. Required = at least one row.
@@ -1386,7 +1411,8 @@ function notesRecord(answers){
     savedAt: new Date().toISOString(),
     session: { id: s.id, recipName: s.recipName, date: s.date, time: s.time, endTime: s.endTime,
       lead: lead ? nameOf(lead.id) : '', ministers: s.ministers.map(m=>({ name: nameOf(m.id), role: m.role })) },
-    schema: c.schema,
+    schema: (window.FPHMSteps && FPHMSteps.hasSteps(c.schema) && !c.schema.PRAYER_TYPES)
+      ? Object.assign({}, c.schema, { PRAYER_TYPES: FPHMSteps.typesOf(c.schema) }) : c.schema,
     answers,
     ...(Array.isArray(c.steps) ? { steps: c.steps } : {}),
     received: notesReceived(c.steps)
@@ -1395,6 +1421,11 @@ function notesRecord(answers){
 window.saveSessionNotes = async function(){
   if(!notesCtx) return;
   const msg = $('#notesMsg');
+  if((notesCtx.stepsInst||[]).some(x=>x.isEditing())){
+    showFormError(msg, 'Finish the step you are adding or editing (Add this step, or Cancel) before saving.');
+    return;
+  }
+  notesCtx.steps = undefined;
   const { answers, missing } = notesVisibleAnswers();
   if(missing.length){
     showFormError(msg, 'Please answer: ' + missing.join('; '));

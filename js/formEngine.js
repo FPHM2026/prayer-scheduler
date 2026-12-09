@@ -150,6 +150,11 @@ const FPHM = (function () {
       const rows = (section.questions || []).map((q) => {
         const v = a[q.id];
         let body = "";
+        if (q.type === "steps") {
+          // Step-by-step prayer notes (js/prayerSteps.js), shown as cards.
+          const html = window.FPHMSteps ? window.FPHMSteps.readOnlyHtml(v, record.schema).replace(/\n\s*/g, " ") : "";
+          return html ? `<div class="ans-row ans-steps"><div class="ans-q">${escapeHtml(q.label || "")}</div>${html}</div>` : "";
+        }
         if (q.type === "rowtable") {
           const cols = q.tableColumns || [];
           body = (Array.isArray(v) ? v : []).map((row, ri) => {
