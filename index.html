@@ -628,6 +628,7 @@
   .trend-bar-current{display:flex;flex-direction:column;align-items:center;flex-shrink:0;}
   .trend-bar-fill{width:16px;background:var(--primary);border-radius:3px 3px 2px 2px;}
   .trend-bar-fill.last{background:var(--muted-bar);}
+  .trend-value.last{color:var(--muted);font-weight:600;}
   .trend-value{font-size:var(--fs-2xs);color:var(--text);font-weight:700;margin-bottom:4px;font-variant-numeric:tabular-nums;flex-shrink:0;}
   .trend-label{font-size:var(--fs-2xs);color:var(--muted);margin-top:6px;flex-shrink:0;}
 
@@ -1695,7 +1696,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.7";
+const APP_VERSION = "2026-12-09.8";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -3502,7 +3503,10 @@ function renderCompletedStats(){
     const hLast = Math.max(vLast>0?4:0, Math.round(vLast/maxMonthly*54));
     return `<div class="trend-bar" title="${monthNames[i]} ${now.getFullYear()}: ${v} completed · ${monthNames[i]} ${now.getFullYear()-1}: ${vLast} completed">
       <div class="trend-bar-pair">
-        <span class="trend-bar-fill last" style="height:${hLast}px;"></span>
+        <div class="trend-bar-current">
+          <span class="trend-value last">${vLast}</span>
+          <span class="trend-bar-fill last" style="height:${hLast}px;"></span>
+        </div>
         <div class="trend-bar-current">
           <span class="trend-value">${v}</span>
           <span class="trend-bar-fill" style="height:${h}px;"></span>
@@ -10569,6 +10573,9 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.8', items: [
+    'Changed: in Completed Sessions, the monthly chart now shows the number on top of last year\'s bars too (in grey), not just this year\'s.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.7', items: [
     'Changed: Prayer types are now on the Session tab of Settings > Session Notes, under the Session form, instead of on their own tab. Save changes saves both together.'
   ]},
@@ -10581,11 +10588,6 @@ const CHANGE_LOG = [
   { date: 'Dec 9, 2026', version: '2026-12-09.4', items: [
     'Changed: Session Notes now uses the prototype\'s steps: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
     'The sequences and questions still come from Settings > Session Notes > Prayer types. Saved notes show a "Ministry used" card and the steps, like the prototype\'s saved view.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.3', items: [
-    'Changed: step-by-step session notes now work like the prototype. "+ Add step" opens its own sheet over the notes: pick the kind of ministry, fill it in, then "Add this step". Physical healing and Other pick one sequence from a list, then ask "Was there an effect?". "Did evil spirits respond?" appears once you answer "Did you test for spirits?". Saved steps read like the prototype (effect tags, "Tested for spirits: Yes (HS prompt)", spirit details in the order Underlings, Function, Leader, Ground, Manifestations, Removed).',
-    'New: Settings > Session Notes > Session shows "Turn on step-by-step notes". "Add the Steps question" puts it after Chief prayer need; then "Remove these questions" takes out the old sequence, effect and deliverance questions. Press Save changes to make it live.',
-    'New: on the Prayer types tab, Physical healing and Other have "One sequence per step" ticked. Untick it to let ministers add several sequences in one step, like Inner healing.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10593,6 +10595,11 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.3', items: [
+    'Changed: step-by-step session notes now work like the prototype. "+ Add step" opens its own sheet over the notes: pick the kind of ministry, fill it in, then "Add this step". Physical healing and Other pick one sequence from a list, then ask "Was there an effect?". "Did evil spirits respond?" appears once you answer "Did you test for spirits?". Saved steps read like the prototype (effect tags, "Tested for spirits: Yes (HS prompt)", spirit details in the order Underlings, Function, Leader, Ground, Manifestations, Removed).',
+    'New: Settings > Session Notes > Session shows "Turn on step-by-step notes". "Add the Steps question" puts it after Chief prayer need; then "Remove these questions" takes out the old sequence, effect and deliverance questions. Press Save changes to make it live.',
+    'New: on the Prayer types tab, Physical healing and Other have "One sequence per step" ticked. Untick it to let ministers add several sequences in one step, like Inner healing.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.2', items: [
     'New: step-by-step session notes. In Settings > Session Notes > Session, add a question and set its Answer type to "Prayer steps (add steps through the session)", then Save. The minister then taps "+ Add step" as the session goes, picks Inner healing, Physical healing, Deliverance or Other, and fills in that step. Nothing changes until you add this question. Once it is in, delete the old sequences and Deliverance questions from the form so they aren\'t asked twice.',
     'New: Settings > Session Notes > Prayer types, where you change what each prayer type asks: its sequences, the follow-up questions for each sequence (with "show only if"), the questions asked for every sequence, and for Deliverance the testing and spirit questions. Questions tagged "Used by reports" can be reworded but not removed. Saved notes keep the prayer types they were written with.',
