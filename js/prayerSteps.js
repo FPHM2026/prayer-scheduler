@@ -830,7 +830,11 @@
 
   // ---- state ------------------------------------------------------------
   let host = null, root = null, page = null, draft = null, opt = null, saving = false, startJson = '';
-  const $ = s => root.querySelector(s);
+  // Form mode (2026-12-09.5): the list sits inside the app's own Session
+  // Notes form (root), the Add/Edit step sheet in its own host on <body>
+  // (sroot) so the form's scrolling can't move it.
+  let formMode = false, shost = null, sroot = null;
+  const $ = s => (sroot && sroot.querySelector(s)) || (root && root.querySelector(s));
   const newIh = () => ({ seq:null, other:'', blessing:null, hmPJ:false, hmLP:false, pjSaw:null, pjHeard:null, lpHeard:null, lpDetails:'', details:'', effect:null });
   const newSpirit = () => ({ name:'', underlings:null, howMany:'', leader:null, leaderName:'', func:'', ground:null, groundWhy:[], groundDetails:'',
     deal:null, dealDetails:'', ih:[], ihDone:false, removed:null, manif:null, manifDetails:'' });
@@ -947,11 +951,11 @@
   function render(){
     const st = page.steps;
     const steps = st.map((s,i) => stepCard(s,i)).join('');
-    $('#app').innerHTML = `
+    $('#app').innerHTML = (formMode ? '' : `
     <div class="sess-head">
       <div class="sheet-head" style="margin:0"><h1 style="flex:1">Session notes</h1><button class="link" onclick="PSP.close()">Close</button></div>
       <div class="sess-meta">${esc(opt.meta||'')}${opt.team ? `<br>Team: ${esc(opt.team)}` : ''}</div>
-    </div>
+    </div>`) + `
     <div class="card">
       <label class="q" for="need">Chief prayer need</label>
       <textarea id="need" placeholder="What did they come for prayer about?">${esc(page.need)}</textarea>
@@ -959,8 +963,8 @@
     <div class="section-title"><h2>Steps</h2><span class="count">${st.length ? st.length + (st.length===1?' step':' steps') : ''}</span></div>
     ${steps || `<div class="empty">No steps yet. Tap <b>Add step</b> each time you move into a new part of the session.</div>`}
     <button class="btn secondary block" onclick="PSP.openAdd()">+ Add step</button>
-    <div class="errline" id="pageErr" role="alert"></div>
-    <div class="bottom-bar"><div class="inner"><button class="btn" id="btnSave" onclick="PSP.save()">${saving ? 'Saving…' : 'Save notes'}</button></div></div>`;
+    ${formMode ? '' : `<div class="errline" id="pageErr" role="alert"></div>
+    <div class="bottom-bar"><div class="inner"><button class="btn" id="btnSave" onclick="PSP.save()">${saving ? 'Saving…' : 'Save notes'}</button></div></div>`}`;
     $('#need').addEventListener('input', e => page.need = e.target.value);
   }
 
@@ -1029,8 +1033,8 @@
     if(draft.page==='inner' && !multi(t)) draft.page = 'inner';
     renderSheet(); openSheet();
   }
-  function openSheet(){ $('#sheetBg').classList.add('open'); host.style.overflow='hidden'; $('#sheet').scrollTop = 0; }
-  function closeSheet(){ $('#sheetBg').classList.remove('open'); host.style.overflow='auto'; draft=null; }
+  function openSheet(){ $('#sheetBg').classList.add('open'); if(shost) shost.style.display='block'; else host.style.overflow='hidden'; $('#sheet').scrollTop = 0; }
+  function closeSheet(){ $('#sheetBg').classList.remove('open'); if(shost) shost.style.display='none'; else host.style.overflow='auto'; draft=null; }
   const NOTES_LABEL = 'Notes for this part of the session';
   function foot(){ return `<label class="q" for="stepNotes" style="margin-top:16px">${NOTES_LABEL}</label>
   <textarea id="stepNotes" data-b="notes" placeholder="Anything else from this part of the session">${esc(draft.notes)}</textarea>
@@ -1074,7 +1078,7 @@
     }
     $('#sheet').innerHTML = `<div class="sheet-head"><h2 id="sheetTitle">${draft.editIndex===null?'Add step':'Edit step'} ${n}</h2>
     <button class="link" onclick="PSP.closeSheet()">Close</button></div>${body}`;
-    root.querySelectorAll('#sheet [data-b]').forEach(el => el.addEventListener('input', e => setp(el.dataset.b, e.target.value)));
+    (sroot || root).querySelectorAll('#sheet [data-b]').forEach(el => el.addEventListener('input', e => setp(el.dataset.b, e.target.value)));
   }
 
   function spiritCard(x, i){
@@ -1113,7 +1117,7 @@
   }
   function returnToDeliv(i){
     draft.deliv.spirits[i].ihDone = true; renderSheet();
-    const el = root.getElementById('sp-'+i+'-rest');
+    const el = (sroot || root).getElementById('sp-'+i+'-rest');
     if (el){ el.scrollIntoView({ block:'center', behavior:'smooth' }); el.classList.add('flash'); }
   }
 
@@ -1166,7 +1170,7 @@
   function removeStep(i){ if (confirm('Remove step ' + (i+1) + '?')) { page.steps.splice(i,1); render(); } }
 
   // ---- open / save / close (app side) ------------------------------------
-  function onKey(e){ if (e.key==='Escape' && draft && host) closeSheet(); }
+  function onKey(e){ if (e.key==='Escape' && draft && host){ e.stopPropagation(); closeSheet(); } }
   const snapshot = () => JSON.stringify({ n: page.need, s: page.steps });
   function closePage(force){
     if (!host) return;
@@ -1228,6 +1232,46 @@
     render();
   }
 
+  const pageSchema = () => ({ SECTIONS:[{ title:'Session notes', questions:[
+      { id:'need', label:'Chief prayer need', type:'textarea' },
+      { id:'steps', label:'Steps', type:'steps' } ] }], PRAYER_TYPES: clone(T) });
+  // Put the prototype's Chief prayer need + steps inside an element of the
+  // app's own Session Notes form. The app keeps its title, Cancel and Save.
+  function mountForm(el, o){
+    unmountForm();
+    if (host) closePage(true);
+    opt = o || {}; formMode = true;
+    T = Array.isArray(opt.types) && opt.types.length ? opt.types : S.typesOf(null);
+    page = fromRecord(opt.record, T);
+    host = document.createElement('div');
+    host.className = 'ps-form-host';
+    root = host.attachShadow({ mode:'open' });
+    root.innerHTML = `<style>${PAGE_CSS}.pg{background:transparent;min-height:0;}.wrap{padding:0;max-width:none;margin:0;}</style><div class="pg"><div class="wrap" id="app"></div></div>`;
+    el.innerHTML = ''; el.appendChild(host);
+    shost = document.createElement('div');
+    shost.id = 'psSheetHost';
+    shost.setAttribute('style', 'position:fixed;inset:0;z-index:1000;display:none;');
+    sroot = shost.attachShadow({ mode:'open' });
+    sroot.innerHTML = `<style>${PAGE_CSS}.pg{background:transparent;min-height:0;}</style><div class="pg"><div class="sheet-bg" id="sheetBg" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet" id="sheet"></div></div></div>`;
+    document.body.appendChild(shost);
+    document.addEventListener('keydown', onKey, true);
+    draft = null; saving = false;
+    render();
+  }
+  function unmountForm(){
+    if (!formMode) return;
+    document.removeEventListener('keydown', onKey, true);
+    if (shost) shost.remove();
+    if (host) host.remove();
+    host = root = shost = sroot = null; draft = null; page = null; formMode = false;
+  }
+  // What to save, or { error } while a step is still open.
+  function formValue(){
+    if (!formMode || !page) return null;
+    if (draft) return { error:'Finish the step you are adding or editing (Add this step, or Cancel) before saving.' };
+    return { need:(page.need||'').trim(), steps:clone(page.steps), schema:pageSchema() };
+  }
+
   // Read-only view of saved steps (formEngine.renderNotesHtml calls this):
   // the prototype's "Ministry used" card and step cards.
   function readOnlyHtml(steps, schema){
@@ -1264,5 +1308,5 @@
     pickCat, pickSeq, returnToDeliv, save, close: () => closePage(false),
     page: p => { draft.page = p; renderSheet(); },
     pickSeqOther: () => pickSeq($('#seqOther').value.trim()) };
-  Object.assign(S, { openPage, closePage: () => closePage(true), isStepsRecord, readOnlyHtml, metaLine, normalizeStep: s => normalize(s, S.typesOf(null)) });
+  Object.assign(S, { mountForm, unmountForm, formValue, openPage, closePage: () => closePage(true), isStepsRecord, readOnlyHtml, metaLine, normalizeStep: s => normalize(s, S.typesOf(null)) });
 })();

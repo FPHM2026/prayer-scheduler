@@ -1694,7 +1694,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.4";
+const APP_VERSION = "2026-12-09.5";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -8730,42 +8730,51 @@ function notesEvalCond(cond, answers){
   return FPHM.evalCond(cond, answers);
 }
 let notesCtx = null; // { session, schema, answers, existing, formVersion }
-// Opens js/prayerSteps.js's notes page (the prototype's own screen) for a
-// session; saving writes the same SessionNotes record as the question form.
-function openStepsNotesPage(s, existing){
+// Session Notes form with the prototype's structure and logic (2026-12-09.5,
+// Andrew: replace the form, don't open a separate screen). js/prayerSteps.js
+// fills #notesBody with Chief prayer need + steps; the form keeps its own
+// title, Cancel and Save. Saves the same SessionNotes record as before.
+function openStepsNotesForm(s, existing){
   const rec = existing ? existing.record : null;
-  const nameOf = id => (ministers.find(m=>m.id===id)||{}).name || '';
-  const team = s.ministers.map(m=>{ const n = nameOf(m.id); return n ? n + (m.role==='Lead' ? ' (Lead)' : '') : ''; })
-    .filter(Boolean).sort((a,b)=>/\(Lead\)/.test(b) - /\(Lead\)/.test(a)).join(', ');
-  FPHMSteps.openPage({
-    meta: FPHMSteps.metaLine(s.recipName, sessionNumberOf(s), s.date, s.time),
-    team,
-    types: FPHMSteps.typesOf(rec ? rec.schema : notesSchema),
-    record: rec,
-    onSave: async ({ need, steps, schema }) => {
-      notesCtx = { session: s, existing, schema, formVersion: rec ? rec.formVersion : notesSchemaVersion,
-        answers: { need, steps }, steps, firstSession: sessionNumberOf(s)===1 };
-      const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord({ need, steps })) };
-      try{
-        if(existing) await updateItem('notes', existing.id, fields);
-        else await createItem('notes', fields);
-      }catch(e){
-        throw new Error('Save failed: ' + e.message);
-      }finally{
-        notesCtx = null;
-      }
-      await loadAll();
-    }
-  });
+  notesCtx = { session: s, existing, stepsForm: true, schema: null,
+    formVersion: rec ? rec.formVersion : notesSchemaVersion, answers: {}, firstSession: sessionNumberOf(s)===1 };
+  const lead = s.ministers.find(m=>m.role==='Lead');
+  const leadName = lead ? (ministers.find(m=>m.id===lead.id)||{}).name : '';
+  $('#btnNotesSave').hidden = false;
+  $('#notesTitle').textContent = 'Session Notes';
+  $('#notesSub').textContent = `${s.recipName} · ${fmtShort(s.date)}${leadName ? ' · Lead: '+leadName : ''}`;
+  $('#notesMsg').hidden = true;
+  $('#btnNotesDownload').hidden = !existing;
+  renderEarlierNotes(s);
+  FPHMSteps.mountForm($('#notesBody'), { types: FPHMSteps.typesOf(rec ? rec.schema : notesSchema), record: rec });
+  $('#notesModal').classList.add('open');
+  $('#notesModal .modal').scrollTop = 0;
+}
+async function saveStepsNotesForm(){
+  const msg = $('#notesMsg');
+  const fail = text => { msg.hidden = false; msg.className = 'errbox'; msg.textContent = text; };
+  const v = FPHMSteps.formValue();
+  if(!v || v.error){ fail(v ? v.error : 'Nothing to save.'); return; }
+  const c = notesCtx, s = c.session;
+  Object.assign(c, { schema: v.schema, answers: { need: v.need, steps: v.steps }, steps: v.steps });
+  const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord(c.answers)) };
+  try{
+    if(c.existing) await updateItem('notes', c.existing.id, fields);
+    else await createItem('notes', fields);
+    closeSessionNotes();
+    await loadAll();
+  }catch(e){
+    fail('Save failed: ' + e.message);
+  }
 }
 window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s) return;
   const existing = sessionNotesFor(sessionId);
-  // Step-by-step notes page, a direct copy of the prototype (2026-12-09.4).
-  // Every new note uses it; older question-form notes keep the form below.
-  if(window.FPHMSteps && FPHMSteps.openPage && (!existing || FPHMSteps.isStepsRecord(existing.record))){
-    openStepsNotesPage(s, existing);
+  // Step-by-step notes (the prototype's structure) for every new note;
+  // older question-form notes keep the form below.
+  if(window.FPHMSteps && FPHMSteps.mountForm && (!existing || FPHMSteps.isStepsRecord(existing.record))){
+    openStepsNotesForm(s, existing);
     return;
   }
   notesCtx = {
@@ -8814,6 +8823,7 @@ window.openCallNotes = function(sessionId){
   $('#notesModal').classList.add('open');
 };
 function renderNotesForm(){
+  if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm();
   const c = notesCtx;
   const sections = c.schema.SECTIONS||[];
   if(!sections.length || !sections.some(s=>(s.questions||[]).length)){
@@ -9208,6 +9218,7 @@ window.openNotesPreview = function(){
   $('#notesModal').classList.add('open');
 };
 window.saveSessionNotes = async function(){
+  if(notesCtx && notesCtx.stepsForm) return saveStepsNotesForm();
   if(notesCtx && notesCtx.preview) return;
   const msg = $('#notesMsg');
   if((notesCtx.stepsInst||[]).some(x=>x.isEditing())){
@@ -9237,7 +9248,7 @@ window.saveSessionNotes = async function(){
     msg.textContent = 'Save failed: ' + e.message;
   }
 };
-window.closeSessionNotes = function(){ $('#notesModal').classList.remove('open'); notesCtx = null; $('#btnNotesSave').textContent = 'Save Notes'; };
+window.closeSessionNotes = function(){ if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm(); $('#notesModal').classList.remove('open'); notesCtx = null; $('#btnNotesSave').textContent = 'Save Notes'; };
 function callRecord(answers){
   const c = notesCtx, s = c.session;
   return {
@@ -10527,8 +10538,11 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.5', items: [
+    'Changed: Session Notes opens the normal Session Notes form again (same title, earlier notes, Cancel and Save Notes), with the prototype\'s structure inside it: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Adding or editing a step opens the same step sheet as the prototype. Same in My FPHM.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.4', items: [
-    'Changed: Session Notes now opens the step-by-step page, a copy of the prototype screen: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
+    'Changed: Session Notes now uses the prototype\'s steps: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
     'The sequences and questions still come from Settings > Session Notes > Prayer types. Saved notes show a "Ministry used" card and the steps, like the prototype\'s saved view.'
   ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.3', items: [
@@ -10543,10 +10557,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.1', items: [
     'New: on the Statistics tab, each Sunday Drop-In and Journey to Freedom session in the list at the bottom has a Delete button next to Edit, for one entered by mistake. It asks first, and a deleted session can\'t be brought back.'
-  ]},
-  { date: 'Dec 8, 2026', version: '2026-12-08.2', items: [
-    'New (getting ready for a prayer-type report in 2027): Settings > Session Notes > Intake call shows a "Reports: the prayer asked for" card. Pick the question where you tick what prayer the person asked for (inner healing, physical healing, deliverance) and tap "Use for reports", then Save changes. That question gets an "Unsure / not discussed" choice, needs at least one tick, and is locked with a "Used by reports" tag: it can\'t be deleted and its answer type and choices can\'t be changed. You can still edit its wording, move it, and tick its answers as usual.',
-    'Behind the scenes: saved session notes now carry a short summary of the prayer received (inner healing, physical healing, deliverance, other). It fills in once the new step-by-step notes form is in use; nothing changes on screen.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10554,6 +10564,10 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 8, 2026', version: '2026-12-08.2', items: [
+    'New (getting ready for a prayer-type report in 2027): Settings > Session Notes > Intake call shows a "Reports: the prayer asked for" card. Pick the question where you tick what prayer the person asked for (inner healing, physical healing, deliverance) and tap "Use for reports", then Save changes. That question gets an "Unsure / not discussed" choice, needs at least one tick, and is locked with a "Used by reports" tag: it can\'t be deleted and its answer type and choices can\'t be changed. You can still edit its wording, move it, and tick its answers as usual.',
+    'Behind the scenes: saved session notes now carry a short summary of the prayer received (inner healing, physical healing, deliverance, other). It fills in once the new step-by-step notes form is in use; nothing changes on screen.'
+  ]},
   { date: 'Dec 8, 2026', version: '2026-12-08.1', items: [
     'Fixed: on the Statistics tab, the Edit button next to each Sunday Drop-In and Journey to Freedom session opens that session again, so you can enter the head count or change the ministers.'
   ]},

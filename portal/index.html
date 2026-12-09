@@ -1011,44 +1011,47 @@ function writeNotesButtonHtml(s){
   return `<button type="button" class="btn${has?' secondary':''}" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;width:100%;" onclick="openSessionNotes(${s.id})" aria-label="${has?'Edit':'Write'} session notes for ${escapeHtml(s.recipName)}, ${escapeHtml(fmtShort(s.date))}">${ICONS.pencil} ${has?'Edit session notes ✓':'Write session notes'}</button>`;
 }
 let notesCtx = null; // { session, schema, answers, existing, formVersion }
-// Opens js/prayerSteps.js's notes page (the prototype's own screen) for a
-// session; saving writes the same SessionNotes record as the question form.
-function openStepsNotesPage(s, existing){
+// Session Notes form with the prototype's structure and logic (2026-12-09.5,
+// Andrew: replace the form, don't open a separate screen). js/prayerSteps.js
+// fills #notesBody with Chief prayer need + steps; the form keeps its own
+// title, Cancel and Save. Saves the same SessionNotes record as before.
+function openStepsNotesForm(s, existing){
   const rec = existing ? existing.record : null;
-  const nameOf = id => (ministers.find(m=>m.id===id)||{}).name || '';
-  const team = s.ministers.map(m=>{ const n = nameOf(m.id); return n ? n + (m.role==='Lead' ? ' (Lead)' : '') : ''; })
-    .filter(Boolean).sort((a,b)=>/\(Lead\)/.test(b) - /\(Lead\)/.test(a)).join(', ');
-  FPHMSteps.openPage({
-    meta: FPHMSteps.metaLine(s.recipName, sessionNumberOf(s), s.date, s.time),
-    team,
-    types: FPHMSteps.typesOf(rec ? rec.schema : notesSchema),
-    record: rec,
-    onSave: async ({ need, steps, schema }) => {
-      notesCtx = { session: s, existing, schema, formVersion: rec ? rec.formVersion : notesSchemaVersion,
-        answers: { need, steps }, steps, firstSession: sessionNumberOf(s)===1 };
-      const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord({ need, steps })) };
-      try{
-        if(existing) await updateItem('notes', existing.id, fields);
-        else await createItem('notes', fields);
-      }catch(e){
-        throw new Error(/\(403\)/.test(e.message)
-          ? "Couldn't save: your account doesn't have permission to save session notes yet. Ask an admin to give the Prayer Ministers group Contribute access to the SessionNotes list."
-          : "Couldn't save: " + e.message);
-      }finally{
-        notesCtx = null;
-      }
-      await loadAll();
-    }
-  });
+  notesCtx = { session: s, existing, stepsForm: true, schema: null,
+    formVersion: rec ? rec.formVersion : notesSchemaVersion, answers: {}, firstSession: sessionNumberOf(s)===1 };
+  $('#notesSub').textContent = `${s.recipName} · Session #${sessionNumberOf(s)} · ${fmtShort(s.date)}`;
+  $('#notesMsg').hidden = true;
+  FPHMSteps.mountForm($('#notesBody'), { types: FPHMSteps.typesOf(rec ? rec.schema : notesSchema), record: rec });
+  $('#notesModal').classList.add('open');
+  $('#notesModal .modal').scrollTop = 0;
+}
+async function saveStepsNotesForm(){
+  const msg = $('#notesMsg');
+  const fail = text => { showFormError(msg, text); if(!isPhoneToast()) $('#notesModal .modal').scrollTop = 0; };
+  const v = FPHMSteps.formValue();
+  if(!v || v.error){ fail(v ? v.error : 'Nothing to save.'); return; }
+  const c = notesCtx, s = c.session;
+  Object.assign(c, { schema: v.schema, answers: { need: v.need, steps: v.steps }, steps: v.steps });
+  const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord(c.answers)) };
+  try{
+    if(c.existing) await updateItem('notes', c.existing.id, fields);
+    else await createItem('notes', fields);
+    closeSessionNotes();
+    await loadAll();
+  }catch(e){
+    fail(/\(403\)/.test(e.message)
+      ? "Couldn't save: your account doesn't have permission to save session notes yet. Ask an admin to give the Prayer Ministers group Contribute access to the SessionNotes list."
+      : "Couldn't save: " + e.message);
+  }
 }
 window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s || !canWriteNotes(s)) return;
   const existing = sessionNotesFor(sessionId);
-  // Step-by-step notes page, a direct copy of the prototype (2026-12-09.4).
-  // Every new note uses it; older question-form notes keep the form below.
-  if(window.FPHMSteps && FPHMSteps.openPage && (!existing || FPHMSteps.isStepsRecord(existing.record))){
-    openStepsNotesPage(s, existing);
+  // Step-by-step notes (the prototype's structure) for every new note;
+  // older question-form notes keep the form below.
+  if(window.FPHMSteps && FPHMSteps.mountForm && (!existing || FPHMSteps.isStepsRecord(existing.record))){
+    openStepsNotesForm(s, existing);
     return;
   }
   notesCtx = {
@@ -1068,6 +1071,7 @@ window.openSessionNotes = function(sessionId){
   $('#notesModal .modal').scrollTop = 0;
 };
 function renderNotesForm(){
+  if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm();
   const c = notesCtx;
   const sections = c.schema.SECTIONS||[];
   if(!sections.length || !sections.some(s=>(s.questions||[]).length)){
@@ -1455,6 +1459,7 @@ function notesRecord(answers){
   };
 }
 window.saveSessionNotes = async function(){
+  if(notesCtx && notesCtx.stepsForm) return saveStepsNotesForm();
   if(!notesCtx) return;
   const msg = $('#notesMsg');
   if((notesCtx.stepsInst||[]).some(x=>x.isEditing())){
@@ -1486,7 +1491,7 @@ window.saveSessionNotes = async function(){
     btn.disabled = false; btn.textContent = 'Save notes';
   }
 };
-window.closeSessionNotes = function(){ $('#notesModal').classList.remove('open'); notesCtx = null; };
+window.closeSessionNotes = function(){ if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm(); $('#notesModal').classList.remove('open'); notesCtx = null; };
 /* =========================================================================
    PRAYER LIST - only for ministers an admin ticked in the Scheduler's
    Settings > Prayer List (PrayerMinisters.PrayerListAccess = Yes; blank or
