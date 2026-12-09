@@ -1008,7 +1008,6 @@
   <button data-tab="overview"><span class="tab-more">Prayer </span>Ministers</button>
   <button data-tab="blackouts">Blackout<span class="tab-more"> Dates</span></button>
   <button data-tab="intake">Intake<span class="tab-more"> Forms</span></button>
-  <button data-tab="reports">Reports</button>
   <button data-tab="statistics">Statistics</button>
   <!-- TEMPORARY (2026-11-25): backfill intake call notes. Remove this button,
        #panel-callbackfill and the "MISSING CALL NOTES" script block when done. -->
@@ -1265,24 +1264,6 @@
       <div id="formEditorLiability" style="margin-top:16px;"></div>
     </div>
     </div>
-  </section>
-
-  <section class="panel" id="panel-reports">
-    <p class="helptext">Pick a date range, then Generate opens a statistics report in a new tab with Freedom Sessions, Drop-In, and Training as three separate sections, ready to review or print.</p>
-    <div class="range-presets">
-      <button type="button" class="range-preset" onclick="setReportRange('thisyear')">This Year</button>
-      <button type="button" class="range-preset" onclick="setReportRange('lastyear')">Last Year</button>
-      <button type="button" class="range-preset" onclick="setReportRange('last2years')">Last Year + This Year</button>
-      <button type="button" class="range-preset" onclick="setReportRange('alltime')">All Time</button>
-    </div>
-    <div class="field-row">
-      <div class="field"><label for="reportFrom">From</label><input type="date" id="reportFrom"></div>
-      <div class="field"><label for="reportTo">To</label><input type="date" id="reportTo"></div>
-    </div>
-    <div class="toolbar">
-      <button class="btn" id="btnGenerateReport">Generate Report</button>
-    </div>
-    <p class="errbox" role="alert" id="reportMsg" hidden></p>
   </section>
 
   <section class="panel" id="panel-statistics">
@@ -1703,7 +1684,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.8";
+const APP_VERSION = "2026-12-09.9";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -2920,7 +2901,6 @@ function wireApp(){
   $('#blackoutRange').addEventListener('change', renderBlackouts);
   $('#btnBlackoutCancel').addEventListener('click', ()=>$('#blackoutModal').classList.remove('open'));
   $('#btnBlackoutSave').addEventListener('click', ()=>withLoading($('#btnBlackoutSave'), 'Saving…', saveBlackout));
-  $('#btnGenerateReport').addEventListener('click', generateReport);
   $('#statDate').addEventListener('change', ()=>{ const v = $('#statDate').value; if(v){ statReportDate = v; renderStatistics(); } });
   $('#statNote').addEventListener('input', updateStatNoteCount);
   $('#btnSaveStatNote').addEventListener('click', ()=>withLoading($('#btnSaveStatNote'), 'Saving…', saveStatNote));
@@ -9312,331 +9292,6 @@ window.downloadSessionNotesJson = function(){
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
 };
-/* =========================================================================
-   REPORTS — Freedom Sessions / Drop-In / Training statistics for an
-   arbitrary date range, computed here against the live sessions/ministers
-   already loaded and rendered into a standalone printable page (Blob +
-   window.open, not a data: URI - more reliable across browsers for a full
-   HTML document). The new tab has no access back to this app's data, so
-   every number is pre-computed into plain HTML before it's opened -
-   nothing in the report page re-fetches or recomputes anything itself.
-   Per the punch-list spec (item 10): one Generate produces all three as
-   distinct sections (not merged, not picked one-at-a-time), each a
-   year-by-year table with a shaded running-total column, plus a
-   collapsed-by-default minister breakdown that tags inactive ministers.
-========================================================================= */
-const REPORT_TYPES = [
-  { key: 'sessions', label: 'Freedom Sessions', noun: 'Freedom Session' },
-  { key: 'dropin', label: 'Sunday Drop-In', noun: 'Drop-In' },
-  { key: 'training', label: 'Training', noun: 'Training' }
-];
-// This Year/Last Year/Last Year + This Year/All Time, per the punch-list
-// spec (Last 3 Years swapped for a rolling 2-year range on 2026-09-24 at
-// the user's request - first tried as "Last Year to Date" meaning just
-// last year's own YTD slice, but that wasn't what was wanted; the actual
-// ask was last year PLUS this year together, i.e. Jan 1 of last year
-// through today) - same .range-preset pattern Quick Add Slots already
-// uses for its own (forward-looking) ranges.
-window.setReportRange = function(preset){
-  const now = new Date();
-  let from, to;
-  if(preset==='thisyear'){ from = new Date(now.getFullYear(),0,1); to = now; }
-  else if(preset==='lastyear'){ from = new Date(now.getFullYear()-1,0,1); to = new Date(now.getFullYear()-1,11,31); }
-  else if(preset==='last2years'){ from = new Date(now.getFullYear()-1,0,1); to = now; }
-  else if(preset==='alltime'){
-    const allCompleted = sessions.filter(s=>s.status==='Completed');
-    const earliest = allCompleted.length ? allCompleted.reduce((min,s)=> s.date<min ? s.date : min, allCompleted[0].date) : isoDate(now);
-    from = new Date(earliest+'T00:00'); to = now;
-  }
-  else return;
-  $('#reportFrom').value = isoDate(from);
-  $('#reportTo').value = isoDate(to);
-};
-// Completed only - a "statistics" report is inherently retrospective, same
-// convention completedStats() already uses for the Completed Sessions combo
-// card. Each type filters to exactly the apptType(s) it's about; Freedom
-// Sessions explicitly excludes Drop-in/Training the same way completedStats
-// does (one shared group event per occurrence, not an individual session).
-function reportSessionsFor(type, from, to){
-  return sessions.filter(s=>{
-    if(s.status!=='Completed' || s.date<from || s.date>to) return false;
-    if(type==='sessions') return !isGroupAppt(s.apptType);
-    if(type==='training') return s.apptType==='Training';
-    if(type==='dropin') return s.apptType==='Drop-in';
-    return false;
-  });
-}
-// Same per-recipient (not per-session) New/Returning split completedStats()
-// uses (splitNewReturning: new = first-ever session on/after periodFrom),
-// so the two counts add up to unique recipients, not total sessions.
-// Only called for Freedom Sessions -
-// Training/Drop-in share one literal recipName across every occurrence
-// ("Sunday Drop-In"/"Training"), so "unique recipients" isn't meaningful
-// there and callers skip this entirely for those two types.
-function reportRecipientSplit(list, periodFrom){
-  return splitNewReturning(list, periodFrom);
-}
-// Tags anyone no longer Active - the breakdown includes everyone with a
-// session in range regardless of current roster status, per the spec.
-// Hours use the same durationHours() the Prayer Ministers stats tile does
-// - a session's full duration credited to every minister on it, not
-// divided among them (attending a 1.5hr session is 1.5 hours spent,
-// regardless of how many others were also there).
-// isIndividual sections also get each minister's own recipient split
-// (same Unique Recipients/First-time/Follow-up stats the top-level year
-// row shows) - computed from just the sessions that minister was on, not
-// the whole list, so it lines up with "this minister's own recipients."
-function reportMinisterBreakdown(list, isIndividual, periodFrom){
-  const map = new Map();
-  list.forEach(s=>{
-    const hrs = durationHours(s);
-    s.ministers.forEach(m=>{
-      const min = ministers.find(x=>x.id===m.id);
-      if(!map.has(m.id)) map.set(m.id, { id: m.id, name: min ? min.name : 'Unknown', inactive: min ? min.status!=='Active' : false, count:0, leadCount:0, hours:0, sessions:[] });
-      const rec = map.get(m.id);
-      rec.count++;
-      if(m.role==='Lead') rec.leadCount++;
-      rec.hours += hrs;
-      rec.sessions.push(s);
-    });
-  });
-  const rows = [...map.values()];
-  if(isIndividual) rows.forEach(r=>{ r.split = reportRecipientSplit(r.sessions, periodFrom); });
-  rows.forEach(r=>{ delete r.sessions; });
-  return rows.sort((a,b)=> b.count-a.count || a.name.localeCompare(b.name));
-}
-const REPORT_MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-// Every calendar month touched by [from,to] - for a single year's own
-// clamped range this is at most 12, naturally stopping at the current
-// (partial) month when `to` is today rather than padding out the rest of
-// the year with months that haven't happened yet.
-function reportMonthsInRange(from, to){
-  const fromD = new Date(from+'T00:00'), toD = new Date(to+'T00:00');
-  const months = [];
-  let d = new Date(fromD.getFullYear(), fromD.getMonth(), 1);
-  const endD = new Date(toD.getFullYear(), toD.getMonth(), 1);
-  while(d<=endD){ months.push({y:d.getFullYear(), m:d.getMonth()}); d.setMonth(d.getMonth()+1); }
-  return months;
-}
-function monthClampedRange(y, m, rangeFrom, rangeTo){
-  const mFrom = `${y}-${String(m+1).padStart(2,'0')}-01`;
-  const lastDay = new Date(y, m+1, 0).getDate();
-  const mTo = `${y}-${String(m+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
-  return { from: mFrom<rangeFrom ? rangeFrom : mFrom, to: mTo>rangeTo ? rangeTo : mTo };
-}
-// isIndividual sections also need the recipient split per month (same
-// columns as the year row), not just a count. Hours is total session
-// hours for the month (durationHours() summed once per session, not per
-// minister on it - this is "how much ministry time happened", the same
-// quantity the year row's own Hours column totals up from).
-// Monthly Unique Recipients are a COHORT, not a per-month distinct count: a
-// recipient is counted once, in the month of their FIRST session within the
-// year's range, so the month rows add up to the year row's total (e.g. 43
-// unique recipients for 2026 = the 12 months summed). New vs Returning
-// uses the same rule as the year row (first-ever session on/after the
-// year's start => New), so those two columns also sum to the year's - a
-// month's New is exactly the people whose first-ever session was that month.
-// Sessions and Hours stay genuinely month-level. (Before 2026-09-30 each
-// month counted its own distinct recipients, so a recipient seen in three
-// months was counted three times and the column overshot the year total.)
-function reportCohortSplitByMonth(yearList, periodFrom){
-  const firstEver = recipientFirstEverDates();
-  const cohort = new Map();
-  yearList.forEach(s=>{
-    const key = s.recipName.trim().toLowerCase();
-    const c = cohort.get(key) || { first: s.date, key };
-    if(s.date < c.first) c.first = s.date;
-    cohort.set(key, c);
-  });
-  const byMonth = new Map();
-  cohort.forEach(c=>{
-    const mk = c.first.slice(0,7);
-    const cur = byMonth.get(mk) || { newCount:0, returning:0, total:0 };
-    const f = firstEver.get(c.key) || c.first;
-    if(!periodFrom || f >= periodFrom) cur.newCount++; else cur.returning++;
-    cur.total++;
-    byMonth.set(mk, cur);
-  });
-  return (y, m) => byMonth.get(`${y}-${String(m+1).padStart(2,'0')}`) || { newCount:0, returning:0, total:0 };
-}
-function reportMonthRows(type, yFrom, yTo, isIndividual){
-  const splitFor = isIndividual ? reportCohortSplitByMonth(reportSessionsFor(type, yFrom, yTo), yFrom) : null;
-  return reportMonthsInRange(yFrom, yTo).map(({y,m})=>{
-    const clamped = monthClampedRange(y, m, yFrom, yTo);
-    const list = reportSessionsFor(type, clamped.from, clamped.to);
-    const row = { label: REPORT_MONTH_NAMES[m], count: list.length, hours: list.reduce((sum,s)=>sum+durationHours(s), 0) };
-    if(isIndividual) row.split = splitFor(y, m);
-    return row;
-  });
-}
-function reportMinisterMonthRows(type, ministerId, yFrom, yTo, isIndividual){
-  // Same first-session cohort rule as reportMonthRows(), scoped to this
-  // minister's own sessions, so their monthly recipients sum to their year.
-  const splitFor = isIndividual
-    ? reportCohortSplitByMonth(reportSessionsFor(type, yFrom, yTo).filter(s=>s.ministers.some(x=>x.id===ministerId)), yFrom)
-    : null;
-  return reportMonthsInRange(yFrom, yTo).map(({y,m})=>{
-    const clamped = monthClampedRange(y, m, yFrom, yTo);
-    const list = reportSessionsFor(type, clamped.from, clamped.to).filter(s=>s.ministers.some(x=>x.id===ministerId));
-    const leadCount = list.filter(s=>s.ministers.find(x=>x.id===ministerId).role==='Lead').length;
-    const row = { label: REPORT_MONTH_NAMES[m], count: list.length, leadCount, hours: list.reduce((sum,s)=>sum+durationHours(s), 0) };
-    if(isIndividual) row.split = splitFor(y, m);
-    return row;
-  });
-}
-// Year rows newest-first (matches how the admin actually wants to read
-// it - this year's numbers first, then last year, etc.), with each year
-// expandable into month rows IN THE SAME TABLE (each column shows that
-// month's version of the stat, not a separate nested table). Directly
-// underneath each year - as its OWN always-visible row, not hidden
-// behind expanding the year first (changed 2026-09-27 at the user's
-// request: it wasn't clear the minister breakdown belonged to that
-// specific year when you had to open the year to even find the toggle) -
-// sits that year's own "Show minister breakdown for {year}" row, a
-// separate nested table again (deliberately NOT folded into the
-// year-table's own rows/columns; a minister's stats - As Lead, Hours -
-// aren't the same kind of figure as a year/month's Sessions/recipient
-// split, so they don't share columns cleanly), re-themed with the same
-// border color, header treatment, and chevron styling as the year-table
-// so it reads as part of one visual family instead of a visibly
-// different sub-widget. Not one minister breakdown merged across the
-// whole selected range - each year gets its own, and for a multi-year
-// range the pattern repeats: Year → its Ministers → next Year → its
-// Ministers → ... so it's visually unambiguous which year a given
-// minister breakdown belongs to.
-//
-// No running-total column (removed 2026-09-24 - shaded to stand out from
-// the plain Sessions column, but the user found the shading itself the
-// confusing part and just wanted it gone). Instead, when the picked date
-// range spans more than one calendar year, a single non-expandable Total
-// row is appended after the last year with the whole range's own totals
-// - Sessions/Hours/(Freedom Sessions) recipient split computed fresh
-// from the full from/to list, not summed from the per-year rows, so a
-// recipient who shows up in two different years is still only counted
-// once in Unique Recipients.
-function buildReportSection(typeInfo, from, to){
-  const { key: type, label, noun } = typeInfo;
-  const isIndividual = type==='sessions';
-  const fromY = new Date(from+'T00:00').getFullYear();
-  const toY = new Date(to+'T00:00').getFullYear();
-  const colCount = isIndividual ? 7 : 4;
-
-  let yearRowsHtml = '';
-  for(let y=toY; y>=fromY; y--){
-    const yFrom = y===fromY ? from : `${y}-01-01`;
-    const yTo = y===toY ? to : `${y}-12-31`;
-    const list = reportSessionsFor(type, yFrom, yTo);
-    const yid = `y-${type}-${y}`;
-
-    let extraCols = '';
-    if(isIndividual){
-      const split = reportRecipientSplit(list, yFrom);
-      extraCols = `<td>${split.total}</td><td>${split.newCount}</td><td>${split.returning}</td>`;
-    }
-
-    const yearHours = list.reduce((sum,s)=>sum+durationHours(s), 0);
-
-    const monthRows = reportMonthRows(type, yFrom, yTo, isIndividual);
-    const monthRowsHtml = monthRows.length ? monthRows.map(m=>{
-      let mExtraCols = '';
-      if(isIndividual){
-        mExtraCols = `<td>${m.split.total}</td><td>${m.split.newCount}</td><td>${m.split.returning}</td>`;
-      }
-      return `
-        <tr class="detail-row month-row" data-group="${yid}" hidden>
-          <td></td><td class="month-label">${m.label}</td><td>${m.count}</td>
-          ${mExtraCols}<td>${m.hours.toFixed(1)}</td>
-        </tr>`;
-    }).join('') : '';
-
-    const ministerColCount = isIndividual ? 8 : 5;
-    const ministerRows = reportMinisterBreakdown(list, isIndividual, yFrom);
-    const mbid = `mb-${type}-${y}`;
-    const ministerHtml = ministerRows.length ? ministerRows.map(r=>{
-      const mid = `m-${type}-${y}-${r.id}`;
-      let rExtraCols = '';
-      if(isIndividual){
-        rExtraCols = `<td>${r.split.total}</td><td>${r.split.newCount}</td><td>${r.split.returning}</td>`;
-      }
-      const mMonthHtml = reportMinisterMonthRows(type, r.id, yFrom, yTo, isIndividual).map(m=>{
-        let mmExtraCols = '';
-        if(isIndividual){
-          mmExtraCols = `<td>${m.split.total}</td><td>${m.split.newCount}</td><td>${m.split.returning}</td>`;
-        }
-        return `<tr><td>${m.label}</td><td>${m.count}</td>${mmExtraCols}<td>${m.leadCount}</td><td>${m.hours.toFixed(1)}</td></tr>`;
-      }).join('');
-      const mMonthTheadCols = isIndividual
-        ? '<th>Month</th><th>Sessions</th><th>Unique Recipients</th><th>New</th><th>Returning</th><th>As Lead</th><th>Hours</th>'
-        : '<th>Month</th><th>Sessions</th><th>As Lead</th><th>Hours</th>';
-      return `
-        <tr class="sub-row" onclick="toggleRow('${mid}')">
-          <td class="chevron"><span id="chev-${mid}">▸</span></td>
-          <td>${escapeHtml(r.name)}${r.inactive ? ' <span class="inactive-tag">Inactive</span>' : ''}</td>
-          <td>${r.count}</td>${rExtraCols}<td>${r.leadCount}</td><td>${r.hours.toFixed(1)}</td>
-        </tr>
-        <tr class="detail-row" id="${mid}" hidden>
-          <td colspan="${ministerColCount}"><div class="table-scroll"><table class="month-table"><thead><tr>${mMonthTheadCols}</tr></thead><tbody>${mMonthHtml}</tbody></table></div></td>
-        </tr>`;
-    }).join('') : `<tr><td colspan="${ministerColCount}" class="empty">No ministers recorded in this year.</td></tr>`;
-
-    yearRowsHtml += `
-      <tr class="sub-row year-row" onclick="toggleGroup('${yid}')">
-        <td class="chevron"><span id="chev-${yid}">▸</span></td>
-        <td>${y}</td><td>${list.length}</td>
-        ${extraCols}<td>${yearHours.toFixed(1)}</td>
-      </tr>
-      ${monthRowsHtml}
-      <tr class="detail-row minister-section-row">
-        <td colspan="${colCount}">
-          <div class="toggle-trigger" onclick="toggleRow('${mbid}')"><span id="chev-${mbid}">▸</span> Show minister breakdown for ${y} (${ministerRows.length})</div>
-          <div id="${mbid}" class="minister-wrap" hidden>
-            <div class="table-scroll">
-            <table class="minister-table">
-              <thead><tr><th></th><th>Minister</th><th>Sessions</th>${isIndividual ? '<th>Unique Recipients</th><th>New</th><th>Returning</th>' : ''}<th>As Lead</th><th>Hours</th></tr></thead>
-              <tbody>${ministerHtml}</tbody>
-            </table>
-            </div>
-          </div>
-        </td>
-      </tr>`;
-  }
-  if(!yearRowsHtml) yearRowsHtml = `<tr><td colspan="${colCount}" class="empty">No completed ${escapeHtml(noun.toLowerCase())} sessions in this range.</td></tr>`;
-  else if(toY > fromY){
-    const fullList = reportSessionsFor(type, from, to);
-    const totalHours = fullList.reduce((sum,s)=>sum+durationHours(s), 0);
-    let totalExtraCols = '';
-    if(isIndividual){
-      const split = reportRecipientSplit(fullList, from);
-      totalExtraCols = `<td>${split.total}</td><td>${split.newCount}</td><td>${split.returning}</td>`;
-    }
-    yearRowsHtml += `
-      <tr class="total-row">
-        <td></td><td>Total</td><td>${fullList.length}</td>
-        ${totalExtraCols}<td>${totalHours.toFixed(1)}</td>
-      </tr>`;
-  }
-
-  const theadCols = isIndividual
-    ? '<th></th><th>Year</th><th>Sessions</th><th>Unique Recipients</th><th>New</th><th>Returning</th><th>Hours</th>'
-    : '<th></th><th>Year</th><th>Sessions</th><th>Hours</th>';
-
-  return `
-    <section class="report-section">
-      <div class="section-head">
-        <h2>${escapeHtml(label)}</h2>
-        <div class="section-toggle no-print">
-          <button type="button" onclick="setSectionYears(this.closest('.report-section'),true)">Expand years</button>
-          <button type="button" onclick="setSectionYears(this.closest('.report-section'),false)">Collapse years</button>
-        </div>
-      </div>
-      <div class="table-scroll">
-      <table class="year-table">
-        <thead><tr>${theadCols}</tr></thead>
-        <tbody>${yearRowsHtml}</tbody>
-      </table>
-      </div>
-    </section>`;
-}
 /* ---- STATISTICS TAB (ministry statistics report) ----
    The leadership report: this year to date against the SAME dates last
    year, with last year's full year for context only (never used for a %).
@@ -10423,140 +10078,6 @@ async function downloadStatDocx(leaders){
   await stSaveBlob(blob, `FPHM_Ministry_Statistics_${P.rep}${leaders ? '_Leaders_Copy' : ''}.docx`);
 }
 
-function generateReport(){
-  const msg = $('#reportMsg');
-  msg.hidden = true;
-  const from = $('#reportFrom').value, to = $('#reportTo').value;
-  if(!from || !to){ msg.hidden = false; msg.textContent = 'Please pick both a from and a to date.'; return; }
-  if(to < from){ msg.hidden = false; msg.textContent = 'The to date must be on or after the from date.'; return; }
-  const sectionsHtml = REPORT_TYPES.map(t => buildReportSection(t, from, to)).join('');
-
-  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ministry Statistics</title>
-<style>
-  body{font-family:Georgia,'Times New Roman',serif;background:#faf8f4;color:#2a2a2a;margin:0;padding:40px;}
-  .wrap{max-width:800px;margin:0 auto;background:#fff;border:1px solid #ddd5c4;border-radius:10px;padding:36px 42px;}
-  /* Report tables can run to 8-9 columns (Freedom Sessions with the
-     recipient split + As Lead/Hours) - too wide for a phone screen no
-     matter how tight the padding gets. Rather than squeezing columns
-     down to unreadable widths, each table gets its own horizontally
-     scrollable strip so it can keep natural column widths and just
-     scroll within the card instead of overflowing past its edge. */
-  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
-  @media (max-width:640px){
-    body{padding:16px;}
-    .wrap{padding:20px 16px;border-radius:8px;}
-    tr.detail-row:not(.month-row)>td{padding:12px 10px 16px 18px;}
-    tr.month-row td.month-label{padding-left:18px;}
-  }
-  .toolbar{display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
-  .toolbar button{background:#f28a00;color:#1a1a1a;border:none;padding:9px 18px;border-radius:6px;font-weight:700;font-size:14px;cursor:pointer;font-family:Georgia,'Times New Roman',serif;}
-  .toolbar button:hover{background:#ce7500;}
-  h1{color:#8a4a30;font-size:24px;margin:0 0 6px;}
-  .range{color:#6b6b6b;font-size:14px;margin:0 0 30px;}
-  .report-section{margin-bottom:34px;}
-  .report-section:last-child{margin-bottom:0;}
-  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid #ddd5c4;padding-bottom:9px;margin:0 0 14px;flex-wrap:wrap;}
-  .report-section h2{font-size:16.5px;color:#474747;margin:0;font-weight:700;}
-  .section-toggle{display:flex;gap:8px;}
-  .section-toggle button{background:none;border:1px solid #ddd5c4;color:#8a4a30;padding:4px 10px;border-radius:5px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:Georgia,'Times New Roman',serif;}
-  .section-toggle button:hover{background:#f3ead9;}
-  table.year-table{width:100%;min-width:620px;border-collapse:collapse;margin:0 0 10px;font-size:13.5px;}
-  table.year-table th,table.year-table td{text-align:left;padding:9px 11px;border-bottom:1px solid #f1ede4;}
-  table.year-table th{font-size:11px;text-transform:uppercase;color:#6b6b6b;letter-spacing:.03em;font-weight:700;}
-  tr.total-row td{background:#f3ead9;font-weight:700;color:#474747;border-top:2px solid #ddd5c4;}
-  td.empty{color:#6b6b6b;font-style:italic;}
-  .inactive-tag{display:inline-block;background:#e7e2cf;color:#7a7a7a;font-size:10px;text-transform:uppercase;letter-spacing:.03em;font-weight:700;border-radius:8px;padding:2px 7px;margin-left:6px;}
-  tr.sub-row{cursor:pointer;}
-  tr.sub-row:hover td{background:#faf6ee;}
-  tr.sub-row td.chevron{width:20px;color:#aa5a3c;font-weight:700;}
-  tr.detail-row[hidden]{display:none;}
-  tr.detail-row:not(.month-row)>td{background:#faf8f4;padding:14px 18px 20px 38px;border-bottom:1px solid #f1ede4;}
-  tr.month-row td{background:#fbf9f5;color:#6b6b6b;font-size:12.5px;}
-  tr.month-row td.month-label{padding-left:34px;font-style:italic;}
-  /* Always visible (never [hidden]) - sits directly under its year row so
-     it reads as "this year's ministers", not buried behind expanding the
-     year first. The top border marks it as a distinct section belonging
-     to the year above, separate from that year's own (independently
-     collapsible) monthly breakdown. */
-  tr.minister-section-row>td{border-top:1px solid #e7ded0;}
-  /* Minister breakdown stays its own nested table - but themed with the
-     year-table's own palette (border color, uppercase header treatment,
-     chevron color/weight) so it reads as the same table family instead
-     of a visibly separate sub-widget. */
-  .toggle-trigger{cursor:pointer;font-weight:700;color:#474747;font-size:13px;padding:10px 0 4px;}
-  .toggle-trigger span{color:#aa5a3c;}
-  .minister-wrap[hidden]{display:none;}
-  .minister-wrap{margin-top:6px;}
-  table.minister-table{width:100%;min-width:640px;border-collapse:collapse;font-size:13px;}
-  table.minister-table th,table.minister-table td{text-align:left;padding:8px 10px;border-bottom:1px solid #f1ede4;}
-  table.minister-table th{font-size:11px;text-transform:uppercase;color:#6b6b6b;letter-spacing:.03em;font-weight:700;}
-  table.minister-table td.chevron{width:20px;color:#aa5a3c;font-weight:700;}
-  table.minister-table tbody tr.sub-row:hover td{background:#faf6ee;}
-  table.month-table{width:100%;min-width:520px;border-collapse:collapse;font-size:12.5px;margin:0;}
-  table.month-table th,table.month-table td{text-align:left;padding:6px 10px;border-bottom:1px solid #f1ede4;}
-  table.month-table th{font-size:10.5px;text-transform:uppercase;color:#6b6b6b;letter-spacing:.03em;font-weight:700;}
-  @media print{
-    body{background:#fff;padding:0;}
-    .wrap{border:none;padding:0;max-width:100%;}
-    .no-print{display:none!important;}
-    .report-section{break-inside:avoid;}
-    .table-scroll{overflow-x:visible;}
-  }
-</style></head><body>
-  <div class="wrap">
-    <div class="toolbar no-print">
-      <button type="button" onclick="setAllYears(true)">Expand All Years</button>
-      <button type="button" onclick="setAllYears(false)">Collapse All Years</button>
-      <button type="button" onclick="window.print()">Print</button>
-    </div>
-    <h1>Ministry Statistics</h1>
-    <p class="range">${escapeHtml(fmtShort(from))} – ${escapeHtml(fmtShort(to))}</p>
-    ${sectionsHtml}
-  </div>
-  <script>
-    function toggleRow(id){
-      var el = document.getElementById(id);
-      if(!el) return;
-      el.hidden = !el.hidden;
-      var chev = document.getElementById('chev-'+id);
-      if(chev) chev.textContent = el.hidden ? '▸' : '▾';
-    }
-    function toggleGroup(id){
-      var rows = document.querySelectorAll('[data-group="'+id+'"]');
-      if(!rows.length) return;
-      var makeHidden = !rows[0].hidden;
-      rows.forEach(function(el){ el.hidden = makeHidden; });
-      var chev = document.getElementById('chev-'+id);
-      if(chev) chev.textContent = makeHidden ? '▸' : '▾';
-    }
-    // Expands/collapses every year row's own monthly breakdown within one
-    // section (or, via setAllYears, every section). The "Show minister
-    // breakdown" toggle for that year is a separate, always-visible row
-    // sitting right underneath the year row - not nested inside its
-    // hidden month detail - so expanding/collapsing years never touches
-    // it either way; it keeps whatever state the admin left it in.
-    function setSectionYears(sectionEl, expand){
-      if(!sectionEl) return;
-      sectionEl.querySelectorAll('tr.year-row').forEach(function(row){
-        var chev = row.querySelector('[id^="chev-"]');
-        if(!chev) return;
-        var yid = chev.id.slice(5);
-        var rows = document.querySelectorAll('[data-group="'+yid+'"]');
-        rows.forEach(function(el){ el.hidden = !expand; });
-        chev.textContent = expand ? '▾' : '▸';
-      });
-    }
-    function setAllYears(expand){
-      document.querySelectorAll('.report-section').forEach(function(sec){ setSectionYears(sec, expand); });
-    }
-  <\/script>
-</body></html>`;
-  const blob = new Blob([html], {type: 'text/html'});
-  const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
-  setTimeout(()=>URL.revokeObjectURL(url), 60000);
-}
-
 /* Minister Overview date range defaults to year-to-date, set once at load
    (before the first render) so the very first paint already reflects it. */
 /* =========================================================================
@@ -10580,6 +10101,9 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.9', items: [
+    'Removed: the Reports tab. Use the Statistics tab instead.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.8', items: [
     'Changed: in Completed Sessions, the monthly chart now shows the number on top of last year\'s bars too (in grey), not just this year\'s.'
   ]},
@@ -10591,10 +10115,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.5', items: [
     'Changed: Session Notes opens the normal Session Notes form again (same title, earlier notes, Cancel and Save Notes), with the prototype\'s structure inside it: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Adding or editing a step opens the same step sheet as the prototype. Same in My FPHM.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.4', items: [
-    'Changed: Session Notes now uses the prototype\'s steps: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
-    'The sequences and questions still come from Settings > Session Notes > Prayer types. Saved notes show a "Ministry used" card and the steps, like the prototype\'s saved view.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10602,6 +10122,10 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.4', items: [
+    'Changed: Session Notes now uses the prototype\'s steps: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
+    'The sequences and questions still come from Settings > Session Notes > Prayer types. Saved notes show a "Ministry used" card and the steps, like the prototype\'s saved view.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.3', items: [
     'Changed: step-by-step session notes now work like the prototype. "+ Add step" opens its own sheet over the notes: pick the kind of ministry, fill it in, then "Add this step". Physical healing and Other pick one sequence from a list, then ask "Was there an effect?". "Did evil spirits respond?" appears once you answer "Did you test for spirits?". Saved steps read like the prototype (effect tags, "Tested for spirits: Yes (HS prompt)", spirit details in the order Underlings, Function, Leader, Ground, Manifestations, Removed).',
     'New: Settings > Session Notes > Session shows "Turn on step-by-step notes". "Add the Steps question" puts it after Chief prayer need; then "Remove these questions" takes out the old sequence, effect and deliverance questions. Press Save changes to make it live.',
@@ -11085,10 +10609,6 @@ renderChangeLog();
   const now = new Date();
   $('#statsFrom').value = isoDate(new Date(now.getFullYear(),0,1));
   $('#statsTo').value = isoDate(now);
-  // Reports tab defaults to the same year-to-date range - re-picking it
-  // every time would otherwise be the first thing anyone does anyway.
-  $('#reportFrom').value = isoDate(new Date(now.getFullYear(),0,1));
-  $('#reportTo').value = isoDate(now);
 })();
 
 /* =========================================================================

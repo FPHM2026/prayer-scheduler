@@ -800,7 +800,7 @@ ranges) includes the year, via the shared `fmtDate`/`fmtShort` helpers.
     as available. Acceptable for a one-time event (holiday, building
     closure) decided close to the date; if this becomes a real problem,
     revisit as a genuine shared/global blackout concept instead.
-- **Reports tab** (added 2026-09-19; real report content added 2026-09-21,
+- **Reports tab: REMOVED 2026-12-09.9** (Andrew: "We will just use the statistics tab"). Nav button, `#panel-reports`, `generateReport()` and every `report*`/`REPORT_*` helper are gone from index.html/preview/demo; nothing else used them. The notes below describe the removed code, kept for history (git has it before 2026-12-09.9). Reports tab (added 2026-09-19; real report content added 2026-09-21,
   corrected the same day against the actual punch-list spec — see
   "Style/tone notes" below on checking the punch-list artifact first): a
   date range picker only — no report-type picker, since
