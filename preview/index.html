@@ -546,8 +546,25 @@
   button.btn.st-rec-del{color:var(--danger);border-color:var(--danger);}
   button.btn.st-rec-del:hover:not(:disabled){background:#fbeae6;}
   #statNote{width:100%;box-sizing:border-box;}
-  #statSectionsList{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));}
+  #statSectionsList{display:block;}
+  .st-sec-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid #f1ede4;background:var(--card,#fff);}
+  .st-sec-row .pl-access-item{flex:1 1 auto;min-width:0;border-bottom:0;}
   .st-sec-item{padding:8px 0;}
+  .st-sec-handle{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;min-height:44px;padding:0 8px 0 4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--muted);}
+  .st-sec-num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#f1ede4;color:var(--text);font-size:var(--fs-xs);font-weight:700;}
+  .st-sec-grip{letter-spacing:-2px;font-size:1rem;line-height:1;}
+  .st-sec-move{display:inline-flex;gap:8px;flex:0 0 auto;}
+  button.btn.st-sec-btn{min-height:40px;padding:4px 12px;font-size:var(--fs-xs);white-space:nowrap;}
+  .st-sec-row.dragging{box-shadow:0 4px 16px rgba(0,0,0,.15);position:relative;z-index:2;border-radius:8px;}
+  .st-sec-row.dragging .st-sec-handle{cursor:grabbing;}
+  #statSectionsList.st-dragging{user-select:none;-webkit-user-select:none;}
+  @media (max-width:640px){
+    .st-sec-row{gap:4px;}
+    .st-sec-grip{display:none;}
+    .st-sec-handle{padding:0 4px 0 0;}
+    .st-sec-move{flex-direction:column;gap:4px;padding:8px 0;}
+    button.btn.st-sec-btn{width:76px;padding:4px 8px;}
+  }
   .st-sec-item small{display:block;color:var(--muted);font-size:var(--fs-xs);}
   @media (max-width:640px){
     .st-page{padding:16px;}
@@ -1278,10 +1295,11 @@
     <div class="errbox" role="alert" id="statChecks" hidden></div>
     <div class="settings-card">
       <h2>Sections to include</h2>
-      <p class="helptext">Untick a section to leave it out of the report below, the Word files and the chart downloads. Your choice is remembered on this device.</p>
+      <p class="helptext">Untick a section to leave it out. Use Up and Down, or drag a section by its number, to change the order. Both apply to the report below, the Word files and the chart downloads, and are remembered on this device.</p>
       <div class="pl-access-tools">
         <button type="button" class="link-btn" id="btnStatSecAll">Select all</button>
         <button type="button" class="link-btn" id="btnStatSecNone">Clear all</button>
+        <button type="button" class="link-btn" id="btnStatSecReset" hidden>Reset order</button>
         <span class="pl-access-count" id="statSectionsCount" role="status"></span>
       </div>
       <div class="pl-access-list" id="statSectionsList"></div>
@@ -1688,7 +1706,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.13";
+const APP_VERSION = "2026-12-09.14";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -2912,6 +2930,7 @@ function wireApp(){
   $('#btnStatDocxLeaders').addEventListener('click', ()=>withLoading($('#btnStatDocxLeaders'), 'Preparing…', ()=>downloadStatDocx(true)));
   $('#btnStatSecAll').addEventListener('click', ()=>setAllStatSections(true));
   $('#btnStatSecNone').addEventListener('click', ()=>setAllStatSections(false));
+  $('#btnStatSecReset').addEventListener('click', resetStatOrder);
   renderStatSections();
   $('#btnStatCharts').addEventListener('click', ()=>withLoading($('#btnStatCharts'), 'Preparing…', downloadStatCharts));
   $('#btnConfirmCancel').addEventListener('click', ()=>closeConfirm(false));
@@ -9342,24 +9361,104 @@ const ST_SECTIONS_KEY = 'fphm_stat_sections_off';
 let statSectionsOff = (()=>{ try{ const a = JSON.parse(localStorage.getItem(ST_SECTIONS_KEY)||'[]'); return new Set(Array.isArray(a) ? a : []); }catch(e){ return new Set(); } })();
 function stOn(k){ return !statSectionsOff.has(k); }
 function stSaveSections(){ try{ localStorage.setItem(ST_SECTIONS_KEY, JSON.stringify([...statSectionsOff])); }catch(e){} }
-// Figure numbers follow the sections that are included, so they never skip.
-function stFigNumbers(){
+// Section ORDER (2026-12-09.14): the admin can move sections up/down or drag
+// them. Remembered in this browser; a section added later slots in at its
+// default place. Used by the screen report, both Word files and the charts.
+const ST_ORDER_KEY = 'fphm_stat_sections_order';
+const ST_DEFAULT_ORDER = ST_SECTIONS.map(x=>x.k);
+// Neighbouring sections in the same group share a page.
+const ST_SCREEN_GROUP = { summary:1, note:1, monthly:2, running:2, dropin:3, journey:3, team:4, journeyMin:5 };
+const ST_WORD_GROUP   = { summary:1, note:1, monthly:1, running:1, dropin:2, journey:2, team:3, journeyMin:4 };
+let statOrder = (()=>{
+  try{
+    const a = JSON.parse(localStorage.getItem(ST_ORDER_KEY)||'null');
+    if(Array.isArray(a)){
+      const keep = [...new Set(a.filter(k=>ST_DEFAULT_ORDER.includes(k)))];
+      ST_DEFAULT_ORDER.forEach((k,i)=>{ if(!keep.includes(k)) keep.splice(Math.min(i, keep.length), 0, k); });
+      return keep;
+    }
+  }catch(e){}
+  return ST_DEFAULT_ORDER.slice();
+})();
+function stOrder(){ return statOrder; }
+function stSaveOrder(){ try{ localStorage.setItem(ST_ORDER_KEY, JSON.stringify(statOrder)); }catch(e){} }
+function stIsDefaultOrder(){ return statOrder.join(',')===ST_DEFAULT_ORDER.join(','); }
+function stFirstOn(keys){ return stOrder().find(k=>keys.includes(k) && stOn(k)) || null; }
+// Figure numbers follow the included sections in their chosen order, so they
+// never skip. The leadership Word file has no Ministry Team, so it passes false.
+function stFigNumbers(withLeaderOnly = true){
+  const FIG = { summary:'card', monthly:'monthly', running:'running', team:'led' };
   const fn = {}; let n = 0;
-  [['card','summary'],['monthly','monthly'],['running','running'],['led','team']].forEach(([f,k])=>{ if(stOn(k)) fn[f] = ++n; });
+  stOrder().forEach(k=>{ if(FIG[k] && stOn(k) && (withLeaderOnly || !ST_LEADER_ONLY.includes(k))) fn[FIG[k]] = ++n; });
   return fn;
 }
-function renderStatSections(){
+function renderStatSections(focusKey, focusDir){
   const list = $('#statSectionsList'); if(!list) return;
-  list.innerHTML = ST_SECTIONS.map(x=>`<label class="pl-access-item st-sec-item"><input type="checkbox" data-sec="${x.k}" ${stOn(x.k)?'checked':''}><span>${escapeHtml(x.label)}<small>${escapeHtml(x.hint)}</small></span></label>`).join('');
+  const byKey = Object.fromEntries(ST_SECTIONS.map(x=>[x.k, x]));
+  const last = statOrder.length - 1;
+  list.innerHTML = statOrder.map((k,i)=>{ const x = byKey[k]; return `<div class="st-sec-row" data-k="${x.k}">
+      <span class="st-sec-handle" title="Drag to move" aria-hidden="true"><span class="st-sec-num">${i+1}</span><span class="st-sec-grip">⋮⋮</span></span>
+      <label class="pl-access-item st-sec-item"><input type="checkbox" data-sec="${x.k}" ${stOn(x.k)?'checked':''}><span>${escapeHtml(x.label)}<small>${escapeHtml(x.hint)}</small></span></label>
+      <span class="st-sec-move">
+        <button type="button" class="btn secondary st-sec-btn" data-move="-1" aria-label="Move ${escapeHtml(x.label)} up" ${i===0?'disabled':''}>↑ Up</button>
+        <button type="button" class="btn secondary st-sec-btn" data-move="1" aria-label="Move ${escapeHtml(x.label)} down" ${i===last?'disabled':''}>↓ Down</button>
+      </span>
+    </div>`; }).join('');
   list.querySelectorAll('input[data-sec]').forEach(cb=>cb.addEventListener('change', ()=>{
     if(cb.checked) statSectionsOff.delete(cb.dataset.sec); else statSectionsOff.add(cb.dataset.sec);
     stSaveSections(); updateStatSectionCount(); renderStatistics();
   }));
+  list.querySelectorAll('.st-sec-btn').forEach(b=>b.addEventListener('click', ()=>moveStatSection(b.closest('.st-sec-row').dataset.k, +b.dataset.move)));
+  list.querySelectorAll('.st-sec-handle').forEach(h=>h.addEventListener('pointerdown', stStartDrag));
+  if(focusKey){
+    const row = list.querySelector(`.st-sec-row[data-k="${focusKey}"]`);
+    const btn = row && (row.querySelector(`.st-sec-btn[data-move="${focusDir}"]:not(:disabled)`) || row.querySelector('.st-sec-btn:not(:disabled)'));
+    if(btn) btn.focus();
+  }
   updateStatSectionCount();
+}
+function moveStatSection(k, delta){
+  const i = statOrder.indexOf(k), j = i + delta;
+  if(i<0 || j<0 || j>=statOrder.length) return;
+  statOrder.splice(i,1); statOrder.splice(j,0,k);
+  stSaveOrder(); renderStatSections(k, delta); renderStatistics();
+}
+function resetStatOrder(){
+  statOrder = ST_DEFAULT_ORDER.slice();
+  stSaveOrder(); renderStatSections(); renderStatistics();
+}
+// Drag by the number/grip on the left (mouse, touch or pen).
+function stStartDrag(e){
+  if(e.button!==undefined && e.button!==0) return;
+  const handle = e.currentTarget, row = handle.closest('.st-sec-row'), list = row.parentElement;
+  e.preventDefault();
+  try{ handle.setPointerCapture(e.pointerId); }catch(err){}
+  row.classList.add('dragging'); list.classList.add('st-dragging');
+  const move = ev=>{
+    const others = [...list.querySelectorAll('.st-sec-row')].filter(r=>r!==row);
+    const before = others.find(r=>{ const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height/2; });
+    if(before){ if(row.nextElementSibling!==before) list.insertBefore(row, before); }
+    else if(list.lastElementChild!==row) list.appendChild(row);
+  };
+  const end = ()=>{
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    row.classList.remove('dragging'); list.classList.remove('st-dragging');
+    const order = [...list.querySelectorAll('.st-sec-row')].map(r=>r.dataset.k);
+    const changed = order.join(',')!==statOrder.join(',');
+    statOrder = order;
+    if(changed){ stSaveOrder(); renderStatistics(); }
+    renderStatSections();
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
 }
 function updateStatSectionCount(){
   const n = ST_SECTIONS.filter(x=>stOn(x.k)).length;
-  $('#statSectionsCount').textContent = n===ST_SECTIONS.length ? 'All sections included' : n ? `${n} of ${ST_SECTIONS.length} sections included` : 'No sections ticked';
+  $('#statSectionsCount').textContent = (n===ST_SECTIONS.length ? 'All sections included' : n ? `${n} of ${ST_SECTIONS.length} sections included` : 'No sections ticked') + (stIsDefaultOrder() ? '' : ' · your own order');
+  const r = $('#btnStatSecReset'); if(r) r.hidden = stIsDefaultOrder();
 }
 function setAllStatSections(include){
   statSectionsOff = include ? new Set() : new Set(ST_SECTIONS.map(x=>x.k));
@@ -9824,14 +9923,11 @@ function renderStatistics(){
   const d = M.drop, dPct = (d.cur.recipients!=null && d.cmp.recipients!=null) ? stPct(d.cur.recipients, d.cmp.recipients) : null;
   const anyProv = d.cur.provisional || d.cmp.provisional || d.full.provisional || M.runs.some(r=>r.provisional);
   const jRows = stJourneyRows(M);
-  const on = stOn, fn = stFigNumbers();
-  const pages = [];
-  pages.push(`
-    <div class="st-page" data-page="1">
-      <div class="st-title">Freedom Prayer Healing Ministry</div>
-      <div class="st-sub">Creekside Church</div>
-      <div class="st-line">Ministry statistics, ${P.cy} compared with ${P.ly} · ${stLong(P.rep)}</div>
-      ${on('summary') ? `<h2>Freedom Sessions</h2>
+  const on = stOn, fn = stFigNumbers(true);
+  const provFirst = stFirstOn(['dropin','journey']);   // provisional note goes on whichever comes first
+  // Each section's HTML; they are laid out in the admin's chosen order below.
+  const sec = {};
+  sec.summary = `<h2>Freedom Sessions</h2>
       <p>${stRunsHtml(M.S1)}</p><p>${stRunsHtml(M.S2)}</p><p>${stRunsHtml(M.S3)}</p>
       <div class="st-card-wrap"><table class="st-card">
         <thead><tr><th></th><th>${P.cy}<span>Jan 1 – ${stMd(P.rep)}</span></th><th></th><th>${P.ly}<span>Jan 1 – ${stMd(P.cmp.to)}</span><em>same dates, last year</em></th><th class="muted">${P.ly}<span>Full year</span></th></tr></thead>
@@ -9844,19 +9940,13 @@ function renderStatistics(){
           return `<tr><th scope="row">${lab}</th><td class="cy">${f(v(A.cur))}${wk?`<small class="wk">≈ ${stWeeks(A.cur.minHours)} work weeks</small>`:''}</td><td>${pill}</td><td class="ly">${f(v(A.cmp))}${wk?`<small>≈ ${stWeeks(A.cmp.minHours)} weeks</small>`:''}</td><td class="muted">${f(v(A.full))}${wk?`<small>≈ ${stWeeks(A.full.minHours)} weeks</small>`:''}</td></tr>`;
         }).join('')}</tbody></table>
         <p class="st-foot">Growth % compares ${P.cy} with the same dates in ${P.ly}. Work weeks = 40 hours.</p></div>
-      <p class="st-cap">Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference. <a href="#" class="st-dl" data-fig="card">Download PNG</a></p>` : ''}
-      ${on('note') && M.note.trim() ? `<h3>From the ministry leader</h3><p class="st-note">${escapeHtml(M.note.trim())}</p>` : ''}
-    </div>`);
-  if(on('monthly') || on('running')) pages.push(`
-    <div class="st-page" data-page="2">
-      ${on('monthly') ? `<div class="st-fig"><img id="stFigMonthly" alt="Figure ${fn.monthly}: completed Freedom Sessions by month, ${P.ly} and ${P.cy}"></div>
-      <p class="st-cap">Figure ${fn.monthly}. Sessions by month. ${escapeHtml(M.S4)} <a href="#" class="st-dl" data-fig="monthly">Download PNG</a></p>` : ''}
-      ${on('running') ? `<div class="st-fig"><img id="stFigRunning" alt="Figure ${fn.running}: running total of sessions, ${P.ly} and ${P.cy}"></div>
-      <p class="st-cap">Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''} <a href="#" class="st-dl" data-fig="running">Download PNG</a></p>` : ''}
-    </div>`);
-  if(on('dropin') || on('journey')) pages.push(`
-    <div class="st-page" data-page="3">
-      ${on('dropin') ? `<h2>Sunday Drop-In</h2>
+      <p class="st-cap">Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference. <a href="#" class="st-dl" data-fig="card">Download PNG</a></p>`;
+  sec.note = M.note.trim() ? `<h3>From the ministry leader</h3><p class="st-note">${escapeHtml(M.note.trim())}</p>` : '';
+  sec.monthly = `<div class="st-fig"><img id="stFigMonthly" alt="Figure ${fn.monthly}: completed Freedom Sessions by month, ${P.ly} and ${P.cy}"></div>
+      <p class="st-cap">Figure ${fn.monthly}. Sessions by month. ${escapeHtml(M.S4)} <a href="#" class="st-dl" data-fig="monthly">Download PNG</a></p>`;
+  sec.running = `<div class="st-fig"><img id="stFigRunning" alt="Figure ${fn.running}: running total of sessions, ${P.ly} and ${P.cy}"></div>
+      <p class="st-cap">Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''} <a href="#" class="st-dl" data-fig="running">Download PNG</a></p>`;
+  sec.dropin = `<h2>Sunday Drop-In</h2>
       <p>Prayer is also offered on a drop-in basis on Sundays.</p>
       <div class="table-scroll"><table class="st-table st-cmp">
         <thead><tr><th></th><th>${P.cy}<span>Jan 1 – ${stMd(P.rep)}</span></th><th></th><th>${P.ly}<span>Jan 1 – ${stMd(P.cmp.to)}</span><em>same dates, last year</em></th><th class="muted">${P.ly}<span>Full year</span></th></tr></thead>
@@ -9864,17 +9954,14 @@ function renderStatistics(){
           <tr><th scope="row">Sundays held</th><td>${stCell(d.cur.held||null)}</td><td>${d.cur.held && d.cmp.held ? stPillHtml(stPct(d.cur.held, d.cmp.held)) : ''}</td><td>${stCell(d.cmp.held||null)}</td><td class="muted">${stCell(d.full.held||null)}</td></tr>
           <tr><th scope="row">Prayer recipients</th><td>${stCell(d.cur.recipients, d.cur.provisional)}</td><td>${stPillHtml(dPct)}</td><td>${stCell(d.cmp.recipients, d.cmp.provisional)}</td><td class="muted">${stCell(d.full.recipients, d.full.provisional)}</td></tr>
         </tbody></table></div>
-      <p class="st-cap">${anyProv ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.</p>` : ''}
-      ${on('journey') ? `<h2>Journey to Freedom</h2>
+      <p class="st-cap">${anyProv && provFirst==='dropin' ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.</p>`;
+  sec.journey = `<h2>Journey to Freedom</h2>
       <p>The Journey to Freedom workshop runs twice a year over a series of weekly sessions.</p>
       <div class="table-scroll"><table class="st-table">
         <thead><tr><th>Year</th><th>Sessions</th><th>Prayer ministers (run)</th><th>Ministers each session</th><th>Participants each session</th><th>Average participants</th></tr></thead>
         <tbody>${jRows.map(r=>`<tr><th scope="row">${escapeHtml(r.name)}</th><td>${stCell(r.dates)}</td><td>${stCell(r.ministers)}</td><td>${stCell(r.perMin)}</td><td>${stCell(r.counts, r.prov)}</td><td>${stCell(r.avg, r.prov)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="st-cap">${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.</p>` : ''}
-    </div>`);
-  if(on('team')) pages.push(`
-    <div class="st-page" data-page="4">
-      <div class="st-label">Ministry leader's copy</div>
+      <p class="st-cap">${anyProv && provFirst==='journey' ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.</p>`;
+  sec.team = `<div class="st-label">Ministry leader's copy</div>
       <h2>Ministry Team</h2>
       <p>${escapeHtml(M.S6)}</p>${M.S8 ? `<p>${escapeHtml(M.S8)}</p>` : ''}
       <p class="st-cap">All comparisons on this page use the same dates in both years: January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}.</p>
@@ -9883,18 +9970,28 @@ function renderStatistics(){
       <div class="table-scroll"><table class="st-table st-min">
         <thead><tr><th>Minister</th><th>Sessions ${P.ly}</th><th>Sessions ${P.cy}</th><th>Led ${P.ly}</th><th>Led ${P.cy}</th><th>Hours ${P.ly}</th><th>Hours ${P.cy}</th></tr></thead>
         <tbody>${stMinisterTable(M).map((r,i,arr)=>`<tr class="${i===arr.length-1?'st-total':''}">${r.map((c,j)=>j===0?`<th scope="row">${escapeHtml(c)}</th>`:`<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="st-cap">"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}.</p>
-    </div>`);
-  if(on('journeyMin')) pages.push(`
-    <div class="st-page" data-page="5">
-      <div class="st-label">Ministry leader's copy</div>
+      <p class="st-cap">"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}.</p>`;
+  sec.journeyMin = `<div class="st-label">Ministry leader's copy</div>
       <h2>Journey to Freedom: Ministers by Session</h2>
       <p>Prayer ministers present at each session of each run.</p>
       <div class="table-scroll"><table class="st-table st-p5">
         <thead><tr><th>Year</th><th>Session</th><th>Prayer ministers present</th></tr></thead>
-        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${escapeHtml(r.run)}</th><td>${stCell(r.date)}</td><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>
-    </div>`);
-  box.innerHTML = pages.join('');
+        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${escapeHtml(r.run)}</th><td>${stCell(r.date)}</td><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>`;
+  // Lay the sections out in order. Neighbours from the same group share a
+  // page (summary + note, the two charts, Drop-In + Journey); the title
+  // block always sits at the top of the first page.
+  const pages = [];
+  let curG = null;
+  stOrder().forEach(k=>{
+    if(!on(k) || !sec[k]) return;
+    if(pages.length && ST_SCREEN_GROUP[k]===curG) pages[pages.length-1].push(sec[k]);
+    else { pages.push([sec[k]]); curG = ST_SCREEN_GROUP[k]; }
+  });
+  if(!pages.length) pages.push([]);
+  pages[0].unshift(`<div class="st-title">Freedom Prayer Healing Ministry</div>
+      <div class="st-sub">Creekside Church</div>
+      <div class="st-line">Ministry statistics, ${P.cy} compared with ${P.ly} · ${stLong(P.rep)}</div>`);
+  box.innerHTML = pages.map((p,i)=>`<div class="st-page" data-page="${i+1}">${p.join('\n')}</div>`).join('');
   stSyncDownloads(M);
   box.querySelectorAll('.st-dl').forEach(a=>a.addEventListener('click', e=>{ e.preventDefault(); downloadStatFig(a.dataset.fig); }));
   renderStatRecords();
@@ -9982,7 +10079,7 @@ async function downloadStatFig(k){
 }
 async function downloadStatCharts(){
   const fn = stFigNumbers();
-  for(const k of Object.keys(ST_FIG_NAMES).filter(k=>fn[k])){ await downloadStatFig(k); await new Promise(r=>setTimeout(r, 400)); }
+  for(const k of Object.keys(ST_FIG_NAMES).filter(k=>fn[k]).sort((a,b)=>fn[a]-fn[b])){ await downloadStatFig(k); await new Promise(r=>setTimeout(r, 400)); }
 }
 function stLoadDocx(){
   if(window.docx) return Promise.resolve();
@@ -10012,7 +10109,7 @@ async function downloadStatDocx(leaders){
   const v = (x, prov)=> x===null || x===undefined ? { t:NYR, i:true, color:ST.muted } : { t:String(x), hl: !!prov };
   const c2 = (o, extra)=> cell(o.t, { ...extra, i:o.i, color:o.color||(extra&&extra.color), hl:o.hl });
   const pctTxt = p => p===null || p===0 ? '' : (p>0?'▲ ':'▼ ')+Math.abs(p)+'%';
-  const on = stOn, fn = stFigNumbers();
+  const on = stOn, fn = stFigNumbers(leaders);
   const fig1H = await figH('card', 5.4), fig2H = await figH('monthly', 6.4), fig3H = await figH('running', 6.4), fig4H = await figH('led', 6.4);
 
   const kids = [
@@ -10021,54 +10118,63 @@ async function downloadStatDocx(leaders){
     new D.Paragraph({ children:[run(`Ministry statistics, ${P.cy} compared with ${P.ly} · ${stLong(P.rep)}`, { size:10.5, color:ST.muted })], spacing:{ after: 240 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 12, color: C(ST.cy), space: 6 } } }),
   ];
   const TITLE_LEN = kids.length;
-  const brk = ()=> kids.length > TITLE_LEN;   // page break only when something came before
-  if(on('summary')) kids.push(heading('Freedom Sessions'),
-    body(M.S1), body(M.S2), body(M.S3),
-    para([new D.ImageRun({ data: stDataUrlBytes(statFigs.card), transformation: { width: Math.round(5.4*96), height: Math.round(fig1H*96) } })], { after:2, keepNext:true, align: D.AlignmentType.CENTER }),
-    caption(`Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference.`));
-  if(on('note') && M.note.trim()){ kids.push(heading('From the ministry leader')); M.note.trim().split(/\n+/).forEach(line=>kids.push(body([{ t: line }]))); }
-  if(on('monthly')) kids.push(img('monthly', 6.4, fig2H), caption(`Figure ${fn.monthly}. Sessions by month. ${M.S4}`));
-  if(on('running')) kids.push(img('running', 6.4, fig3H), caption(`Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''}`));
-  // Page 3
+  // Sections go in the admin's chosen order. A new page starts when the
+  // section's group changes (and something already came before it).
+  let lastG = null;
+  const pb = k => { const b = kids.length > TITLE_LEN && ST_WORD_GROUP[k]!==lastG; lastG = ST_WORD_GROUP[k]; return b; };
   const d = M.drop;
   const headCmp = ['', `${P.cy}\nJan 1 – ${stMd(P.rep)}`, '', `${P.ly}\nJan 1 – ${stMd(P.cmp.to)}`, `${P.ly}\nFull year`];
   const headCell = (t, muted)=> new D.TableCell({ children: t.split('\n').map((ln,i)=>para([run(ln, { b:i===0, size:i===0?10.5:9, color: muted||i>0 ? ST.muted : ST.text })], { after:0, align:D.AlignmentType.CENTER })), margins:{ top:60, bottom:60, left:80, right:80 }, borders:{ top:none, left:none, right:none, bottom:{ style:D.BorderStyle.SINGLE, size:8, color:C(ST.border) } } });
   const anyProv = d.cur.provisional || d.cmp.provisional || d.full.provisional || M.runs.some(r=>r.provisional);
-  if(on('dropin')){
-  kids.push(heading('Sunday Drop-In', { pageBreak:brk() }), body([{ t:'Prayer is also offered on a drop-in basis on Sundays.' }]));
-  kids.push(table([
-    headCmp.map((t,i)=>headCell(t, i===4)),
-    [cell('Sundays held', { b:true, left:true }), c2(v(d.cur.held||null)), cell(d.cur.held && d.cmp.held ? pctTxt(stPct(d.cur.held, d.cmp.held)) : '', { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.held||null)), c2(v(d.full.held||null), { color:ST.muted })],
-    [cell('Prayer recipients', { b:true, left:true }), c2(v(d.cur.recipients, d.cur.provisional)), cell(pctTxt((d.cur.recipients!=null && d.cmp.recipients!=null) ? stPct(d.cur.recipients, d.cmp.recipients) : null), { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.recipients, d.cmp.provisional)), c2(v(d.full.recipients, d.full.provisional), { color:ST.muted })]
-  ], [2600, 1900, 1000, 1900, 1900]));
-  kids.push(caption(`${anyProv ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.`));
-  }
-  if(on('journey')){
-  kids.push(heading('Journey to Freedom', { pageBreak: !on('dropin') && brk() }), body([{ t:'The Journey to Freedom workshop runs twice a year over a series of weekly sessions.' }]));
-  const jh = ['Year','Sessions','Prayer ministers (run)','Ministers each session','Participants each session','Average participants'];
-  kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[cell(r.name, { b:true, left:true }), c2(v(r.dates), { left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [1500, 2400, 1300, 1400, 1500, 1200]));
-  kids.push(caption(`${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.`));
-  }
-  if(leaders){
-    const sameDates = `January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}`;
-    if(on('team')){
-    kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk(), after:2 }));
-    kids.push(heading('Ministry Team'), body([{ t:M.S6 }]));
-    if(M.S8) kids.push(body([{ t:M.S8 }]));
-    kids.push(caption(`All comparisons on this page use the same dates in both years: ${sameDates}.`));
-    kids.push(img('led', 6.4, fig4H), caption(`Figure ${fn.led}. Sessions led by each minister, in alphabetical order. Ministers who have not led a session are omitted.`));
-    const mt = stMinisterTable(M);
-    const mh = ['Minister', `Sessions ${P.ly}`, `Sessions ${P.cy}`, `Led ${P.ly}`, `Led ${P.cy}`, `Hours ${P.ly}`, `Hours ${P.cy}`];
-    kids.push(table([ mh.map(t=>headCell(t)), ...mt.map((r,i)=>r.map((c,j)=>cell(c, { left:j===0, b: i===mt.length-1, size:9.5 }))) ], [2600, 1100, 1100, 1000, 1000, 1100, 1100]));
-    kids.push(caption(`"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run ${sameDates}.`));
+  const provFirst = stFirstOn(['dropin','journey']);
+  const sameDates = `January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}`;
+  const W = {
+    summary: brk=>kids.push(heading('Freedom Sessions', { pageBreak:brk }),
+      body(M.S1), body(M.S2), body(M.S3),
+      para([new D.ImageRun({ data: stDataUrlBytes(statFigs.card), transformation: { width: Math.round(5.4*96), height: Math.round(fig1H*96) } })], { after:2, keepNext:true, align: D.AlignmentType.CENTER }),
+      caption(`Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference.`)),
+    note: brk=>{ kids.push(heading('From the ministry leader', { pageBreak:brk })); M.note.trim().split(/\n+/).forEach(line=>kids.push(body([{ t: line }]))); },
+    monthly: brk=>{ if(brk) kids.push(para([], { pageBreak:true, after:0 })); kids.push(img('monthly', 6.4, fig2H), caption(`Figure ${fn.monthly}. Sessions by month. ${M.S4}`)); },
+    running: brk=>{ if(brk) kids.push(para([], { pageBreak:true, after:0 })); kids.push(img('running', 6.4, fig3H), caption(`Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''}`)); },
+    dropin: brk=>{
+      kids.push(heading('Sunday Drop-In', { pageBreak:brk }), body([{ t:'Prayer is also offered on a drop-in basis on Sundays.' }]));
+      kids.push(table([
+        headCmp.map((t,i)=>headCell(t, i===4)),
+        [cell('Sundays held', { b:true, left:true }), c2(v(d.cur.held||null)), cell(d.cur.held && d.cmp.held ? pctTxt(stPct(d.cur.held, d.cmp.held)) : '', { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.held||null)), c2(v(d.full.held||null), { color:ST.muted })],
+        [cell('Prayer recipients', { b:true, left:true }), c2(v(d.cur.recipients, d.cur.provisional)), cell(pctTxt((d.cur.recipients!=null && d.cmp.recipients!=null) ? stPct(d.cur.recipients, d.cmp.recipients) : null), { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.recipients, d.cmp.provisional)), c2(v(d.full.recipients, d.full.provisional), { color:ST.muted })]
+      ], [2600, 1900, 1000, 1900, 1900]));
+      kids.push(caption(`${anyProv && provFirst==='dropin' ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.`));
+    },
+    journey: brk=>{
+      kids.push(heading('Journey to Freedom', { pageBreak:brk }), body([{ t:'The Journey to Freedom workshop runs twice a year over a series of weekly sessions.' }]));
+      const jh = ['Year','Sessions','Prayer ministers (run)','Ministers each session','Participants each session','Average participants'];
+      kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[cell(r.name, { b:true, left:true }), c2(v(r.dates), { left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [1500, 2400, 1300, 1400, 1500, 1200]));
+      kids.push(caption(`${anyProv && provFirst==='journey' ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.`));
+    },
+    team: brk=>{
+      kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk, after:2 }));
+      kids.push(heading('Ministry Team'), body([{ t:M.S6 }]));
+      if(M.S8) kids.push(body([{ t:M.S8 }]));
+      kids.push(caption(`All comparisons on this page use the same dates in both years: ${sameDates}.`));
+      kids.push(img('led', 6.4, fig4H), caption(`Figure ${fn.led}. Sessions led by each minister, in alphabetical order. Ministers who have not led a session are omitted.`));
+      const mt = stMinisterTable(M);
+      const mh = ['Minister', `Sessions ${P.ly}`, `Sessions ${P.cy}`, `Led ${P.ly}`, `Led ${P.cy}`, `Hours ${P.ly}`, `Hours ${P.cy}`];
+      kids.push(table([ mh.map(t=>headCell(t)), ...mt.map((r,i)=>r.map((c,j)=>cell(c, { left:j===0, b: i===mt.length-1, size:9.5 }))) ], [2600, 1100, 1100, 1000, 1000, 1100, 1100]));
+      kids.push(caption(`"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run ${sameDates}.`));
+    },
+    journeyMin: brk=>{
+      kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk, after:2 }));
+      kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each session of each run.' }]));
+      const p5 = stPage5Rows(M);
+      kids.push(table([ ['Year','Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[cell(r.run, { b:true, left:true }), c2(v(r.date), { left:true }), c2(v(r.names), { left:true })]) ], [2000, 2000, 5800]));
     }
-    if(on('journeyMin')){
-    kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk(), after:2 }));
-    kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each session of each run.' }]));
-    const p5 = stPage5Rows(M);
-    kids.push(table([ ['Year','Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[cell(r.run, { b:true, left:true }), c2(v(r.date), { left:true }), c2(v(r.names), { left:true })]) ], [2000, 2000, 5800]));
-    }
-  }
+  };
+  stOrder().forEach(k=>{
+    if(!on(k)) return;
+    if(!leaders && ST_LEADER_ONLY.includes(k)) return;
+    if(k==='note' && !M.note.trim()) return;
+    W[k](pb(k));
+  });
   const doc = new D.Document({
     creator: 'FPHM Scheduler', title: 'Ministry statistics',
     styles: { default: { document: { run: { font:'Calibri', size:22, color: C(ST.text) } } } },
@@ -10105,6 +10211,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.14', items: [
+    'New: on the Statistics tab, "Sections to include" can now change the ORDER of the report, not just which parts are in it. Use Up and Down next to a section, or drag it by its number. The report on screen, both Word files and the chart downloads follow your order, and figure numbers follow it too. "Reset order" puts it back. Your order is remembered on this device.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.13', items: [
     'Changed: on the Statistics tab, the Leader\'s Note can now be up to 1000 characters (was 600).'
   ]},
@@ -10116,9 +10225,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.9', items: [
     'Removed: the Reports tab. Use the Statistics tab instead.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.8', items: [
-    'Changed: in Completed Sessions, the monthly chart now shows the number on top of last year\'s bars too (in grey), not just this year\'s.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10126,6 +10232,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.8', items: [
+    'Changed: in Completed Sessions, the monthly chart now shows the number on top of last year\'s bars too (in grey), not just this year\'s.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.7', items: [
     'Changed: Prayer types are now on the Session tab of Settings > Session Notes, under the Session form, instead of on their own tab. Save changes saves both together.'
   ]},
