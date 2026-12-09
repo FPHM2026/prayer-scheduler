@@ -1289,7 +1289,7 @@
     <div class="settings-card">
       <h2>Ministry Leader's Note</h2>
       <p class="helptext">Optional: context leadership should know (e.g. changes in how teams are organised). Shown on page 1 under "From the ministry leader". Saved for this report date.</p>
-      <textarea id="statNote" maxlength="600" rows="4" placeholder="Optional: context leadership should know (e.g. changes in how teams are organised)."></textarea>
+      <textarea id="statNote" maxlength="1000" rows="4" placeholder="Optional: context leadership should know (e.g. changes in how teams are organised)."></textarea>
       <div class="toolbar" style="margin-top:8px;">
         <button class="btn secondary" id="btnSaveStatNote">Save note</button>
         <span class="helptext" id="statNoteCount" style="margin:0;"></span>
@@ -1688,7 +1688,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.12";
+const APP_VERSION = "2026-12-09.13";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -9949,11 +9949,11 @@ function renderStatRecords(){
 }
 
 /* ---- Leader's Note (saved per report date in the ReportNotes list) ---- */
-function updateStatNoteCount(){ const n = $('#statNote').value.length; $('#statNoteCount').textContent = `${n} / 600`; }
+function updateStatNoteCount(){ const n = $('#statNote').value.length; $('#statNoteCount').textContent = `${n} / 1000`; }
 async function saveStatNote(){
   const msg = $('#statNoteMsg'); msg.textContent = '';
   if(!listIds.reportNotes) return;
-  const note = $('#statNote').value.slice(0,600);
+  const note = $('#statNote').value.slice(0,1000);
   const existing = reportNotes.find(n=>n.date===statReportDate);
   const fields = { Title: statReportDate, Note: note };
   if(existing) await updateItem('reportNotes', existing.id, fields);
@@ -10105,6 +10105,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.13', items: [
+    'Changed: on the Statistics tab, the Leader\'s Note can now be up to 1000 characters (was 600).'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.12', items: [
     'Fixed: on the Statistics tab, the Journey to Freedom "Ministers by Session" table now fits the screen on phones, tablets and computers. Minister names wrap onto more lines instead of running off the right edge.'
   ]},
@@ -10116,9 +10119,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.8', items: [
     'Changed: in Completed Sessions, the monthly chart now shows the number on top of last year\'s bars too (in grey), not just this year\'s.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.7', items: [
-    'Changed: Prayer types are now on the Session tab of Settings > Session Notes, under the Session form, instead of on their own tab. Save changes saves both together.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10126,6 +10126,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.7', items: [
+    'Changed: Prayer types are now on the Session tab of Settings > Session Notes, under the Session form, instead of on their own tab. Save changes saves both together.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.6', items: [
     'Changed: Settings > Session Notes > Session has a "Replace with the step-by-step form" button. It swaps the old sections (Primary questions, Inner healing, Physical healing and so on) for the new structure: Chief prayer need, then Steps. Press Save changes after. Notes already written keep their own copy of the old form.'
   ]},

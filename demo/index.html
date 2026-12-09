@@ -1289,7 +1289,7 @@
     <div class="settings-card">
       <h2>Ministry Leader's Note</h2>
       <p class="helptext">Optional: context leadership should know (e.g. changes in how teams are organised). Shown on page 1 under "From the ministry leader". Saved for this report date.</p>
-      <textarea id="statNote" maxlength="600" rows="4" placeholder="Optional: context leadership should know (e.g. changes in how teams are organised)."></textarea>
+      <textarea id="statNote" maxlength="1000" rows="4" placeholder="Optional: context leadership should know (e.g. changes in how teams are organised)."></textarea>
       <div class="toolbar" style="margin-top:8px;">
         <button class="btn secondary" id="btnSaveStatNote">Save note</button>
         <span class="helptext" id="statNoteCount" style="margin:0;"></span>
@@ -9949,11 +9949,11 @@ function renderStatRecords(){
 }
 
 /* ---- Leader's Note (saved per report date in the ReportNotes list) ---- */
-function updateStatNoteCount(){ const n = $('#statNote').value.length; $('#statNoteCount').textContent = `${n} / 600`; }
+function updateStatNoteCount(){ const n = $('#statNote').value.length; $('#statNoteCount').textContent = `${n} / 1000`; }
 async function saveStatNote(){
   const msg = $('#statNoteMsg'); msg.textContent = '';
   if(!listIds.reportNotes) return;
-  const note = $('#statNote').value.slice(0,600);
+  const note = $('#statNote').value.slice(0,1000);
   const existing = reportNotes.find(n=>n.date===statReportDate);
   const fields = { Title: statReportDate, Note: note };
   if(existing) await updateItem('reportNotes', existing.id, fields);
