@@ -601,3 +601,668 @@
   window.FPHMSteps = { DEFAULT_TYPES, LOCKED_IDS, RESERVED_IDS, Q_TYPES, typesOf, hasSteps, mount, readOnlyHtml,
     cleanStep, stepProblem, visibleQs, clone, esc };
 })();
+
+/* ---- Session notes page: a direct port of prototypes/session-steps (2026-12-09.4) ----
+   Andrew: "Session notes to follow the exact same as the prototype." This is
+   the prototype's own markup, CSS and code, run inside a shadow root so the
+   app's styles can't change how it looks. The Prayer types (Settings >
+   Session Notes > Prayer types) only supply the names, sequence lists,
+   option lists and any added questions. Saved steps use the prototype's shape:
+     { cat:'inner', ih:[{ seq, blessing, hmPJ, hmLP, pjSaw, pjHeard, lpHeard, lpDetails, details, effect, ... }], notes }
+     { cat:'physical'|'other', seq, effect, notes }
+     { cat:'deliverance', deliv:{ test, testChecks, testName, respond, spirits:[{ name, ..., ground, deal, ih, ihDone, removed, ... }] }, notes } */
+(function(){
+  'use strict';
+  const S = window.FPHMSteps;
+  if(!S) return;
+  const PAGE_CSS = `
+  .pg{
+    --navy:#474747; --gold:#aa5a3c; --gold-dark:#8a4a30; --gold-tint:#f3e7e0;
+    --primary:#f28a00; --primary-dark:#ce7500; --on-primary:#1a1a1a;
+    --bg:#faf8f4; --card:#fff; --border:#9d8b67; --line:#e2d9c6;
+    --text:#565656; --muted:#636363; --danger:#c0392b; --ok:#2e7d32; --ok-bg:#e9f7ec;
+    --shadow-sm:0 1px 2px rgba(35,28,20,.07),0 1px 1px rgba(35,28,20,.05);
+    --shadow-lg:0 18px 50px rgba(35,28,20,.22);
+    /* category colours */
+    --c-inner:#6b4fa0; --c-physical:#2e7d6b; --c-deliv:#aa5a3c; --c-other:#5f6b7a;
+  }
+  :host{all:initial;display:block;}
+  *,*::before,*::after{box-sizing:border-box;}
+  .pg{min-height:100%;margin:0;font-family:'Jost','Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:16px;line-height:1.55;}
+  button{font-family:inherit;font-size:inherit;}
+  h1,h2{font-family:'Playfair Display',Georgia,serif;color:var(--gold-dark);margin:0;}
+  .wrap{max-width:720px;margin:0 auto;padding:16px 16px 120px;}
+  .sess-head{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin:16px 0;box-shadow:var(--shadow-sm);}
+  .sess-head h1{font-size:22px;}
+  .sess-meta{color:var(--muted);font-size:14px;margin-top:4px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow-sm);}
+  label.q{display:block;font-weight:600;color:var(--navy);margin-bottom:8px;}
+  textarea{width:100%;font:inherit;padding:8px 12px;border:1px solid var(--border);border-radius:6px;min-height:72px;resize:vertical;background:#fff;color:var(--text);}
+  textarea:focus,button:focus-visible,input:focus-visible{outline:3px solid #f2b24d;outline-offset:1px;}
+  .btn{background:var(--primary);color:var(--on-primary);border:none;padding:12px 16px;border-radius:6px;font-weight:700;cursor:pointer;min-height:44px;}
+  .btn:hover{background:var(--primary-dark);}
+  .btn.secondary{background:#fff;border:1px solid var(--navy);color:var(--navy);}
+  .btn.secondary:hover{background:#faf7f1;}
+  .btn.block{width:100%;}
+  .link{background:none;border:none;color:var(--gold-dark);text-decoration:underline;cursor:pointer;padding:8px 4px;min-height:44px;}
+  .link.danger{color:var(--danger);}
+  .section-title{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:24px 0 8px;}
+  .section-title h2{font-size:19px;}
+  .count{color:var(--muted);font-size:14px;}
+  .empty{border:2px dashed var(--line);border-radius:10px;padding:24px 16px;text-align:center;color:var(--muted);margin-bottom:16px;}
+
+  /* step cards */
+  .step{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--cat,#999);border-radius:10px;padding:16px;margin-bottom:8px;box-shadow:var(--shadow-sm);}
+  .step-num{flex:0 0 32px;height:32px;border-radius:50%;background:var(--cat,#999);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;}
+  .step-body{flex:1;min-width:0;}
+  .step-cat{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cat,#999);}
+  .step-seq{font-size:18px;font-weight:600;color:var(--navy);}
+  .step-detail{font-size:14px;margin-top:4px;}
+  .step-detail .tag{display:inline-block;padding:0 8px;border-radius:10px;background:var(--gold-tint);color:var(--gold-dark);font-weight:600;font-size:13px;margin-right:4px;}
+  .step-detail .tag.yes{background:var(--ok-bg);color:var(--ok);}
+  .step-notes{white-space:pre-wrap;margin-top:4px;font-size:15px;}
+  .step-actions{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:4px;}
+  .cat-inner{--cat:var(--c-inner);} .cat-physical{--cat:var(--c-physical);} .cat-deliverance{--cat:var(--c-deliv);} .cat-other{--cat:var(--c-other);}
+
+  .bottom-bar{position:fixed;left:0;right:0;bottom:0;background:rgba(250,248,244,.97);border-top:1px solid var(--line);padding:12px 16px;box-shadow:0 -4px 16px rgba(35,28,20,.08);}
+  .bottom-bar .inner{max-width:720px;margin:0 auto;display:flex;gap:8px;}
+  .bottom-bar .btn{flex:1;}
+
+  /* sheet */
+  .sheet-bg{position:fixed;inset:0;background:rgba(30,25,20,.45);display:none;align-items:flex-end;justify-content:center;z-index:50;}
+  .sheet-bg.open{display:flex;}
+  .sheet{background:#fff;width:100%;max-width:720px;max-height:92dvh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px 24px;box-shadow:var(--shadow-lg);animation:up .22s ease;}
+  @keyframes up{from{transform:translateY(40px);opacity:.4;}to{transform:none;opacity:1;}}
+  .sheet-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .sheet-head h2{flex:1;font-size:20px;}
+  .crumb{font-size:14px;color:var(--muted);margin-bottom:16px;}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .choice{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:#fff;border:2px solid var(--line);border-left:6px solid var(--cat,var(--border));border-radius:10px;padding:12px 16px;cursor:pointer;min-height:64px;color:var(--navy);}
+  .choice:hover{border-color:var(--cat,var(--border));background:#fdfbf7;}
+  .choice b{font-size:17px;}
+  .choice small{color:var(--muted);font-size:13px;}
+  .seq-list{display:flex;flex-direction:column;gap:8px;}
+  .seq-list .choice{min-height:52px;flex-direction:row;align-items:center;justify-content:space-between;}
+  .used{font-size:12px;color:var(--muted);font-weight:500;}
+  .seg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+  .seg button{flex:1 1 auto;min-height:44px;padding:8px 12px;border:1px solid var(--border);background:#fff;border-radius:6px;color:var(--navy);cursor:pointer;}
+  .seg button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy);}
+  input[type=text]{width:100%;font:inherit;padding:8px 12px;border:1px solid var(--border);border-radius:6px;min-height:44px;}
+  .guess{font-size:12px;font-weight:600;color:#7a5a00;background:#fff4d6;border-radius:4px;padding:1px 6px;margin-left:4px;vertical-align:middle;}
+  .sheet-foot{display:flex;gap:8px;margin-top:16px;}
+  .sheet-foot .btn{flex:1;}
+
+  /* deliverance */
+  .req{font-size:12px;font-weight:500;color:var(--muted);margin-left:4px;}
+  .spirit{border:1px solid var(--line);border-left:4px solid var(--c-deliv);border-radius:8px;padding:12px;margin-bottom:8px;background:#fdfbf7;}
+  .spirit-head{display:flex;align-items:center;justify-content:space-between;color:var(--navy);}
+  .sp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;}
+  .sp-field{display:flex;flex-direction:column;gap:4px;min-width:0;}
+  .sp-wide{grid-column:span 1;}
+  .sp-label{font-size:14px;font-weight:600;color:var(--navy);}
+  .sp-field input{width:100%;font:inherit;padding:8px 12px;border:1px solid var(--border);border-radius:6px;min-height:44px;background:#fff;}
+  .seg.sm{margin-bottom:0;flex-wrap:nowrap;} .seg.sm button{flex:1;}
+  .sp-list{margin:8px 0 0;padding-left:20px;font-size:15px;}
+  .sp-list li{margin-bottom:4px;} .sp-bits{color:var(--muted);font-size:14px;}
+  .ih-block{border:1px solid var(--line);border-left:4px solid var(--c-inner);border-radius:8px;padding:12px;margin:0 0 8px 24px;background:#f7f4fb;}
+  .ih-block .sp-field{margin-top:8px;} .ih-li .tag{margin-left:8px;}
+  .ih-block textarea{min-height:56px;}
+  .seg.seg-wrap button{flex:1 1 auto;}
+  .ground-btn{background:var(--c-inner);color:#fff;margin:-4px 0 8px;}
+  .ground-btn:hover{background:#563e83;}
+  .ih-li{list-style:none;margin-left:-4px;padding-left:8px;border-left:3px solid var(--c-inner);}
+  @media (max-width:560px){ .ih-block{margin-left:12px;} }
+  .errline{color:var(--danger);font-weight:600;min-height:1.2em;margin-top:8px;}
+  @media (max-width:560px){ .sp-grid{grid-template-columns:1fr;} }
+
+  .ih-panel{border:1px solid var(--line);border-left:4px solid var(--c-inner);border-radius:8px;padding:12px;margin:8px 0;background:#f7f4fb;}
+  .ih-panel > .sp-label{color:var(--c-inner);}
+  .ih-entry{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0;}
+  .ih-entry .sp-field,.spirit .sp-field{margin-top:12px;}
+  .ih-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .ih-head b{flex:1;color:var(--navy);}
+  .nested{margin:8px 0 0 12px;padding-left:12px;border-left:2px solid var(--line);}
+  .pills{display:flex;flex-wrap:wrap;gap:8px;}
+  .pills button{min-height:44px;padding:8px 12px;border:1px solid var(--border);background:#fff;border-radius:22px;color:var(--navy);cursor:pointer;}
+  .pills button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy);}
+  .pills button[aria-pressed="true"]::before{content:"✓ ";}
+  .seg.yn{margin-bottom:0;max-width:320px;flex-wrap:nowrap;} .seg.yn button{flex:1;}
+  .seg.yn.wide{max-width:none;} .seg.yn.wide button{padding:8px 4px;white-space:nowrap;}
+  .return-btn{background:var(--c-inner);color:#fff;margin-top:8px;}
+  .return-btn:hover{background:#563e83;}
+  .spirit .sp-field:first-of-type{margin-top:8px;}
+  .flash{animation:flash 1.6s ease;}
+  @keyframes flash{0%,40%{background:#fff4d6;}100%{background:transparent;}}
+
+  /* saved view */
+  .saved .need{white-space:pre-wrap;}
+  pre{background:#f4f1ea;border-radius:8px;padding:12px;font-size:12px;overflow:auto;}
+  @media (max-width:480px){ .choices{grid-template-columns:1fr;} .sess-head h1{font-size:20px;} }
+`;
+  const RO_CSS = `.psro{
+    --navy:#474747; --gold:#aa5a3c; --gold-dark:#8a4a30; --gold-tint:#f3e7e0;
+    --primary:#f28a00; --primary-dark:#ce7500; --on-primary:#1a1a1a;
+    --bg:#faf8f4; --card:#fff; --border:#9d8b67; --line:#e2d9c6;
+    --text:#565656; --muted:#636363; --danger:#c0392b; --ok:#2e7d32; --ok-bg:#e9f7ec;
+    --shadow-sm:0 1px 2px rgba(35,28,20,.07),0 1px 1px rgba(35,28,20,.05);
+    --shadow-lg:0 18px 50px rgba(35,28,20,.22);
+    /* category colours */
+    --c-inner:#6b4fa0; --c-physical:#2e7d6b; --c-deliv:#aa5a3c; --c-other:#5f6b7a;
+  font-family:'Jost','Segoe UI',Arial,sans-serif;color:var(--text);font-size:16px;line-height:1.55;}
+.psro *{box-sizing:border-box;}
+.psro label.q{margin-top:0;text-transform:none;letter-spacing:normal;font-size:16px;}
+.psro ul{margin-top:8px;margin-bottom:0;}
+.psro .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:var(--shadow-sm);}
+.psro label.q{display:block;font-weight:600;color:var(--navy);margin-bottom:8px;}
+.psro .step{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--cat,#999);border-radius:10px;padding:16px;margin-bottom:8px;box-shadow:var(--shadow-sm);}
+.psro .step-num{flex:0 0 32px;height:32px;border-radius:50%;background:var(--cat,#999);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.psro .step-body{flex:1;min-width:0;}
+.psro .step-cat{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--cat,#999);}
+.psro .step-seq{font-size:18px;font-weight:600;color:var(--navy);}
+.psro .step-detail{font-size:14px;margin-top:4px;}
+.psro .step-detail .tag{display:inline-block;padding:0 8px;border-radius:10px;background:var(--gold-tint);color:var(--gold-dark);font-weight:600;font-size:13px;margin-right:4px;}
+.psro .step-detail .tag.yes{background:var(--ok-bg);color:var(--ok);}
+.psro .step-notes{white-space:pre-wrap;margin-top:4px;font-size:15px;}
+.psro .step-actions{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:4px;}
+.psro .cat-inner{--cat:var(--c-inner);}
+.psro .cat-physical{--cat:var(--c-physical);}
+.psro .cat-deliverance{--cat:var(--c-deliv);}
+.psro .cat-other{--cat:var(--c-other);}
+.psro .sp-list{margin:8px 0 0;padding-left:20px;font-size:15px;}
+.psro .sp-list li{margin-bottom:4px;}
+.psro .sp-bits{color:var(--muted);font-size:14px;}
+.psro .ih-li .tag{margin-left:8px;}
+.psro .ih-li{list-style:none;margin-left:-4px;padding-left:8px;border-left:3px solid var(--c-inner);}`;
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const blank = v => v===undefined || v===null || v==='' || (Array.isArray(v) && !v.length);
+  const DEF = id => S.DEFAULT_TYPES.find(t => t.id===id);
+
+  // ---- prayer types -> the prototype's lists --------------------------------
+  let T = null;            // types in use
+  const typ = id => T.find(t => t.id===id) || DEF(id);
+  const qOf = (list, id) => (list||[]).find(x => x.id===id);
+  // Built-in question: shown if still in the type; prototype wording unless
+  // the label was changed in Prayer types.
+  function lab(list, defList, id, fallback){
+    const x = qOf(list, id), d = qOf(defList, id);
+    return x && d && x.label!==d.label ? x.label : fallback;
+  }
+  const opts = (x, fb) => x ? (x.type==='yesno' ? ['Yes','No'] : (x.options && x.options.length ? x.options : fb)) : fb;
+  const BUILTIN_SEQ = ['blessing','how','pjSaw','pjHeard','lpHeard','lpDetails'];
+  const BUILTIN_COMMON = ['details','effect'];
+  const BUILTIN_TEST = ['test','testHow','testName','respond'];
+  const BUILTIN_SPIRIT = ['name','underlings','howMany','leader','leaderName','func','ground','groundWhy','groundDetails','deal','dealDetails','removed','manif','manifDetails'];
+  const extras = (list, builtins) => (list||[]).filter(x => !builtins.includes(x.id));
+  const CATS = () => T.map(t => ({ id:t.id, name:t.name, hint:t.hint||'' }));
+  const catOf = id => CATS().find(c => c.id===id) || { id, name:id };
+  const seqNames = t => (t.sequences||[]).map(s => s.name);
+  const seqConf = (t, name) => (t.sequences||[]).find(s => s.name===name);
+  const isDefaultList = t => JSON.stringify(seqNames(t))===JSON.stringify(seqNames(DEF(t.id)));
+  const effectQ = t => qOf(t.common, 'effect');
+  const EFFECTS = t => opts(effectQ(t), ['Yes','Some','No','Not sure']);
+  const multi = t => t.kind!=='deliverance' && !t.oneSequence;
+
+  // Old 2026-12-09.2/.3 shape ({entries:[{seq,a}]}, testHow) -> prototype shape.
+  function entryToIh(e){
+    const a = Object.assign({}, e.a || {});
+    const how = Array.isArray(a.how) ? a.how : [];
+    delete a.how;
+    return Object.assign({ seq:e.seq, hmPJ: how.includes('Presenting Jesus'), hmLP: how.includes('Listening prayer') }, a);
+  }
+  function normalize(s, types){
+    if(!s) return s;
+    s = clone(s);
+    if(Array.isArray(s.entries)){
+      const t = types.find(x => x.id===s.cat) || DEF(s.cat) || {};
+      const list = s.entries.filter(e => e && e.seq);
+      if(t.oneSequence && list.length){ const e = entryToIh(list[0]); delete e.hmPJ; delete e.hmLP; Object.assign(s, e); }
+      else s.ih = list.map(entryToIh);
+      delete s.entries;
+    }
+    if(s.deliv){
+      if(s.deliv.testHow && !s.deliv.testChecks){ s.deliv.testChecks = s.deliv.testHow; delete s.deliv.testHow; }
+      (s.deliv.spirits||[]).forEach(sp => { sp.ih = (sp.ih||[]).map(e => e && e.a ? entryToIh(e) : e); });
+    }
+    return s;
+  }
+
+  // ---- state ------------------------------------------------------------
+  let host = null, root = null, page = null, draft = null, opt = null, saving = false, startJson = '';
+  const $ = s => root.querySelector(s);
+  const newIh = () => ({ seq:null, other:'', blessing:null, hmPJ:false, hmLP:false, pjSaw:null, pjHeard:null, lpHeard:null, lpDetails:'', details:'', effect:null });
+  const newSpirit = () => ({ name:'', underlings:null, howMany:'', leader:null, leaderName:'', func:'', ground:null, groundWhy:[], groundDetails:'',
+    deal:null, dealDetails:'', ih:[], ihDone:false, removed:null, manif:null, manifDetails:'' });
+
+  // ---- tiny path helpers: paths are dotted, relative to draft ----
+  function getp(path){ return path.split('.').reduce((o,k) => o==null ? o : o[k], draft); }
+  function setp(path, v){ const ks = path.split('.'), last = ks.pop(); ks.reduce((o,k) => o[k], draft)[last] = v; }
+  function keepScroll(fn, after){ const sh = $('#sheet'), y = sh.scrollTop; fn(); renderSheet(); sh.scrollTop = y; if (after) after(); }
+  function setv0(path, v){ keepScroll(() => setp(path, getp(path) === v ? null : v)); }
+  function flip(path){ keepScroll(() => setp(path, !getp(path))); }
+  function tog(path, v){ keepScroll(() => { let a = getp(path); if(!Array.isArray(a)){ a = []; setp(path, a); } const i = a.indexOf(v); i < 0 ? a.push(v) : a.splice(i,1); }); }
+  function addTo(path, kind){ keepScroll(() => getp(path).push(kind==='ih' ? newIh() : newSpirit())); }
+  function removeAt(path, i, what){ if (confirm('Remove this ' + what + '?')) keepScroll(() => getp(path).splice(i,1)); }
+
+  // ---- field builders ----
+  const q = v => esc(JSON.stringify(v));
+  function yn(path, label, o=['Yes','No']){
+    const cur = getp(path);
+    return `<div class="sp-field"><span class="sp-label">${esc(label)}</span>
+    <div class="seg yn${o.length>2?' wide':''}" role="group" aria-label="${esc(label)}">${o.map(x => `<button aria-pressed="${cur===x}" onclick='PSP.setv(${q(path)},${q(x)})'>${esc(x)}</button>`).join('')}</div></div>`;
+  }
+  function txt(path, label, ph=''){
+    return `<label class="sp-field"><span class="sp-label">${esc(label)}</span><input type="text" data-b="${path}" value="${esc(getp(path))}" placeholder="${esc(ph)}"></label>`;
+  }
+  function area(path, label, ph=''){
+    return `<label class="sp-field"><span class="sp-label">${esc(label)}</span><textarea data-b="${path}" placeholder="${esc(ph)}" style="min-height:56px">${esc(getp(path))}</textarea></label>`;
+  }
+  function checks(path, label, o){
+    const cur = getp(path) || [];
+    return `<div class="sp-field"><span class="sp-label">${esc(label)}</span>
+    <div class="pills" role="group" aria-label="${esc(label)}">${o.map(x => `<button aria-pressed="${cur.includes(x)}" onclick='PSP.tog(${q(path)},${q(x)})'>${esc(x)}</button>`).join('')}</div></div>`;
+  }
+  function bools(items, label){ // items: [[path, text]]
+    return `<div class="sp-field"><span class="sp-label">${esc(label)}</span>
+    <div class="pills" role="group" aria-label="${esc(label)}">${items.map(([p,t]) => `<button aria-pressed="${!!getp(p)}" onclick='PSP.flip(${q(p)})'>${esc(t)}</button>`).join('')}</div></div>`;
+  }
+  // A question added in Prayer types (not one of the prototype's own).
+  function shownExtra(x, obj){
+    if(!x.showIf || !x.showIf.id) return true;
+    const v = obj ? obj[x.showIf.id] : undefined;
+    return Array.isArray(v) ? v.includes(x.showIf.is) : v===x.showIf.is;
+  }
+  function extraField(base, x){
+    const p = base ? base + '.' + x.id : x.id;
+    if(x.type==='yesno') return yn(p, x.label);
+    if(x.type==='choice') return yn(p, x.label, x.options||[]);
+    if(x.type==='checks') return checks(p, x.label, x.options||[]);
+    if(x.type==='textarea') return area(p, x.label, x.placeholder||'');
+    return txt(p, x.label, x.placeholder||'');
+  }
+  const extraFields = (base, list, obj) => list.filter(x => shownExtra(x, obj)).map(x => extraField(base, x)).join('');
+  const shortOf = x => x.short || String(x.label||'').replace(/\?\s*$/, '');
+  const extraBits = (list, obj) => list.filter(x => shownExtra(x, obj) && !blank(obj[x.id]))
+    .map(x => shortOf(x) + ': ' + (Array.isArray(obj[x.id]) ? obj[x.id].join(', ') : obj[x.id]));
+
+  // ---- Inner healing editor (used for an Inner healing step and for dealing with ground) ----
+  function ihEditor(path, tid){
+    const t = typ(tid || 'inner');
+    const arr = getp(path);
+    const word = t.id==='inner' ? 'inner healing' : t.name.toLowerCase();
+    return arr.map((e,j) => ihEntry(path, e, j, t)).join('') +
+      `<button class="btn secondary block" style="margin-top:8px" onclick='PSP.addTo(${q(path)},"ih")'>+ Add ${arr.length ? 'another' : 'an'} ${esc(word)} sequence</button>`;
+  }
+  function ihEntry(base, e, j, t){
+    const p = base + '.' + j;
+    if (!e.seq){
+      return `<div class="ih-entry"><div class="ih-head"><b>Sequence ${j+1}: which one?</b>
+        <button class="link danger" onclick='PSP.removeAt(${q(base)},${j},"sequence")'>Remove</button></div>
+      <div class="pills" style="margin-top:8px">${seqNames(t).map(s => `<button onclick='PSP.setv(${q(p+".seq")},${q(s)})'>${esc(s)}</button>`).join('')}</div>
+      <label class="sp-field"><span class="sp-label">Or something else</span>
+        <span style="display:flex;gap:8px"><input type="text" data-b="${p}.other" value="${esc(e.other)}" placeholder="Type the sequence name">
+        <button class="btn secondary" onclick='PSP.useOther(${q(p)})'>Use</button></span></label></div>`;
+    }
+    const sc = seqConf(t, e.seq), dsc = seqConf(DEF('inner'), e.seq) || { questions:[] };
+    const sq = sc ? sc.questions||[] : [];
+    let sub = '';
+    if (qOf(sq,'blessing')) sub += yn(p+'.blessing', lab(sq, dsc.questions, 'blessing', 'Blessing?'));
+    if (qOf(sq,'how')){
+      sub += bools([[p+'.hmPJ','Presenting Jesus'],[p+'.hmLP','Listening prayer']], lab(sq, dsc.questions, 'how', 'How? (tick one or both)'));
+      if (e.hmPJ) sub += `<div class="nested"><span class="sp-label">Presenting Jesus</span>${qOf(sq,'pjSaw')?yn(p+'.pjSaw','Saw Jesus?'):''}${qOf(sq,'pjHeard')?yn(p+'.pjHeard','Heard Jesus?'):''}</div>`;
+      if (e.hmLP) sub += `<div class="nested"><span class="sp-label">Listening prayer</span>${qOf(sq,'lpHeard')?yn(p+'.lpHeard','Heard Jesus?'):''}${qOf(sq,'lpDetails')?txt(p+'.lpDetails','Details'):''}</div>`;
+    }
+    sub += extraFields(p, extras(sq, BUILTIN_SEQ), e);
+    const c = t.common||[], dc = DEF('inner').common;
+    const tail = (qOf(c,'details') ? txt(p+'.details', lab(c, dc, 'details', 'Details')) : '')
+      + (qOf(c,'effect') ? yn(p+'.effect', lab(c, dc, 'effect', 'Was there an effect?'), EFFECTS(t)) : '')
+      + extraFields(p, extras(c, BUILTIN_COMMON), e);
+    return `<div class="ih-entry"><div class="ih-head"><b>Sequence ${j+1}: ${esc(e.seq)}</b>
+      <button class="link" onclick='PSP.setv(${q(p+".seq")},null)'>Change</button>
+      <button class="link danger" onclick='PSP.removeAt(${q(base)},${j},"sequence")'>Remove</button></div>
+    ${sub}${tail}</div>`;
+  }
+  function useOther(p){ const v = (getp(p+'.other')||'').trim(); if (v) keepScroll(() => setp(p+'.seq', v)); }
+
+  function ihLines(arr, t){
+    t = t || typ('inner');
+    return (arr||[]).filter(e => e.seq).map(e => {
+      const bits = [];
+      if (e.seq==='Forgiveness' && e.blessing) bits.push('Blessing: ' + e.blessing);
+      if (e.seq==='Healing a memory'){
+        if (e.hmPJ) bits.push('Presenting Jesus (saw: ' + (e.pjSaw||'—') + ', heard: ' + (e.pjHeard||'—') + ')');
+        if (e.hmLP) bits.push('Listening prayer (heard: ' + (e.lpHeard||'—') + ')' + (e.lpDetails ? ': ' + e.lpDetails : ''));
+      }
+      const sc = seqConf(t, e.seq);
+      bits.push(...extraBits(extras(sc ? sc.questions : [], BUILTIN_SEQ), e));
+      if (e.details) bits.push(e.details);
+      bits.push(...extraBits(extras(t.common, BUILTIN_COMMON), e));
+      return `<li class="ih-li"><b>${esc(e.seq)}</b>${e.effect?` <span class="tag ${e.effect==='Yes'?'yes':''}">Effect: ${esc(e.effect)}</span>`:''}
+      ${bits.length?`<div class="sp-bits">${esc(bits.join(' · '))}</div>`:''}</li>`;
+    }).join('');
+  }
+
+  // ---- main page ----
+  function render(){
+    const st = page.steps;
+    const steps = st.map((s,i) => stepCard(s,i)).join('');
+    $('#app').innerHTML = `
+    <div class="sess-head">
+      <div class="sheet-head" style="margin:0"><h1 style="flex:1">Session notes</h1><button class="link" onclick="PSP.close()">Close</button></div>
+      <div class="sess-meta">${esc(opt.meta||'')}${opt.team ? `<br>Team: ${esc(opt.team)}` : ''}</div>
+    </div>
+    <div class="card">
+      <label class="q" for="need">Chief prayer need</label>
+      <textarea id="need" placeholder="What did they come for prayer about?">${esc(page.need)}</textarea>
+    </div>
+    <div class="section-title"><h2>Steps</h2><span class="count">${st.length ? st.length + (st.length===1?' step':' steps') : ''}</span></div>
+    ${steps || `<div class="empty">No steps yet. Tap <b>Add step</b> each time you move into a new part of the session.</div>`}
+    <button class="btn secondary block" onclick="PSP.openAdd()">+ Add step</button>
+    <div class="errline" id="pageErr" role="alert"></div>
+    <div class="bottom-bar"><div class="inner"><button class="btn" id="btnSave" onclick="PSP.save()">${saving ? 'Saving…' : 'Save notes'}</button></div></div>`;
+    $('#need').addEventListener('input', e => page.need = e.target.value);
+  }
+
+  function stepCard(s, i, readOnly){
+    const c = catOf(s.cat), t = typ(s.cat);
+    let body;
+    if (s.cat==='deliverance') body = delivSummary(s.deliv);
+    else if (Array.isArray(s.ih)) body = `<ul class="sp-list">${ihLines(s.ih, t)}</ul>`;
+    else {
+      const sc = seqConf(t, s.seq);
+      const more = extraBits(extras(sc ? sc.questions : [], BUILTIN_SEQ), s).concat(s.details ? [s.details] : [], extraBits(extras(t.common, BUILTIN_COMMON), s));
+      body = `<div class="step-seq">${esc(s.seq)}</div>${s.effect?`<div class="step-detail"><span class="tag ${s.effect==='Yes'?'yes':''}">Effect: ${esc(s.effect)}</span></div>`:''}${more.length?`<div class="sp-bits">${esc(more.join(' · '))}</div>`:''}`;
+    }
+    const n = readOnly ? 0 : page.steps.length;
+    return `<div class="step cat-${esc(s.cat)}">
+    <div class="step-num" aria-hidden="true">${i+1}</div>
+    <div class="step-body">
+      <div class="step-cat">${esc(c.name)}</div>
+      ${body}
+      ${s.notes ? `<div class="step-notes">${esc(s.notes)}</div>` : ''}
+      ${readOnly ? '' : `<div class="step-actions">
+        <button class="link" onclick="PSP.openEdit(${i})">Edit</button>
+        ${i>0 ? `<button class="link" onclick="PSP.move(${i},-1)">Move up</button>` : ''}
+        ${i<n-1 ? `<button class="link" onclick="PSP.move(${i},1)">Move down</button>` : ''}
+        <button class="link danger" onclick="PSP.removeStep(${i})">Remove</button>
+      </div>`}
+    </div>
+  </div>`;
+  }
+
+  function delivSummary(d){
+    d = d || {};
+    const t = typ('deliverance');
+    const sp = d.respond==='Yes' ? d.spirits||[] : [];
+    const removed = sp.filter(x => x.removed==='Yes').length;
+    const test = d.test==='Yes' ? 'Yes' + (d.testChecks?.length ? ' (' + d.testChecks.join(', ') + ')' : '')
+               : d.test ? d.test + (d.testName ? ': ' + d.testName : '') : '—';
+    const tx = extraBits(extras(t.testQuestions, BUILTIN_TEST), d);
+    const sx = extras(t.spiritQuestions, BUILTIN_SPIRIT);
+    const gt = typ(t.groundType || 'inner');
+    const lines = sp.map(x => {
+      const bits = [];
+      if (x.underlings) bits.push('Underlings: ' + (x.underlings==='Yes' ? (x.howMany || 'Yes') : 'No'));
+      if (x.func) bits.push('Function: ' + x.func);
+      if (x.leader) bits.push('Leader: ' + (x.leader==='Yes' ? (x.leaderName || 'Yes') : 'No'));
+      if (x.ground) bits.push('Ground: ' + (x.ground==='Yes' ? ([...(x.groundWhy||[]), x.groundDetails].filter(Boolean).join(', ') || 'Yes') : 'No'));
+      if (x.ground==='Yes' && x.deal==='No') bits.push('Ground not dealt with' + (x.dealDetails ? ': ' + x.dealDetails : ''));
+      if (x.manif) bits.push('Manifestations: ' + (x.manif==='Yes' ? (x.manifDetails || 'Yes') : 'No'));
+      if (x.removed) bits.push('Removed: ' + x.removed);
+      bits.push(...extraBits(sx, x));
+      const ih = x.ground==='Yes' && x.deal==='Yes' ? ihLines(x.ih, gt) : '';
+      return `<li><b>${esc(x.name||'Unnamed spirit')}</b> ${bits.length?`<div class="sp-bits">${esc(bits.join(' · '))}</div>`:''}
+      ${ih ? `<div class="sp-bits" style="margin-top:4px"><span class="step-cat cat-inner">${esc(gt.name)} for the ground</span></div><ul class="sp-list" style="margin-top:4px">${ih}</ul>` : ''}</li>`;
+    }).join('');
+    return `<div class="step-seq">Tested for spirits: ${esc(test)}</div>
+    <div class="step-detail">Evil spirits responded: <b>${esc(d.respond||'—')}</b>${sp.length?` · ${sp.length} spirit${sp.length>1?'s':''}, ${removed} removed`:''}</div>
+    ${tx.length ? `<div class="sp-bits">${esc(tx.join(' · '))}</div>` : ''}
+    ${lines?`<ul class="sp-list">${lines}</ul>`:''}`;
+  }
+
+  // ---- add / edit sheet ----
+  function openAdd(){ draft = { editIndex:null, page:1, cat:null, seq:null, effect:null, notes:'' }; renderSheet(); openSheet(); }
+  function openEdit(i){
+    const s = clone(page.steps[i]), t = typ(s.cat);
+    draft = { editIndex:i, ...s, page: s.cat==='deliverance' ? 'deliv' : Array.isArray(s.ih) ? 'inner' : 3 };
+    if(draft.page==='inner' && !multi(t)) draft.page = 'inner';
+    renderSheet(); openSheet();
+  }
+  function openSheet(){ $('#sheetBg').classList.add('open'); host.style.overflow='hidden'; $('#sheet').scrollTop = 0; }
+  function closeSheet(){ $('#sheetBg').classList.remove('open'); host.style.overflow='auto'; draft=null; }
+  const NOTES_LABEL = 'Notes for this part of the session';
+  function foot(){ return `<label class="q" for="stepNotes" style="margin-top:16px">${NOTES_LABEL}</label>
+  <textarea id="stepNotes" data-b="notes" placeholder="Anything else from this part of the session">${esc(draft.notes)}</textarea>
+  <div class="errline" id="stepErr" role="alert"></div>
+  <div class="sheet-foot"><button class="btn secondary" onclick="PSP.closeSheet()">Cancel</button>
+  <button class="btn" onclick="PSP.commitStep()">${draft.editIndex===null?'Add this step':'Save step'}</button></div>`; }
+  const changeCat = c => `<div class="crumb"><span class="step-cat cat-${c}">${esc(catOf(c).name)}</span> · <button class="link" style="min-height:0;padding:0" onclick="PSP.page(1)">Change category</button></div>`;
+
+  function renderSheet(){
+    const n = draft.editIndex === null ? page.steps.length + 1 : draft.editIndex + 1;
+    const c = draft.cat && catOf(draft.cat);
+    const t = draft.cat && typ(draft.cat);
+    let body = '';
+    if (draft.page === 1){
+      body = `<div class="crumb">What kind of ministry is this step?</div>
+      <div class="choices">${CATS().map(k => `<button class="choice cat-${k.id}" onclick="PSP.pickCat('${k.id}')"><b>${esc(k.name)}</b><small>${esc(k.hint)}</small></button>`).join('')}</div>`;
+    } else if (draft.page === 'inner'){
+      body = changeCat(draft.cat) + ihEditor('ih', draft.cat) + foot();
+    } else if (draft.page === 'deliv'){
+      const d = draft.deliv, tq = t.testQuestions||[], dq = DEF('deliverance').testQuestions;
+      let test = qOf(tq,'test') ? yn('deliv.test', lab(tq, dq, 'test', 'Did you test for spirits?'), opts(qOf(tq,'test'), ['Yes','Addressed by name'])) : '';
+      if (d.test==='Yes' && qOf(tq,'testHow')) test += checks('deliv.testChecks', lab(tq, dq, 'testHow', 'How?'), opts(qOf(tq,'testHow'), ["Reimer ?'s",'HS prompt']));
+      if (d.test && d.test!=='Yes' && qOf(tq,'testName')) test += txt('deliv.testName', lab(tq, dq, 'testName', 'Name'));
+      test += extraFields('deliv', extras(tq, BUILTIN_TEST), d);
+      const spirits = d.respond==='Yes' ? `<div class="sp-label" style="margin-top:16px">Spirit inventory</div>
+      ${d.spirits.map((x,i) => spiritCard(x,i)).join('')}
+      <button class="btn secondary block" onclick='PSP.addTo("deliv.spirits","spirit")'>+ Add spirit</button>` : '';
+      body = changeCat('deliverance') + test + (d.test || !qOf(tq,'test') ? yn('deliv.respond', lab(tq, dq, 'respond', 'Did evil spirits respond?')) : '') + spirits + foot();
+    } else if (draft.page === 2){
+      body = `<div class="crumb"><span class="step-cat cat-${c.id}">${esc(c.name)}</span> · Which sequence?${isDefaultList(t) && t.id!=='inner' ? ' <span class="guess">placeholder list</span>' : ''}</div>
+      <div class="seq-list">${seqNames(t).map(s => `<button class="choice cat-${c.id}" onclick="PSP.pickSeq(this.dataset.v)" data-v="${esc(s)}"><b>${esc(s)}</b></button>`).join('')}
+        <div class="card" style="margin:8px 0 0"><label class="q" for="seqOther">Something else</label>
+          <div style="display:flex;gap:8px"><input type="text" id="seqOther" placeholder="Type the sequence name"><button class="btn secondary" onclick="PSP.pickSeqOther()">Use</button></div></div>
+      </div>
+      <div class="sheet-foot"><button class="btn secondary" onclick="PSP.page(1)">Back</button></div>`;
+    } else {
+      const sc = seqConf(t, draft.seq), sq = sc ? sc.questions||[] : [], cm = t.common||[], dc = DEF('physical').common;
+      body = `<div class="crumb"><span class="step-cat cat-${c.id}">${esc(c.name)}</span> · <b>${esc(draft.seq)}</b>
+        <button class="link" onclick="PSP.page(2)">Change</button></div>
+      ${extraFields('', extras(sq, BUILTIN_SEQ), draft)}${qOf(cm,'details') ? txt('details', lab(cm, DEF('inner').common, 'details', 'Details')) : ''}${qOf(cm,'effect') ? yn('effect', lab(cm, dc, 'effect', 'Was there an effect?'), EFFECTS(t)) : ''}${extraFields('', extras(cm, BUILTIN_COMMON), draft)}` + foot();
+    }
+    $('#sheet').innerHTML = `<div class="sheet-head"><h2 id="sheetTitle">${draft.editIndex===null?'Add step':'Edit step'} ${n}</h2>
+    <button class="link" onclick="PSP.closeSheet()">Close</button></div>${body}`;
+    root.querySelectorAll('#sheet [data-b]').forEach(el => el.addEventListener('input', e => setp(el.dataset.b, e.target.value)));
+  }
+
+  function spiritCard(x, i){
+    const p = 'deliv.spirits.' + i;
+    const t = typ('deliverance'), L = t.spiritQuestions||[], D = DEF('deliverance').spiritQuestions;
+    const has = id => !!qOf(L, id);
+    const lb = (id, fb) => lab(L, D, id, fb);
+    const gt = typ(t.groundType || 'inner');
+    const gword = gt.id==='inner' ? 'Inner healing' : gt.name;
+    let f = has('name') ? txt(p+'.name', lb('name','Spirit name')) : '';
+    if (has('underlings')) f += yn(p+'.underlings', lb('underlings','Underlings?'));
+    if (x.underlings==='Yes' && has('howMany')) f += txt(p+'.howMany', lb('howMany','How many?'), 'A number, or something like "Many"');
+    if (has('leader')) f += yn(p+'.leader', lb('leader','Leader directly above?'));
+    if (x.leader==='Yes' && has('leaderName')) f += txt(p+'.leaderName', lb('leaderName',"Leader's name"));
+    if (has('func')) f += txt(p+'.func', lb('func','Function?'));
+    f += extraFields(p, extras(L, BUILTIN_SPIRIT), x);
+    f += yn(p+'.ground', lb('ground','Ground?'));
+    if (x.ground==='Yes'){
+      if (has('groundWhy')) f += checks(p+'.groundWhy', lb('groundWhy','What ground?'), opts(qOf(L,'groundWhy'), ['Unforgiveness','Sin','Trauma','Secret','Other']));
+      if (has('groundDetails')) f += txt(p+'.groundDetails', lb('groundDetails','Details'));
+      f += yn(p+'.deal', lb('deal','Deal with the ground?'));
+      if (x.deal==='No' && has('dealDetails')) f += txt(p+'.dealDetails', lb('dealDetails','Details'), 'For example, the leader decided to end the session');
+      if (x.deal==='Yes'){
+        if (!x.ihDone) f += `<div class="ih-panel"><span class="sp-label">${esc(gword)} for the ground of ${esc(x.name||'this spirit')}</span>
+          ${ihEditor(p+'.ih', gt.id)}
+          <button class="btn return-btn block" onclick="PSP.returnToDeliv(${i})">Return to deliverance: ${esc(x.name||'this spirit')}</button></div>`;
+        else f += `<div class="ih-panel"><span class="sp-label">${esc(gword)} for the ground</span>
+          <ul class="sp-list">${ihLines(x.ih, gt) || '<li>No sequences recorded</li>'}</ul>
+          <button class="link" onclick='PSP.flip(${q(p+".ihDone")})'>Edit ${esc(gword.toLowerCase())}</button></div>`;
+      }
+    }
+    const resolved = x.ground==='No' || (x.ground==='Yes' && (x.deal==='No' || (x.deal==='Yes' && x.ihDone)));
+    if (resolved) f += `<div id="sp-${i}-rest">${yn(p+'.removed', lb('removed','Removed?'))}${has('manif') ? yn(p+'.manif', lb('manif','Was there manifestations?')) : ''}${x.manif==='Yes' && has('manifDetails') ? txt(p+'.manifDetails', lb('manifDetails','Details')) : ''}</div>`;
+    return `<div class="spirit" id="sp-${i}"><div class="spirit-head"><b>Spirit ${i+1}${x.name?': '+esc(x.name):''}</b>
+      ${draft.deliv.spirits.length>1?`<button class="link danger" onclick='PSP.removeAt("deliv.spirits",${i},"spirit")'>Remove spirit</button>`:''}</div>${f}</div>`;
+  }
+  function returnToDeliv(i){
+    draft.deliv.spirits[i].ihDone = true; renderSheet();
+    const el = root.getElementById('sp-'+i+'-rest');
+    if (el){ el.scrollIntoView({ block:'center', behavior:'smooth' }); el.classList.add('flash'); }
+  }
+
+  function pickCat(id){
+    if (draft.cat !== id) draft.seq = null;
+    draft.cat = id;
+    const t = typ(id);
+    if (t.kind==='deliverance'){ draft.deliv = draft.deliv || { test:null, testChecks:[], testName:'', respond:null, spirits:[] }; draft.page = 'deliv'; }
+    else if (multi(t)){ draft.ih = draft.ih?.length ? draft.ih : [newIh()]; draft.page = 'inner'; }
+    else draft.page = 2;
+    renderSheet(); $('#sheet').scrollTop = 0;
+  }
+  function pickSeq(v){ if (!v) return; draft.seq = v; draft.page = 3; renderSheet(); }
+  // when "respond" becomes Yes, start the inventory with one empty spirit
+  function setv(path, v){
+    setv0(path, v);
+    if (path==='deliv.respond' && draft.deliv.respond==='Yes' && !draft.deliv.spirits.length) keepScroll(() => draft.deliv.spirits.push(newSpirit()));
+    const m = path.match(/^deliv\.spirits\.(\d+)\.deal$/);
+    if (m){ const sp = draft.deliv.spirits[+m[1]]; if (sp.deal==='Yes' && !sp.ih.length) keepScroll(() => sp.ih.push(newIh())); }
+  }
+  const trimmed = o => { const r = {}; Object.keys(o).forEach(k => { if(k==='other') return; const v = typeof o[k]==='string' ? o[k].trim() : o[k]; if(!blank(v) && v!==false) r[k] = v; }); return r; };
+
+  function commitStep(){
+    const err = $('#stepErr'), notes = (draft.notes||'').trim();
+    const t = typ(draft.cat);
+    let s;
+    if (t.kind==='deliverance'){
+      const d = draft.deliv;
+      const tq = t.testQuestions||[];
+      const msg = qOf(tq,'test') && !d.test ? 'Please answer "' + lab(tq, DEF('deliverance').testQuestions, 'test', 'Did you test for spirits?') + '"'
+        : !d.respond ? 'Please answer "' + lab(tq, DEF('deliverance').testQuestions, 'respond', 'Did evil spirits respond?') + '"'
+        : d.respond==='Yes' && !d.spirits.some(x => (x.name||'').trim()) ? 'Please name at least one spirit.' : '';
+      if (msg){ err.textContent = msg; return; }
+      const keep = d.respond==='Yes' ? d.spirits.filter(x => (x.name||'').trim() || (x.func||'').trim() || x.ground) : [];
+      keep.forEach(x => x.ih = (x.ground==='Yes' && x.deal==='Yes' ? x.ih : []).filter(e => e.seq).map(trimmed));
+      s = { cat:'deliverance', deliv:{ ...d, spirits:keep }, notes };
+    } else if (draft.page==='inner'){
+      const ih = draft.ih.filter(e => e.seq).map(trimmed);
+      if (!ih.length){ err.textContent = 'Please choose at least one ' + (t.id==='inner' ? 'inner healing' : t.name.toLowerCase()) + ' sequence.'; return; }
+      s = { cat:draft.cat, ih, notes };
+    } else {
+      const x = trimmed(draft);
+      ['editIndex','page','cat','notes','ih','deliv','seq'].forEach(k => delete x[k]);
+      s = Object.assign({ cat:draft.cat, seq:draft.seq, effect:draft.effect||null }, x, { notes });
+    }
+    if (draft.editIndex === null) page.steps.push(s); else page.steps[draft.editIndex] = s;
+    closeSheet(); render();
+  }
+  function move(i,d){ const a = page.steps; [a[i],a[i+d]] = [a[i+d],a[i]]; render(); }
+  function removeStep(i){ if (confirm('Remove step ' + (i+1) + '?')) { page.steps.splice(i,1); render(); } }
+
+  // ---- open / save / close (app side) ------------------------------------
+  function onKey(e){ if (e.key==='Escape' && draft && host) closeSheet(); }
+  const snapshot = () => JSON.stringify({ n: page.need, s: page.steps });
+  function closePage(force){
+    if (!host) return;
+    if (!force && !saving && snapshot()!==startJson && !confirm('Close without saving? Your changes will be lost.')) return;
+    document.removeEventListener('keydown', onKey);
+    host.remove(); host = root = null; draft = null; page = null;
+    document.documentElement.style.overflow = '';
+    document.body.style.overflow = '';
+  }
+  async function save(){
+    if (saving || !opt.onSave) return;
+    const err = $('#pageErr');
+    err.textContent = '';
+    const schema = { SECTIONS:[{ title:'Session notes', questions:[
+      { id:'need', label:'Chief prayer need', type:'textarea' },
+      { id:'steps', label:'Steps', type:'steps' } ] }], PRAYER_TYPES: clone(T) };
+    saving = true; render();
+    try{
+      await opt.onSave({ need: (page.need||'').trim(), steps: clone(page.steps), schema });
+      saving = false;
+      closePage(true);
+    }catch(e){
+      saving = false; render();
+      $('#pageErr').textContent = e && e.message ? e.message : String(e);
+      host.scrollTop = host.scrollHeight;
+    }
+  }
+  // Pull the Chief prayer need and the steps out of a saved note.
+  function fromRecord(rec, types){
+    if (!rec) return { need:'', steps:[] };
+    const a = rec.answers || {};
+    let need = a.need, stepsId = null;
+    ((rec.schema && rec.schema.SECTIONS)||[]).forEach(sec => (sec.questions||[]).forEach(x => {
+      if (need===undefined && /chief prayer need/i.test(x.label||'')) need = a[x.id];
+      if (x.type==='steps' && !stepsId) stepsId = x.id;
+    }));
+    const steps = Array.isArray(rec.steps) ? rec.steps : (stepsId && Array.isArray(a[stepsId]) ? a[stepsId] : []);
+    return { need: typeof need==='string' ? need : '', steps: steps.map(s => normalize(s, types)) };
+  }
+  function isStepsRecord(rec){ return !!(rec && (Array.isArray(rec.steps) || S.hasSteps(rec.schema))); }
+
+  function openPage(o){
+    if (host) closePage(true);
+    opt = o || {};
+    T = Array.isArray(opt.types) && opt.types.length ? opt.types : S.typesOf(null);
+    page = fromRecord(opt.record, T);
+    startJson = snapshot();
+    host = document.createElement('div');
+    host.id = 'psPageHost';
+    host.setAttribute('style', 'position:fixed;inset:0;z-index:1000;overflow:auto;-webkit-overflow-scrolling:touch;background:#faf8f4;');
+    root = host.attachShadow({ mode:'open' });
+    root.innerHTML = `<style>${PAGE_CSS}</style><div class="pg"><div class="wrap" id="app"></div>
+      <div class="sheet-bg" id="sheetBg" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet" id="sheet"></div></div></div>`;
+    document.body.appendChild(host);
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    saving = false; draft = null;
+    render();
+  }
+
+  // Read-only view of saved steps (formEngine.renderNotesHtml calls this):
+  // the prototype's "Ministry used" card and step cards.
+  function readOnlyHtml(steps, schema){
+    const prevT = T;
+    try { return readOnly0(steps, schema); } finally { T = prevT; }
+  }
+  function readOnly0(steps, schema){
+    T = S.typesOf(schema);
+    const list = (Array.isArray(steps) ? steps : []).filter(s => s && T.some(t => t.id===s.cat)).map(s => normalize(s, T));
+    if (!list.length) return '';
+    if (!document.getElementById('psro-css')){
+      const st = document.createElement('style'); st.id = 'psro-css'; st.textContent = RO_CSS; document.head.appendChild(st);
+    }
+    const totals = {};
+    list.forEach(s => totals[s.cat] = (totals[s.cat]||0)+1);
+    return `<div class="psro"><div class="card"><label class="q">Ministry used</label>${CATS().filter(c=>totals[c.id]).map(c=>`<span class="step-detail"><span class="tag">${esc(c.name)}: ${totals[c.id]}</span></span>`).join(' ')}</div>
+      ${list.map((s,i) => stepCard(s, i, true)).join('')}</div>`;
+  }
+
+  // "Jane Sample · Session #2 · Tue, Dec 9, 2026, 7:00 PM"
+  function metaLine(name, num, date, time){
+    let d = '';
+    if (date){
+      const dt = new Date(date + 'T' + (time || '00:00'));
+      if (!isNaN(dt)){
+        d = dt.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric', year:'numeric' });
+        if (time) d += ', ' + dt.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' });
+      }
+    }
+    return [name, num ? 'Session #' + num : '', d].filter(Boolean).join(' · ');
+  }
+
+  window.PSP = { setv, flip, tog, addTo, removeAt, useOther, openAdd, openEdit, move, removeStep, closeSheet, commitStep,
+    pickCat, pickSeq, returnToDeliv, save, close: () => closePage(false),
+    page: p => { draft.page = p; renderSheet(); },
+    pickSeqOther: () => pickSeq($('#seqOther').value.trim()) };
+  Object.assign(S, { openPage, closePage: () => closePage(true), isStepsRecord, readOnlyHtml, metaLine, normalizeStep: s => normalize(s, S.typesOf(null)) });
+})();

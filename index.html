@@ -1694,7 +1694,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.3";
+const APP_VERSION = "2026-12-09.4";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7689,19 +7689,11 @@ function renderFormEditorSteps(){
   const box = $('#formEditorSteps');
   if(!box) return;
   if(activeEditor!=='notes' || !D() || !window.FPHMSteps){ box.hidden = true; box.innerHTML = ''; return; }
-  const has = FPHMSteps.hasSteps(D());
-  const old = has ? stepsOldQuestions() : [];
-  if(has && !old.length){ box.hidden = true; box.innerHTML = ''; return; }
+  // Since 2026-12-09.4 every new session note uses the step-by-step page
+  // (a copy of the prototype), so these questions only read older notes.
   box.hidden = false;
-  box.innerHTML = has
-    ? `<div class="card report-setup"><h3>Step-by-step notes: remove the old questions?</h3>
-        <p class="helptext">The Steps question now records sequences, effects and deliverance. These questions look like the ones it replaces, so ministers would be asked twice:</p>
-        <ul>${old.map(o=>`<li>${escapeHtml(o.q.label||'(no text)')} <span class="muted">(${escapeHtml(o.sec.title||'section')})</span></li>`).join('')}</ul>
-        <div class="toolbar"><button class="btn" onclick="stepsRemoveOld()">Remove these ${old.length} questions</button></div>
-        <p class="helptext">Then press Save changes. "Discard unsaved changes" puts them back if you change your mind.</p></div>`
-    : `<div class="card report-setup"><h3>Turn on step-by-step notes</h3>
-        <p class="helptext">Adds a <strong>Steps</strong> question after "Chief prayer need". Ministers then tap "+ Add step" through the session and pick Inner healing, Physical healing, Deliverance or Other. Change what each type asks on the Prayer types tab.</p>
-        <div class="toolbar"><button class="btn" onclick="stepsTurnOn()">Add the Steps question</button></div></div>`;
+  box.innerHTML = `<div class="card report-setup"><h3>Session notes use the step-by-step page</h3>
+      <p class="helptext">New session notes open the step-by-step page: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Change the sequences and questions on the <strong>Prayer types</strong> tab. The questions below are only used to show and edit notes written before this change.</p></div>`;
 }
 window.stepsTurnOn = function(){
   if(FPHMSteps.hasSteps(D())) return;
@@ -8738,10 +8730,44 @@ function notesEvalCond(cond, answers){
   return FPHM.evalCond(cond, answers);
 }
 let notesCtx = null; // { session, schema, answers, existing, formVersion }
+// Opens js/prayerSteps.js's notes page (the prototype's own screen) for a
+// session; saving writes the same SessionNotes record as the question form.
+function openStepsNotesPage(s, existing){
+  const rec = existing ? existing.record : null;
+  const nameOf = id => (ministers.find(m=>m.id===id)||{}).name || '';
+  const team = s.ministers.map(m=>{ const n = nameOf(m.id); return n ? n + (m.role==='Lead' ? ' (Lead)' : '') : ''; })
+    .filter(Boolean).sort((a,b)=>/\(Lead\)/.test(b) - /\(Lead\)/.test(a)).join(', ');
+  FPHMSteps.openPage({
+    meta: FPHMSteps.metaLine(s.recipName, sessionNumberOf(s), s.date, s.time),
+    team,
+    types: FPHMSteps.typesOf(rec ? rec.schema : notesSchema),
+    record: rec,
+    onSave: async ({ need, steps, schema }) => {
+      notesCtx = { session: s, existing, schema, formVersion: rec ? rec.formVersion : notesSchemaVersion,
+        answers: { need, steps }, steps, firstSession: sessionNumberOf(s)===1 };
+      const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord({ need, steps })) };
+      try{
+        if(existing) await updateItem('notes', existing.id, fields);
+        else await createItem('notes', fields);
+      }catch(e){
+        throw new Error('Save failed: ' + e.message);
+      }finally{
+        notesCtx = null;
+      }
+      await loadAll();
+    }
+  });
+}
 window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s) return;
   const existing = sessionNotesFor(sessionId);
+  // Step-by-step notes page, a direct copy of the prototype (2026-12-09.4).
+  // Every new note uses it; older question-form notes keep the form below.
+  if(window.FPHMSteps && FPHMSteps.openPage && (!existing || FPHMSteps.isStepsRecord(existing.record))){
+    openStepsNotesPage(s, existing);
+    return;
+  }
   notesCtx = {
     session: s, existing,
     // An existing note reopens with the form it was written with; a new one
@@ -10501,6 +10527,10 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.4', items: [
+    'Changed: Session Notes now opens the step-by-step page, a copy of the prototype screen: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
+    'The sequences and questions still come from Settings > Session Notes > Prayer types. Saved notes show a "Ministry used" card and the steps, like the prototype\'s saved view.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.3', items: [
     'Changed: step-by-step session notes now work like the prototype. "+ Add step" opens its own sheet over the notes: pick the kind of ministry, fill it in, then "Add this step". Physical healing and Other pick one sequence from a list, then ask "Was there an effect?". "Did evil spirits respond?" appears once you answer "Did you test for spirits?". Saved steps read like the prototype (effect tags, "Tested for spirits: Yes (HS prompt)", spirit details in the order Underlings, Function, Leader, Ground, Manifestations, Removed).',
     'New: Settings > Session Notes > Session shows "Turn on step-by-step notes". "Add the Steps question" puts it after Chief prayer need; then "Remove these questions" takes out the old sequence, effect and deliverance questions. Press Save changes to make it live.',
@@ -10517,9 +10547,6 @@ const CHANGE_LOG = [
   { date: 'Dec 8, 2026', version: '2026-12-08.2', items: [
     'New (getting ready for a prayer-type report in 2027): Settings > Session Notes > Intake call shows a "Reports: the prayer asked for" card. Pick the question where you tick what prayer the person asked for (inner healing, physical healing, deliverance) and tap "Use for reports", then Save changes. That question gets an "Unsure / not discussed" choice, needs at least one tick, and is locked with a "Used by reports" tag: it can\'t be deleted and its answer type and choices can\'t be changed. You can still edit its wording, move it, and tick its answers as usual.',
     'Behind the scenes: saved session notes now carry a short summary of the prayer received (inner healing, physical healing, deliverance, other). It fills in once the new step-by-step notes form is in use; nothing changes on screen.'
-  ]},
-  { date: 'Dec 8, 2026', version: '2026-12-08.1', items: [
-    'Fixed: on the Statistics tab, the Edit button next to each Sunday Drop-In and Journey to Freedom session opens that session again, so you can enter the head count or change the ministers.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10527,6 +10554,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 8, 2026', version: '2026-12-08.1', items: [
+    'Fixed: on the Statistics tab, the Edit button next to each Sunday Drop-In and Journey to Freedom session opens that session again, so you can enter the head count or change the ministers.'
+  ]},
   { date: 'Dec 1, 2026', version: '2026-12-01.1', items: [
     'Fixed: booked slot cards on Schedule & Planning show the ✓ (coming) or ✗ (can\'t make it) after each minister\'s name again, as in My FPHM. They went missing with the Nov 25 card changes.'
   ]},
