@@ -1694,7 +1694,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.5";
+const APP_VERSION = "2026-12-09.6";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7653,6 +7653,8 @@ function reportsTagHtml(q){ return isLockedQ(q) ? ' <span class="tag reports">Us
 function lockedProblems(draft){
   const saved = activeEditor==='call' ? callSchema : activeEditor==='notes' ? notesSchema : null;
   if(!saved || !Array.isArray(saved.SECTIONS)) return [];
+  // The step-by-step form replaces the old report questions (2026-12-09.6).
+  if(activeEditor==='notes' && window.FPHMSteps && FPHMSteps.hasSteps(draft)) return [];
   const flat = sc => { const m = new Map(); (sc.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>m.set(q.id,q))); return m; };
   const now = flat(draft), same = (a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]), out = [];
   flat(saved).forEach((q,id)=>{
@@ -7685,16 +7687,35 @@ function stepsOldQuestions(){
   }));
   return out;
 }
+// Session form = the prototype's structure (2026-12-09.6, Andrew sent a
+// screenshot of the old sections still here): Chief prayer need + Steps.
+// The steps themselves are edited on the Prayer types tab.
+function stepsFormCurrent(sc){
+  const qs = []; (sc.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>qs.push(q)));
+  return qs.some(q=>q.type==='steps') && qs.every(q=>q.type==='steps' || /chief prayer need/i.test(q.label||''));
+}
 function renderFormEditorSteps(){
   const box = $('#formEditorSteps');
   if(!box) return;
   if(activeEditor!=='notes' || !D() || !window.FPHMSteps){ box.hidden = true; box.innerHTML = ''; return; }
-  // Since 2026-12-09.4 every new session note uses the step-by-step page
-  // (a copy of the prototype), so these questions only read older notes.
   box.hidden = false;
-  box.innerHTML = `<div class="card report-setup"><h3>Session notes use the step-by-step page</h3>
-      <p class="helptext">New session notes open the step-by-step page: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Change the sequences and questions on the <strong>Prayer types</strong> tab. The questions below are only used to show and edit notes written before this change.</p></div>`;
+  box.innerHTML = stepsFormCurrent(D())
+    ? `<div class="card report-setup"><h3>Step-by-step session notes</h3>
+        <p class="helptext">Ministers fill in <strong>Chief prayer need</strong>, then tap "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Change the sequences and questions for each step on the <a href="#" onclick="event.preventDefault();switchNotesSettingsForm('types')">Prayer types</a> tab.</p></div>`
+    : `<div class="card report-setup"><h3>Replace these sections with the step-by-step form</h3>
+        <p class="helptext">Session notes now use the prototype's structure: Chief prayer need, then steps. The sections below are the old form. Tap the button to swap them for the new structure, then press <strong>Save changes</strong>. Notes already written keep their own copy of the old form, so nothing in them changes.</p>
+        <div class="toolbar"><button class="btn" onclick="stepsReplaceForm()">Replace with the step-by-step form</button></div></div>`;
 }
+window.stepsReplaceForm = function(){
+  const d = D();
+  let need = null;
+  (d.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(!need && /chief prayer need/i.test(q.label||'')) need = q; }));
+  need = need ? Object.assign({}, need, { type:'textarea', label:'Chief prayer need' }) : { id:'need', type:'textarea', label:'Chief prayer need', required:false };
+  delete need.visibleIf; delete need.firstSessionOnly;
+  d.SECTIONS = [{ id:'general', title:'Session notes', questions:[ need, { id: need.id==='steps' ? 'steps_1' : 'steps', type:'steps', label:'Steps', required:false } ] }];
+  if(!d.PRAYER_TYPES) d.PRAYER_TYPES = FPHMSteps.typesOf(d);
+  markSchemaDirty(); renderFormEditor();
+};
 window.stepsTurnOn = function(){
   if(FPHMSteps.hasSteps(D())) return;
   const q = { id: 'steps', label: 'Steps', type: 'steps', required: false };
@@ -10538,6 +10559,9 @@ function generateReport(){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.6', items: [
+    'Changed: Settings > Session Notes > Session has a "Replace with the step-by-step form" button. It swaps the old sections (Primary questions, Inner healing, Physical healing and so on) for the new structure: Chief prayer need, then Steps. Press Save changes after. Notes already written keep their own copy of the old form.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.5', items: [
     'Changed: Session Notes opens the normal Session Notes form again (same title, earlier notes, Cancel and Save Notes), with the prototype\'s structure inside it: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Adding or editing a step opens the same step sheet as the prototype. Same in My FPHM.'
   ]},
@@ -10554,9 +10578,6 @@ const CHANGE_LOG = [
     'New: step-by-step session notes. In Settings > Session Notes > Session, add a question and set its Answer type to "Prayer steps (add steps through the session)", then Save. The minister then taps "+ Add step" as the session goes, picks Inner healing, Physical healing, Deliverance or Other, and fills in that step. Nothing changes until you add this question. Once it is in, delete the old sequences and Deliverance questions from the form so they aren\'t asked twice.',
     'New: Settings > Session Notes > Prayer types, where you change what each prayer type asks: its sequences, the follow-up questions for each sequence (with "show only if"), the questions asked for every sequence, and for Deliverance the testing and spirit questions. Questions tagged "Used by reports" can be reworded but not removed. Saved notes keep the prayer types they were written with.',
     'Works the same for the session\'s Lead in My FPHM, and saved notes show each step as a card when you view them.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.1', items: [
-    'New: on the Statistics tab, each Sunday Drop-In and Journey to Freedom session in the list at the bottom has a Delete button next to Edit, for one entered by mistake. It asks first, and a deleted session can\'t be brought back.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10564,6 +10585,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.1', items: [
+    'New: on the Statistics tab, each Sunday Drop-In and Journey to Freedom session in the list at the bottom has a Delete button next to Edit, for one entered by mistake. It asks first, and a deleted session can\'t be brought back.'
+  ]},
   { date: 'Dec 8, 2026', version: '2026-12-08.2', items: [
     'New (getting ready for a prayer-type report in 2027): Settings > Session Notes > Intake call shows a "Reports: the prayer asked for" card. Pick the question where you tick what prayer the person asked for (inner healing, physical healing, deliverance) and tap "Use for reports", then Save changes. That question gets an "Unsure / not discussed" choice, needs at least one tick, and is locked with a "Used by reports" tag: it can\'t be deleted and its answer type and choices can\'t be changed. You can still edit its wording, move it, and tick its answers as usual.',
     'Behind the scenes: saved session notes now carry a short summary of the prayer received (inner healing, physical healing, deliverance, other). It fills in once the new step-by-step notes form is in use; nothing changes on screen.'
