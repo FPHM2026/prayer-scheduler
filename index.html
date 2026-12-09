@@ -1677,7 +1677,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-09.9";
+const APP_VERSION = "2026-12-09.10";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -9436,7 +9436,7 @@ function stJourneyRuns(P){
     const known = r.counts.filter(c=>c!=null);
     r.avg = known.length ? Math.round(known.reduce((a,c)=>a+c,0)/known.length) : null;
     r.provisional = r.held.some(s=>s.attendeesProvisional);
-    r.datesText = stDatesText(r.sessions);
+    r.datesText = stDatesText(r.sessions)+', '+r.year;
   });
   return runs;
 }
@@ -9779,7 +9779,7 @@ function stCell(v, prov){ return v===null || v===undefined ? '<span class="st-ny
 function stJourneyRows(M){
   if(!M.runs.length) return [{ name:'—', dates:null, ministers:null, perMin:null, counts:null, avg:null, prov:false }];
   return M.runs.map(r=>{
-    if(!r.held.length) return { name:r.name, dates:'Scheduled', ministers:'—', perMin:'—', counts:'—', avg:'—', prov:false };
+    if(!r.held.length) return { name:r.name, dates:r.datesText+' (scheduled)', ministers:'—', perMin:'—', counts:'—', avg:'—', prov:false };
     const recorded = r.counts.some(c=>c!=null);
     return { name:r.name, dates:r.datesText, ministers:String(r.ministerCount), perMin:r.perSessionMinisters.join(', '),
       counts: recorded ? r.counts.map(c=>c==null?'?':c).join(', ') : null,
@@ -9857,8 +9857,8 @@ function renderStatistics(){
       ${on('journey') ? `<h2>Journey to Freedom</h2>
       <p>The Journey to Freedom workshop runs twice a year over a series of weekly sessions.</p>
       <div class="table-scroll"><table class="st-table">
-        <thead><tr><th>Run</th><th>Sessions</th><th>Prayer ministers (run)</th><th>Ministers each session</th><th>Participants each session</th><th>Average participants</th></tr></thead>
-        <tbody>${jRows.map(r=>`<tr><th scope="row">${escapeHtml(r.name)}</th><td>${stCell(r.dates)}</td><td>${stCell(r.ministers)}</td><td>${stCell(r.perMin)}</td><td>${stCell(r.counts, r.prov)}</td><td>${stCell(r.avg, r.prov)}</td></tr>`).join('')}</tbody></table></div>
+        <thead><tr><th>Sessions</th><th>Prayer ministers (all sessions)</th><th>Ministers each session</th><th>Participants each session</th><th>Average participants</th></tr></thead>
+        <tbody>${jRows.map(r=>`<tr><th scope="row">${stCell(r.dates)}</th><td>${stCell(r.ministers)}</td><td>${stCell(r.perMin)}</td><td>${stCell(r.counts, r.prov)}</td><td>${stCell(r.avg, r.prov)}</td></tr>`).join('')}</tbody></table></div>
       <p class="st-cap">${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.</p>` : ''}
     </div>`);
   if(on('team')) pages.push(`
@@ -9878,10 +9878,10 @@ function renderStatistics(){
     <div class="st-page" data-page="5">
       <div class="st-label">Ministry leader's copy</div>
       <h2>Journey to Freedom: Ministers by Session</h2>
-      <p>Prayer ministers present at each session of each run.</p>
+      <p>Prayer ministers present at each Journey to Freedom session.</p>
       <div class="table-scroll"><table class="st-table">
-        <thead><tr><th>Run</th><th>Session</th><th>Prayer ministers present</th></tr></thead>
-        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${escapeHtml(r.run)}</th><td>${stCell(r.date)}</td><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>
+        <thead><tr><th>Session</th><th>Prayer ministers present</th></tr></thead>
+        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${stCell(r.date)}</th><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>
     </div>`);
   box.innerHTML = pages.join('');
   stSyncDownloads(M);
@@ -10034,8 +10034,8 @@ async function downloadStatDocx(leaders){
   }
   if(on('journey')){
   kids.push(heading('Journey to Freedom', { pageBreak: !on('dropin') && brk() }), body([{ t:'The Journey to Freedom workshop runs twice a year over a series of weekly sessions.' }]));
-  const jh = ['Run','Sessions','Prayer ministers (run)','Ministers each session','Participants each session','Average participants'];
-  kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[cell(r.name, { b:true, left:true }), c2(v(r.dates), { left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [1500, 2400, 1300, 1400, 1500, 1200]));
+  const jh = ['Sessions','Prayer ministers (all sessions)','Ministers each session','Participants each session','Average participants'];
+  kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[c2(v(r.dates), { b:true, left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [3900, 1300, 1400, 1500, 1200]));
   kids.push(caption(`${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.`));
   }
   if(leaders){
@@ -10053,9 +10053,9 @@ async function downloadStatDocx(leaders){
     }
     if(on('journeyMin')){
     kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk(), after:2 }));
-    kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each session of each run.' }]));
+    kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each Journey to Freedom session.' }]));
     const p5 = stPage5Rows(M);
-    kids.push(table([ ['Run','Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[cell(r.run, { b:true, left:true }), c2(v(r.date), { left:true }), c2(v(r.names), { left:true })]) ], [2000, 2000, 5800]));
+    kids.push(table([ ['Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[c2(v(r.date), { b:true, left:true }), c2(v(r.names), { left:true })]) ], [3000, 6800]));
     }
   }
   const doc = new D.Document({
@@ -10094,6 +10094,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.10', items: [
+    'Changed: on the Statistics tab, the Journey to Freedom tables no longer show "2026, first run" style labels. Each row starts with its session dates instead, on screen and in both Word downloads.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.9', items: [
     'Removed: the Reports tab. Use the Statistics tab instead.'
   ]},
@@ -10105,9 +10108,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.6', items: [
     'Changed: Settings > Session Notes > Session has a "Replace with the step-by-step form" button. It swaps the old sections (Primary questions, Inner healing, Physical healing and so on) for the new structure: Chief prayer need, then Steps. Press Save changes after. Notes already written keep their own copy of the old form.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.5', items: [
-    'Changed: Session Notes opens the normal Session Notes form again (same title, earlier notes, Cancel and Save Notes), with the prototype\'s structure inside it: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Adding or editing a step opens the same step sheet as the prototype. Same in My FPHM.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10115,6 +10115,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.5', items: [
+    'Changed: Session Notes opens the normal Session Notes form again (same title, earlier notes, Cancel and Save Notes), with the prototype\'s structure inside it: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Adding or editing a step opens the same step sheet as the prototype. Same in My FPHM.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.4', items: [
     'Changed: Session Notes now uses the prototype\'s steps: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
     'The sequences and questions still come from Settings > Session Notes > Prayer types. Saved notes show a "Ministry used" card and the steps, like the prototype\'s saved view.'
