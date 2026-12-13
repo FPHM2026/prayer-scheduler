@@ -969,7 +969,15 @@
   .group-avatar{color:var(--gold-dark);}
   /* ---- New look (2026-12-13): see the NEW LOOK block in the script. ---- */
   .look-switch{display:inline-flex;border:1px solid var(--navy);border-radius:999px;overflow:hidden;align-self:flex-start;flex:none;}
-  .look-switch button{background:#fff;color:var(--navy);border:0;padding:6px 12px;font-weight:600;font-size:13px;line-height:1;font-family:inherit;min-height:36px;cursor:pointer;}
+  .look-switch button{background:#fff;color:var(--navy);border:0;padding:6px 12px;font-weight:600;font-size:13px;line-height:1;font-family:inherit;min-height:40px;cursor:pointer;}
+  /* Words that differ between the looks (2026-12-13.3). */
+  .nl-only{display:none!important;}
+  body.newlook .nl-only{display:block!important;}
+  body.newlook span.nl-only{display:inline!important;}
+  body.newlook .classic-only{display:none!important;}
+  .nl-title{font-size:var(--fs-xl);margin:0 0 8px;color:var(--navy);}
+  .nl-aside{margin:-8px 0 16px;font-size:var(--fs-sm);color:var(--muted);}
+  .nl-aside .link-btn{font-size:var(--fs-sm);}
   .look-switch button[aria-pressed="true"]{background:var(--navy);color:#fff;}
   .look-switch button:focus-visible{outline:3px solid var(--primary);outline-offset:-3px;}
   #nlNav,#nlSub,#nlSettingsMenu,#nlSetHead{display:none;}
@@ -1033,7 +1041,9 @@
   .nl-more-item small:empty{display:none;}
   @media (max-width:640px){
     body.newlook #nlNav{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 10px rgba(35,28,20,.08);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
-    #nlNav button{flex-direction:column;justify-content:center;gap:2px;font-size:12px;padding:6px 2px;min-height:52px;border-bottom:0;border-top:3px solid transparent;position:relative;}
+    #nlNav button{flex-direction:column;justify-content:center;gap:2px;font-size:12px;padding:6px 2px;min-height:52px;border-bottom:0;border-top:3px solid transparent;position:relative;min-width:0;}
+    #nlNav button>span:not(.nav-badge){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+    body.newlook header .look-switch{display:none;}
     #nlNav button:hover{border-bottom-color:transparent;}
     #nlNav button.active{border-top-color:var(--gold);}
     #nlNav button svg{display:block;}
@@ -1222,7 +1232,8 @@
   </section>
 
   <section class="panel" id="panel-prayerlist">
-    <p class="helptext" id="prayerListHelp">Everyone with a booked session that hasn't been marked Completed yet, soonest session first. A person drops off once all of their sessions are Completed.</p>
+    <p class="helptext nl-only">This is the Prayer List: everyone with a booked session that hasn't been marked Completed yet, soonest first. The ministers you choose in Settings see it in My FPHM.</p>
+    <p class="helptext classic-only" id="prayerListHelp">Everyone with a booked session that hasn't been marked Completed yet, soonest session first. A person drops off once all of their sessions are Completed.</p>
     <div class="search-row">
       <div class="search-wrap"><input id="prayerListSearch" placeholder="Search by recipient or minister..." aria-label="Search the prayer list by recipient or minister"><button type="button" class="search-clear" aria-label="Clear search" hidden>&times;</button></div>
     </div>
@@ -1302,7 +1313,7 @@
 
   <section class="panel" id="panel-blackouts">
     <div class="toolbar">
-      <button class="btn" id="btnAddBlackout">+ Add Blackout Date</button>
+      <button class="btn" id="btnAddBlackout"><span class="classic-only">+ Add Blackout Date</span><span class="nl-only">+ Add time off</span></button>
       <select id="blackoutRange" aria-label="Filter blackout dates by date range"><option>Upcoming</option><option>All</option><option>Past</option></select>
     </div>
     <p class="helptext" id="blackoutHelptext">Grouped by minister, upcoming dates only, soonest first.</p>
@@ -1316,7 +1327,8 @@
       <button class="link-btn" type="button" id="btnCopyIntakeLink">Copy Link to Intake Form</button>
       <span class="helptext" id="intakeLinkCopiedMsg" style="display:none;">Link copied!</span>
     </div>
-    <p class="helptext" id="intakeHelptext">Recipients' completed (and in-progress) intake questionnaires. Unlinked/Linked splits submitted forms by whether they're attached to a session yet. Archive a form to get it out of the way without deleting it - Delete is permanent.</p>
+    <p class="helptext nl-only">Intake forms people have filled in. "To link" forms still need attaching to the person's session. Archive puts a form away without deleting it; Delete is permanent.</p>
+    <p class="helptext classic-only" id="intakeHelptext">Recipients' completed (and in-progress) intake questionnaires. Unlinked/Linked splits submitted forms by whether they're attached to a session yet. Archive a form to get it out of the way without deleting it - Delete is permanent.</p>
     <nav class="subtabs" aria-label="Intake status" id="intakeSubtabs">
       <button class="active" data-intakestatus="Unlinked">Unlinked</button>
       <button data-intakestatus="Linked">Linked</button>
@@ -1515,12 +1527,13 @@
 
 <!-- New look, phones: the More sheet behind the last button of the bottom bar. -->
 <div id="nlMore" class="no-print" hidden>
-  <div class="nl-more-panel" role="dialog" aria-modal="true" aria-label="More">
-    <div class="nl-more-head"><h2>More</h2><button type="button" class="link-btn" onclick="nlMoreOpen(false)">Close</button></div>
+  <div class="nl-more-panel" role="dialog" aria-modal="true" aria-labelledby="nlMoreTitle">
+    <div class="nl-more-head"><h2 id="nlMoreTitle" tabindex="-1">More</h2><button type="button" class="link-btn" onclick="nlMoreOpen(false)">Close</button></div>
     <button type="button" class="nl-more-item" onclick="nlGo('statistics')">Statistics</button>
     <button type="button" class="nl-more-item" onclick="nlGo('settings')">Settings</button>
     <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnRefreshData').click()">Refresh data<small id="nlMoreRefreshed"></small></button>
     <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnSignOut').click()">Sign out or switch user<small id="nlMoreWho"></small></button>
+    <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);setLook('classic')">Switch to the Classic look<small>The old tabs. You can come back from the New look / Classic switch at the top.</small></button>
   </div>
 </div>
 
@@ -1787,7 +1800,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-13.2";
+const APP_VERSION = "2026-12-13.3";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -4013,7 +4026,7 @@ function renderUnplacedCandidates(){
   $('#unplacedNoResults').hidden = wl.length>0;
   $('#unplacedCount').textContent = wl.length ? `${wl.length} waiting` : '';
   $('#preIntakeNoResults').hidden = pre.length>0;
-  $('#preIntakeCount').textContent = pre.length ? `${pre.length} waiting` : '';
+  $('#preIntakeCount').textContent = pre.length ? `${pre.length} ${isNewLook() ? (pre.length===1 ? 'person' : 'people') : 'waiting'}` : '';
   renderCandidateCards($('#unplacedList'), wl, false);
   renderCandidateCards($('#preIntakeList'), pre, true);
 }
@@ -6595,7 +6608,7 @@ function renderIntake(){
   if(!filtered.length){
     box.innerHTML = '';
     noResults.hidden = false;
-    noResults.textContent = intakeSubStatus==='Unlinked' ? 'No unlinked submitted intake forms right now.'
+    noResults.textContent = intakeSubStatus==='Unlinked' ? (isNewLook() ? 'No forms to link right now.' : 'No unlinked submitted intake forms right now.')
       : intakeSubStatus==='Linked' ? 'No intake forms linked to a session yet.'
       : intakeSubStatus==='InProgress' ? 'No in-progress intake forms right now.'
       : 'No archived intake forms.';
@@ -6605,7 +6618,7 @@ function renderIntake(){
   box.innerHTML = filtered.map(i=>{
     const wasOpen = opened.get(String(i.id)) || false;
     const initials = (i.recipName||'?').trim().split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase() || '?';
-    const countLabel = i.status==='Submitted' ? (linkedIds.has(i.id) ? 'Linked' : 'Unlinked') : i.status==='InProgress' ? 'In progress' : 'Archived';
+    const countLabel = i.status==='Submitted' ? (linkedIds.has(i.id) ? 'Linked' : (isNewLook() ? 'To link' : 'Unlinked')) : i.status==='InProgress' ? 'In progress' : 'Archived';
     let summary;
     if(i.status==='Submitted' && linkedIds.has(i.id)){
       const linkedSession = sessions.find(s=>s.intakeResponseId===i.id);
@@ -10075,6 +10088,11 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 13, 2026', version: '2026-12-13.3', items: [
+    'Changed (New look only): the words inside each screen now match the new tab names: "To link" forms, "+ Add time off", and the Booked list says it is the Prayer List. Statistics, and Settings on phones, now show a page title.',
+    'Changed (New look only): Schedule has one "+ Add" button. "One session" is first, every choice has a short hint, and "Remove unused slots" is in the same menu (on Upcoming).',
+    'Changed (New look, phones): the New look / Classic switch moved into More, which gives the screen back a row. Recipients is called "People" in the bottom bar so labels don\'t run together with larger text. "No call notes" is now a link under Pre-Intake and Waiting, not a tab.'
+  ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.2', items: [
     'New: a "New look" you can switch on at the top of the screen (New look / Classic, remembered on this device). It groups everything into five tabs: Schedule (Upcoming, To book, Past, and one "+ Add" button for slots, sessions, Drop-In, Training and Journey), Recipients (Pre-Intake, Waiting, Booked, History), Intake Forms (new forms get a New tag, so there is no separate Messages tab), Team (Ministers and Time off) and Statistics. Settings is one list grouped by topic, and now also holds the intake questions editor and What\'s new. On phones the tabs sit in a bar along the bottom. Classic is unchanged. My FPHM is not changed.'
   ]},
@@ -10087,15 +10105,15 @@ const CHANGE_LOG = [
   { date: 'Dec 9, 2026', version: '2026-12-09.13', items: [
     'Changed: on the Statistics tab, the Leader\'s Note can now be up to 1000 characters (was 600).'
   ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.12', items: [
-    'Fixed: on the Statistics tab, the Journey to Freedom "Ministers by Session" table now fits the screen on phones, tablets and computers. Minister names wrap onto more lines instead of running off the right edge.'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.12', items: [
+    'Fixed: on the Statistics tab, the Journey to Freedom "Ministers by Session" table now fits the screen on phones, tablets and computers. Minister names wrap onto more lines instead of running off the right edge.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.11', items: [
     'Changed: on the Statistics tab, the Journey to Freedom tables show just the year in the first column (for example "2026") instead of "2026, first run", with the session dates beside it as before. Same in both Word downloads.'
   ]},
@@ -10672,7 +10690,7 @@ const NL_ICONS = {
 };
 const NL_SECS = [
   { k:'schedule', label:'Schedule', icon:'cal', subs:[['upcoming','Upcoming'],['tobook','To book'],['past','Past']] },
-  { k:'recipients', label:'Recipients', icon:'ppl', subs:[['preintake','Pre-Intake'],['waiting','Waiting'],['booked','Booked'],['history','History'],['nocall','No call notes']] },
+  { k:'recipients', label:'Recipients', short:'People', icon:'ppl', subs:[['preintake','Pre-Intake'],['waiting','Waiting'],['booked','Booked'],['history','History']] },
   { k:'intake', label:'Intake Forms', short:'Forms', icon:'doc', subs:[['Unlinked','To link'],['Linked','Linked'],['InProgress','In progress'],['Archived','Archived']] },
   { k:'team', label:'Team', icon:'team', subs:[['ministers','Ministers'],['timeoff','Time off']] },
   { k:'statistics', label:'Statistics', icon:'chart', subs:[] }
@@ -10680,7 +10698,7 @@ const NL_SECS = [
 const NL_SETTINGS = [
   ['Scheduling', [['timewindows','Days and times','Default days, Sunday Drop-In, Journey to Freedom'],['locations','Locations','Rooms, and the default for new sessions']]],
   ['Forms', [['intakeform','Intake form questions','The public questionnaire'],['notes','Session notes and prayer types','What the Lead fills in after a session'],['call','Intake call notes','What you fill in after the intake call']]],
-  ['My FPHM', [['prayerlist','Who sees the Prayer List','']]],
+  ['My FPHM', [['prayerlist','Who sees the Prayer List','The Booked list under Recipients, shown in My FPHM']]],
   ['This device', [['notifications','New-form alerts','Phone alerts when an intake form arrives']]],
   ['About', [['changes',"What's new",'Recent changes to the app']]]
 ];
@@ -10698,6 +10716,7 @@ function setLook(look, quiet){
   if(on){
     if(schedFilter==='all' || schedFilter==='tentative') schedFilter = schedFilter==='all' ? 'slots' : 'tobook';
     if(intakeSubStatus==='Questions') intakeSubStatus = 'Unlinked';
+    if(account) renderAll();
     const cur = nlCurrent();
     nlGo(cur[0], cur[1]);
   } else {
@@ -10778,10 +10797,16 @@ window.nlSettingsBack = function(){ nlSetPage = false; nlRefresh(); window.scrol
 window.nlMoreOpen = function(open){
   const m = $('#nlMore');
   if(!m) return;
+  const was = !m.hidden;
   m.hidden = !open;
   if(open){
     $('#nlMoreRefreshed').textContent = ($('#lastRefreshed') || {}).textContent || '';
     $('#nlMoreWho').textContent = ($('#whoami') || {}).textContent || '';
+    if(!was) $('#nlMoreTitle').focus();
+  } else if(was){
+    // Back to the bar's More button, so keyboard users don't lose their place.
+    const b = document.querySelector('#nlNav .nl-narrow');
+    if(b && b.offsetParent) b.focus();
   }
 };
 function nlCloseMenus(except){ document.querySelectorAll('details.nl-menu[open]').forEach(d=>{ if(d!==except) d.open = false; }); }
@@ -10803,18 +10828,15 @@ function nlCounts(){
   return c;
 }
 
-function nlActionsHtml(sec){
+function nlActionsHtml(sec, sub){
   if(sec==='schedule') return `
-    <details class="nl-menu"><summary class="btn secondary">More</summary><div class="nl-drop">
-      <button type="button" onclick="nlCloseMenus();removeAllUnusedSlots(this)">Remove unused slots<small>Clears open slots nobody has claimed</small></button>
-    </div></details>
     <details class="nl-menu"><summary class="btn">+ Add</summary><div class="nl-drop">
-      <button type="button" onclick="nlCloseMenus();openQuickAddModal()">Open slots for several weeks<small>Quick Add Slots</small></button>
       <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session'})">One session<small>A session with a date, time and team</small></button>
-      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'dropin'})">Sunday Drop-In</button>
-      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'training'})">Training</button>
-      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'journey'})">Journey to Freedom session</button>
-      <button type="button" onclick="nlCloseMenus();showQuickAddInfo()">What does Quick Add Slots do?</button>
+      <button type="button" onclick="nlCloseMenus();openQuickAddModal()">Open slots for several weeks<small>Quick Add Slots: open slots on the days you pick</small></button>
+      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'dropin'})">Sunday Drop-In<small>The whole team, Sunday evening</small></button>
+      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'training'})">Training<small>A training session for the team</small></button>
+      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'journey'})">Journey to Freedom<small>One session of a Journey to Freedom run</small></button>
+      ${sub==='upcoming' ? `<button type="button" onclick="nlCloseMenus();removeAllUnusedSlots(this)">Remove unused slots<small>Clears open slots nobody has claimed</small></button>` : ''}
     </div></details>`;
   if(sec==='recipients') return `<button type="button" class="btn" onclick="openModal(null, null, {forceKind:'waiting'})">+ Add person</button>`;
   return '';
@@ -10835,16 +10857,27 @@ function nlRefresh(){
     + `<button type="button" class="nl-narrow${(sec==='statistics'||sec==='settings')?' active':''}" onclick="nlMoreOpen(true)">${NL_ICONS.more}<span>More</span></button>`;
   // Sub-tabs and the tab's own buttons.
   const s = NL_SECS.find(x=>x.k===sec);
-  const subs = s ? s.subs.filter(([k])=> k!=='nocall' || !$('#navCallBackfill').hidden) : [];
+  const subs = s ? s.subs : [];
+  // A page title where there are no sub-tabs to show where you are.
+  const title = sec==='statistics' ? 'Statistics' : (sec==='settings' && nlPhone() && !nlSetPage) ? 'Settings' : '';
+  // People with no intake call notes (temporary list): a link, not a tab.
+  let aside = '';
+  if(sec==='recipients' && !$('#navCallBackfill').hidden){
+    if(sub==='nocall') aside = `<p class="nl-aside"><button type="button" class="link-btn" onclick="nlGo('recipients','waiting')">&larr; Back to Waiting</button></p>`;
+    else if(sub==='preintake' || sub==='waiting'){
+      let n = 0; try{ n = callBackfillEntries().length; }catch(e){}
+      if(n) aside = `<p class="nl-aside">${n} ${n===1?'person has':'people have'} no intake call notes yet. <button type="button" class="link-btn" onclick="nlGo('recipients','nocall')">Show them</button></p>`;
+    }
+  }
   const countOf = k => k==='tobook' ? c.tobook : k==='waiting' ? c.waiting : k==='preintake' ? c.preintake : k==='booked' ? c.booked : k==='Unlinked' ? c.Unlinked : null;
-  const actions = nlActionsHtml(sec);
-  $('#nlSub').innerHTML = (subs.length || actions) ? `<div class="nl-subbar">
+  const actions = nlActionsHtml(sec, sub);
+  $('#nlSub').innerHTML = (title ? `<h2 class="nl-title">${title}</h2>` : '') + ((subs.length || actions) ? `<div class="nl-subbar">
       ${subs.length ? `<nav class="subtabs nl-subs" aria-label="${escapeHtml(s.label)} views">${subs.map(([k,l])=>{
         const n = countOf(k);
-        return `<button type="button" class="${k===sub?'active':''}" onclick="nlGo('${sec}','${k}')">${escapeHtml(l)}${n!=null ? ` <span class="nl-count">${n}</span>` : ''}</button>`;
+        return `<button type="button" class="${k===sub?'active':''}" ${k===sub?'aria-current="page"':''} onclick="nlGo('${sec}','${k}')">${escapeHtml(l)}${n!=null ? ` <span class="nl-count">${n}</span>` : ''}</button>`;
       }).join('')}</nav>` : ''}
       ${actions ? `<div class="nl-actions">${actions}</div>` : ''}
-    </div>` : '';
+    </div>` : '') + aside;
   // Settings: grouped list (left column on computers, its own page on phones).
   if(sec==='settings'){
     const notifOk = !$('#settingsNotificationsTab').hidden;
@@ -10852,7 +10885,7 @@ function nlRefresh(){
       const shown = items.filter(([k])=> k!=='notifications' || notifOk);
       if(!shown.length) return '';
       return `<div class="nl-set-group"><h3>${escapeHtml(g)}</h3><div class="nl-set-list">${shown.map(([k,l,hint])=>
-        `<button type="button" class="${k===sub?'active':''}" onclick="nlGo('settings','${k}')"><span>${escapeHtml(l)}${hint?`<small>${escapeHtml(hint)}</small>`:''}</span></button>`).join('')}</div></div>`;
+        `<button type="button" class="${k===sub && (nlSetPage || !nlPhone())?'active':''}" ${k===sub && (nlSetPage || !nlPhone())?'aria-current="page"':''} onclick="nlGo('settings','${k}')"><span>${escapeHtml(l)}${hint?`<small>${escapeHtml(hint)}</small>`:''}</span></button>`).join('')}</div></div>`;
     }).join('');
     let title = '';
     NL_SETTINGS.forEach(([, items])=>items.forEach(([k,l])=>{ if(k===sub) title = l; }));
@@ -10867,7 +10900,18 @@ function nlRefresh(){
   setLook(look, true);
   if(look==='new') schedFilter = 'slots';
   document.addEventListener('click', e=>{ const d = e.target.closest && e.target.closest('details.nl-menu'); nlCloseMenus(d); });
-  document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ nlCloseMenus(); nlMoreOpen(false); } });
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Escape'){ nlCloseMenus(); nlMoreOpen(false); return; }
+    // Keep Tab inside the More sheet while it is open.
+    const m = $('#nlMore');
+    if(e.key==='Tab' && m && !m.hidden){
+      const f = [...m.querySelectorAll('button')];
+      if(!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if(e.shiftKey && i<=0){ e.preventDefault(); f[f.length-1].focus(); }
+      else if(!e.shiftKey && (i===-1 || i===f.length-1)){ e.preventDefault(); f[0].focus(); }
+    }
+  });
   $('#nlMore').addEventListener('click', e=>{ if(e.target.id==='nlMore') nlMoreOpen(false); });
   let wasPhone = nlPhone();
   window.addEventListener('resize', ()=>{ const p = nlPhone(); if(p!==wasPhone){ wasPhone = p; nlRefresh(); } });
