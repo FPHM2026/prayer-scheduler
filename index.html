@@ -1800,7 +1800,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-13.4";
+const APP_VERSION = "2026-12-13.5";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -4031,6 +4031,7 @@ function nlArrangeToBook(on){
     panel.insertBefore(held, $('#slotWeeks'));
   }
   held.hidden = !on;
+  held.style.display = on ? 'flex' : 'none'; // inline display beats [hidden]
   const first = $('#'+ids[0]);
   if(on && first.nextElementSibling && first.compareDocumentPosition(slotsTitle) & Node.DOCUMENT_POSITION_PRECEDING){
     ids.forEach(id=>panel.insertBefore($('#'+id), slotsTitle));
@@ -10115,6 +10116,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 13, 2026', version: '2026-12-13.5', items: [
+    'Fixed (New look only): the heading "Slots to book or mark Completed" showed on Schedule > Upcoming and on the Recipients lists, where it did not belong. It now shows only on Schedule > To book.'
+  ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.4', items: [
     'Changed (New look only): Schedule > To book now shows everyone who still needs booking in one place: the Waiting List first (people with an intake form who have no slot yet), then the slots held for someone that need "Book This Session" or marking Completed. The count on the tab includes both. Recipients > Waiting is unchanged.'
   ]},
@@ -10129,15 +10133,15 @@ const CHANGE_LOG = [
   { date: 'Dec 13, 2026', version: '2026-12-13.1', items: [
     'Removed: the Import sub-tab on Intake Forms (bringing in forms from the old Microsoft Forms spreadsheet). The import is finished. Forms already imported are not affected.'
   ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.14', items: [
-    'New: on the Statistics tab, "Sections to include" can now change the ORDER of the report, not just which parts are in it. Use Up and Down next to a section, or drag it by its number. The report on screen, both Word files and the chart downloads follow your order, and figure numbers follow it too. "Reset order" puts it back. Your order is remembered on this device.'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.14', items: [
+    'New: on the Statistics tab, "Sections to include" can now change the ORDER of the report, not just which parts are in it. Use Up and Down next to a section, or drag it by its number. The report on screen, both Word files and the chart downloads follow your order, and figure numbers follow it too. "Reset order" puts it back. Your order is remembered on this device.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.13', items: [
     'Changed: on the Statistics tab, the Leader\'s Note can now be up to 1000 characters (was 600).'
   ]},
