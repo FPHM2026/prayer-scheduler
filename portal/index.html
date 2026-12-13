@@ -439,6 +439,32 @@
   #errToast.show{opacity:1;pointer-events:auto;transform:translate(-50%,0);}
   .err-toast-body{flex:1;padding-top:4px;}
   .err-toast-x{background:none;border:none;color:#c0392b;font-size:24px;line-height:1;cursor:pointer;padding:0 8px;min-width:40px;min-height:32px;flex-shrink:0;}
+  /* ---- New look (2026-12-13), same switch as the admin Scheduler ---- */
+  .look-switch{display:inline-flex;border:1px solid var(--navy);border-radius:999px;overflow:hidden;align-self:flex-start;flex:none;}
+  .look-switch button{background:#fff;color:var(--navy);border:0;padding:6px 12px;font-weight:600;font-size:13px;line-height:1;font-family:inherit;min-height:36px;cursor:pointer;}
+  .look-switch button[aria-pressed="true"]{background:var(--navy);color:#fff;}
+  .look-switch button:focus-visible{outline:3px solid var(--primary);outline-offset:-3px;}
+  .pnl-ic{display:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  #nlPSub{display:none;}
+  body.newlook #nlPSub.show{display:flex;}
+  body.newlook nav[aria-label="Primary"]{gap:0;padding:2px 8px;border-bottom:1px solid #e2d9c6;}
+  body.newlook nav[aria-label="Primary"] button,body.newlook nav[aria-label="Primary"] button:hover,body.newlook nav[aria-label="Primary"] button.active,body.newlook nav[aria-label="Primary"] button.active:hover{background:none;}
+  body.newlook nav[aria-label="Primary"] button{color:var(--text);font-weight:600;font-size:15px;border-radius:0;border-bottom:3px solid transparent;margin:0;padding:12px 8px 9px;min-height:44px;}
+  body.newlook nav[aria-label="Primary"] button:hover{color:var(--gold-dark);border-bottom-color:var(--muted-bar);}
+  body.newlook nav[aria-label="Primary"] button.active{color:var(--gold-dark);font-weight:700;border-bottom-color:var(--gold);}
+  body.newlook nav[aria-label="Primary"] button[data-tab="completed"]{display:none;}
+  body.newlook #panel-schedule #range{display:none;}
+  @media (max-width:640px){
+    body.newlook nav[aria-label="Primary"]{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid #e2d9c6;border-bottom:0;box-shadow:0 -2px 10px rgba(35,28,20,.08);flex-wrap:nowrap;}
+    body.newlook nav[aria-label="Primary"] button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;padding:6px 2px;min-height:52px;border-bottom:0;border-top:3px solid transparent;position:relative;white-space:normal;text-align:center;line-height:1.15;}
+    body.newlook nav[aria-label="Primary"] button[hidden],body.newlook nav[aria-label="Primary"] button[data-tab="completed"]{display:none;}
+    body.newlook nav[aria-label="Primary"] button:hover{border-bottom-color:transparent;}
+    body.newlook nav[aria-label="Primary"] button.active{border-top-color:var(--gold);}
+    body.newlook .pnl-ic{display:block;}
+    body.newlook nav[aria-label="Primary"] .nav-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;line-height:18px;font-size:11px;}
+    body.newlook main{padding-bottom:96px;}
+  }
+  @media print{ .look-switch,#nlPSub{display:none!important;} }
 </style>
 </head>
 <body>
@@ -453,6 +479,10 @@
 <header>
   <h1>My FPHM</h1>
   <div class="hdr-actions">
+    <div class="look-switch" role="group" aria-label="Choose the look">
+      <button type="button" data-look="new" aria-pressed="false">New look</button>
+      <button type="button" data-look="classic" aria-pressed="true">Classic</button>
+    </div>
     <div class="hdr-action">
       <button class="btn secondary" id="btnRefresh" type="button" style="padding:8px 14px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:4px;" onclick="refreshPortalData()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span id="btnRefreshLabel">Refresh Data</span></button>
       <span class="hdr-caption" id="lastRefreshed"></span>
@@ -482,6 +512,11 @@
   </div>
 
   <div id="portalContent" style="display:none;">
+    <!-- New look: Completed Sessions lives under Schedule as "Past". -->
+    <nav class="msg-tabs" id="nlPSub" aria-label="Schedule views">
+      <button type="button" data-nlp="upcoming" onclick="nlPortalSub('upcoming')">Upcoming</button>
+      <button type="button" data-nlp="past" onclick="nlPortalSub('past')">Past</button>
+    </nav>
     <section class="panel active" id="panel-schedule">
       <div class="toolbar">
         <div class="search-wrap"><input id="search" placeholder="Search by recipient..." aria-label="Search your sessions by recipient"><button type="button" class="search-clear" aria-label="Clear search" hidden>&times;</button></div>
@@ -2972,7 +3007,64 @@ function switchTab(tab){
   });
   document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active', p.id==='panel-'+tab));
   if(tab === 'messages'){ messageTab = 'unread'; renderMessages(); }
+  nlPortalSync();
 }
+
+/* ---- NEW LOOK (2026-12-13, at Andrew's request) ----
+   Same New look / Classic switch as the admin Scheduler (same device
+   setting, localStorage 'fphm_look'). New look: plain text tabs, a bar
+   along the bottom on phones, Completed Sessions shown as Schedule > Past,
+   "Blackout Dates" called "Time off". Screens and data are unchanged. */
+const NL_LOOK_KEY = 'fphm_look';
+const PNL_ICONS = {
+  schedule:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  prayerlist:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  completed:'<path d="M5 12l5 5L20 7"/>',
+  blackouts:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  messages:'<path d="M4 5h16v11H9l-5 4z"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
+};
+function isNewLook(){ return document.body.classList.contains('newlook'); }
+function setLook(look){
+  const on = look === 'new';
+  try{ localStorage.setItem(NL_LOOK_KEY, on ? 'new' : 'classic'); }catch(e){}
+  document.body.classList.toggle('newlook', on);
+  document.querySelectorAll('.look-switch [data-look]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.look === (on ? 'new' : 'classic'))));
+  const off = document.querySelector('nav[aria-label="Primary"] button[data-tab="blackouts"] .pnl-lab');
+  if(off) off.textContent = on ? 'Time off' : 'Blackout Dates';
+  nlPortalSync();
+}
+window.nlPortalSub = function(which){
+  if(which==='past'){ switchTab('completed'); }
+  else { if($('#range').value!=='Upcoming'){ $('#range').value = 'Upcoming'; renderSchedule(); } switchTab('schedule'); }
+  window.scrollTo(0,0);
+};
+function nlPortalSync(){
+  const active = document.querySelector('main .panel.active');
+  const tab = active ? active.id.replace('panel-','') : 'schedule';
+  const onSched = tab==='schedule' || tab==='completed';
+  const sub = $('#nlPSub');
+  if(sub){
+    sub.classList.toggle('show', onSched);
+    sub.querySelectorAll('[data-nlp]').forEach(b=>b.classList.toggle('active', (b.dataset.nlp==='past') === (tab==='completed')));
+  }
+  // The Schedule button stays lit on Past in the new look.
+  if(isNewLook() && tab==='completed'){
+    const b = document.querySelector('nav[aria-label="Primary"] button[data-tab="schedule"]');
+    if(b){ b.classList.add('active'); b.setAttribute('aria-current','page'); }
+  }
+}
+(function nlPortalInit(){
+  document.querySelectorAll('nav[aria-label="Primary"] button[data-tab]').forEach(b=>{
+    const t = [...b.childNodes].find(n=>n.nodeType===3 && n.textContent.trim());
+    if(t){ const sp = document.createElement('span'); sp.className = 'pnl-lab'; sp.textContent = t.textContent; b.replaceChild(sp, t); }
+    if(PNL_ICONS[b.dataset.tab]) b.insertAdjacentHTML('afterbegin', `<svg class="pnl-ic" viewBox="0 0 24 24" aria-hidden="true">${PNL_ICONS[b.dataset.tab]}</svg>`);
+  });
+  document.querySelectorAll('.look-switch [data-look]').forEach(b=>b.addEventListener('click', ()=>setLook(b.dataset.look)));
+  let look = 'classic';
+  try{ look = localStorage.getItem(NL_LOOK_KEY) || 'classic'; }catch(e){}
+  setLook(look);
+})();
 
 init();
 </script>
