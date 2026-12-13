@@ -19,7 +19,6 @@
      CLAUDE.md "Intake Forms" section. -->
 <script src="../js/formConfig.js"></script>
 <script src="../js/formEngine.js"></script>
-<script src="../js/prayerSteps.js"></script>
 <style>
   /* Palette sampled from creeksidechurch.ca and the Freedom Prayer Healing Ministry
      page/logo (creeksidechurch.ca/freedom-prayer): --gold is the ministry's terracotta
@@ -419,6 +418,13 @@
   #intakeDetail .rw:hover{background:#f1ede4;}
   #intakeDetail .rw.rw-picked{background:var(--danger);color:#fff;}
   .redact-pickbar{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:8px 16px;background:#fff;border-top:1px solid var(--border);box-shadow:0 -4px 12px rgba(0,0,0,.12);}
+  /* TEMPORARY: Microsoft Forms import list (Intake Forms > Import). */
+  .msf-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;background:#fff;}
+  .msf-row.msf-done{opacity:.6;}
+  .msf-check{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px;}
+  .msf-check input{width:20px;height:20px;flex:0 0 auto;}
+  .msf-notes{flex:1 1 100%;font-size:var(--fs-xs);}
+  .msf-notes ul{margin:6px 0 0;padding-left:20px;}
   /* Open / Copy link row: Open left, Copy right, both plain text links. */
   .intake-linkrow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px 16px;margin-bottom:12px;}
   .intake-linkrow a,.intake-linkrow .link-btn{font-size:var(--fs-md);font-weight:600;}
@@ -522,10 +528,6 @@
   .st-pill.up{background:#E6F2E3;color:#3C7A3C;}
   .st-pill.down{background:#EFEDE8;color:#7A7468;}
   .st-table{min-width:560px;font-size:var(--fs-sm);}
-  .st-table.st-p5{min-width:0;}
-  .st-p5 th,.st-p5 td{text-align:left;vertical-align:top;}
-  .st-p5 td:nth-child(2){white-space:nowrap;}
-  @media (max-width:640px){ .st-p5 th,.st-p5 td{padding:8px 4px;} .st-p5 td:nth-child(2){white-space:normal;min-width:6.5em;} }
   .st-table thead th{color:#7A7468;font-size:var(--fs-xs);border-bottom:2px solid #A39577;}
   .st-min td,.st-min th{padding:8px;}
   .st-total th,.st-total td{font-weight:700;border-top:2px solid #A39577;}
@@ -535,29 +537,9 @@
   .st-rec-date{font-weight:700;min-width:11em;}
   .st-rec-count{flex:1 1 10em;}
   .st-rec-edit{min-height:auto;padding:8px 16px;}
-  .st-rec-actions{display:inline-flex;gap:8px;margin-left:auto;}
-  button.btn.st-rec-del{color:var(--danger);border-color:var(--danger);}
-  button.btn.st-rec-del:hover:not(:disabled){background:#fbeae6;}
   #statNote{width:100%;box-sizing:border-box;}
-  #statSectionsList{display:block;}
-  .st-sec-row{display:flex;align-items:center;gap:8px;border-bottom:1px solid #f1ede4;background:var(--card,#fff);}
-  .st-sec-row .pl-access-item{flex:1 1 auto;min-width:0;border-bottom:0;}
+  #statSectionsList{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));}
   .st-sec-item{padding:8px 0;}
-  .st-sec-handle{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;min-height:44px;padding:0 8px 0 4px;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;color:var(--muted);}
-  .st-sec-num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#f1ede4;color:var(--text);font-size:var(--fs-xs);font-weight:700;}
-  .st-sec-grip{letter-spacing:-2px;font-size:1rem;line-height:1;}
-  .st-sec-move{display:inline-flex;gap:8px;flex:0 0 auto;}
-  button.btn.st-sec-btn{min-height:40px;padding:4px 12px;font-size:var(--fs-xs);white-space:nowrap;}
-  .st-sec-row.dragging{box-shadow:0 4px 16px rgba(0,0,0,.15);position:relative;z-index:2;border-radius:8px;}
-  .st-sec-row.dragging .st-sec-handle{cursor:grabbing;}
-  #statSectionsList.st-dragging{user-select:none;-webkit-user-select:none;}
-  @media (max-width:640px){
-    .st-sec-row{gap:4px;}
-    .st-sec-grip{display:none;}
-    .st-sec-handle{padding:0 4px 0 0;}
-    .st-sec-move{flex-direction:column;gap:4px;padding:8px 0;}
-    button.btn.st-sec-btn{width:76px;padding:4px 8px;}
-  }
   .st-sec-item small{display:block;color:var(--muted);font-size:var(--fs-xs);}
   @media (max-width:640px){
     .st-page{padding:16px;}
@@ -565,17 +547,6 @@
     .st-card td.cy{font-size:1.3rem;}
     #statDownloads .btn{width:100%;}
   }
-  .pt-type h2{border-left:6px solid var(--ps-c,#999);padding-left:8px;}
-  .pt-under-session{margin-top:32px;padding-top:24px;border-top:2px solid var(--border);}
-  .pt-under-title{margin:0 0 8px;}
-  .pt-sub{font-weight:700;color:var(--navy);margin:16px 0 8px;}
-  .pt-list{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;}
-  .pt-q,.pt-seq{border:1px solid var(--line);border-radius:8px;background:#fff;}
-  .pt-seq{background:#fdfbf7;}
-  .pt-q summary,.pt-seq summary{cursor:pointer;padding:12px 16px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;min-height:44px;}
-  .pt-q-label{font-weight:600;color:var(--navy);}
-  .pt-q-meta{color:var(--muted);font-size:var(--fs-xs);}
-  .pt-q-body{padding:0 16px 16px;}
   .settings-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow-sm);}
   .settings-card h2{font-size:var(--fs-lg);margin:0 0 4px;color:var(--navy);}
   /* Admin push switch (Settings > Notifications), same look as the portal's. */
@@ -646,7 +617,6 @@
   .trend-bar-current{display:flex;flex-direction:column;align-items:center;flex-shrink:0;}
   .trend-bar-fill{width:16px;background:var(--primary);border-radius:3px 3px 2px 2px;}
   .trend-bar-fill.last{background:var(--muted-bar);}
-  .trend-value.last{color:var(--muted);font-weight:600;}
   .trend-value{font-size:var(--fs-2xs);color:var(--text);font-weight:700;margin-bottom:4px;font-variant-numeric:tabular-nums;flex-shrink:0;}
   .trend-label{font-size:var(--fs-2xs);color:var(--muted);margin-top:6px;flex-shrink:0;}
 
@@ -801,10 +771,6 @@
   .tag.linksent{background:var(--ok-bg);color:var(--ok);}
   .tag.pmvis{background:var(--ok-bg);color:var(--ok);}
   .tag.adminonly{background:#f1ede4;color:var(--muted);}
-  .tag.reports{background:var(--navy);color:#fff;}
-  .locked-list{margin:4px 0 0;padding-left:20px;}
-  .report-setup{margin:0 0 16px;}
-  .report-setup h3{margin:0 0 8px;}
   .qlabel .tag{margin-left:4px;vertical-align:middle;}
   .flag-btn{color:var(--muted);}
   .flag-btn.active{color:var(--primary);}
@@ -971,93 +937,6 @@
   .slot,.prospect-card{border-top-color:var(--line);border-right-color:var(--line);border-bottom-color:var(--line);}
   /* 4. Contrast: initials on the cream avatar were 3.8:1. */
   .group-avatar{color:var(--gold-dark);}
-  /* ---- New look (2026-12-13): see the NEW LOOK block in the script. ---- */
-  .look-switch{display:inline-flex;border:1px solid var(--navy);border-radius:999px;overflow:hidden;align-self:flex-start;flex:none;}
-  .look-switch button{background:#fff;color:var(--navy);border:0;padding:6px 12px;font-weight:600;font-size:13px;line-height:1;font-family:inherit;min-height:36px;cursor:pointer;}
-  .look-switch button[aria-pressed="true"]{background:var(--navy);color:#fff;}
-  .look-switch button:focus-visible{outline:3px solid var(--primary);outline-offset:-3px;}
-  #nlNav,#nlSub,#nlSettingsMenu,#nlSetHead{display:none;}
-  body.newlook nav[aria-label="Primary"]{display:none!important;}
-  body.newlook #nlNav{display:flex;position:sticky;top:0;z-index:20;max-width:1100px;margin:0 auto;padding:2px 8px;background:#fff;border-bottom:1px solid var(--line);box-shadow:var(--shadow-sm);}
-  #nlNav button{display:inline-flex;align-items:center;gap:4px;background:none;border:0;border-bottom:3px solid transparent;color:var(--text);font-weight:600;font-size:15px;line-height:1.2;font-family:inherit;padding:12px 8px 9px;min-height:44px;cursor:pointer;}
-  #nlNav button:hover{color:var(--gold-dark);border-bottom-color:var(--muted-bar);}
-  #nlNav button.active{color:var(--gold-dark);font-weight:700;border-bottom-color:var(--gold);}
-  #nlNav button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:none;}
-  #nlNav .nl-right{margin-left:auto;}
-  #nlNav .nl-narrow{display:none;}
-  #nlNav .nav-badge{margin-left:4px;}
-  body.newlook #nlSub{display:block;}
-  .nl-subbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin:0 0 16px;border-bottom:1px solid var(--border);}
-  .nl-subbar .nl-subs{margin:0;border-bottom:0;flex-wrap:wrap;overflow:visible;gap:0 24px;}
-  .nl-count{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:#f2ece1;color:var(--navy);font-size:12px;font-weight:700;text-align:center;}
-  .nl-subs button.active .nl-count{background:var(--primary);color:var(--on-primary);}
-  .nl-actions{display:flex;gap:8px;margin:0 0 8px auto;}
-  details.nl-menu{position:relative;}
-  details.nl-menu>summary{list-style:none;display:inline-flex;align-items:center;gap:4px;cursor:pointer;}
-  details.nl-menu>summary::-webkit-details-marker{display:none;}
-  details.nl-menu>summary.btn{background:var(--primary);color:var(--on-primary);border:none;padding:10px 18px;border-radius:6px;font-weight:700;font-size:var(--fs-md);min-height:44px;}
-  details.nl-menu>summary.btn.secondary{background:#fff;border:1px solid var(--navy);color:var(--navy);}
-  details.nl-menu>summary:focus-visible{outline:3px solid var(--primary);outline-offset:2px;}
-  details.nl-menu>summary::after{content:"\25BE";font-size:12px;}
-  .nl-drop{position:absolute;right:0;top:calc(100% + 8px);z-index:30;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow-md);min-width:280px;padding:4px 0;}
-  .nl-drop button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #f1ede4;padding:12px 16px;font-weight:600;font-size:15px;line-height:1.3;font-family:inherit;color:var(--navy);min-height:44px;cursor:pointer;}
-  .nl-drop button:last-child{border-bottom:0;}
-  .nl-drop button:hover,.nl-drop button:focus-visible{background:#faf6ef;}
-  .nl-drop small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px;}
-  .tag.nl-new{background:var(--primary);color:var(--on-primary);}
-  /* What each new-look tab hides from the shared screens. */
-  body.newlook #panel-schedplan>.helptext,body.newlook #panel-schedplan>.toolbar,body.newlook #schedFilterTabs,body.newlook #slotsTitle{display:none!important;}
-  body.newlook[data-nlsec="schedule"] #schedPlanStatsCollapse{display:none;}
-  body.newlook #completedSubtabs,body.newlook #intakeSubtabs,body.newlook #settingsSubtabs,body.newlook #notesFormSubtabs,body.newlook #panel-settings>.helptext{display:none!important;}
-  /* Settings: grouped list beside the page on computers. */
-  .nl-set-group h3{font-size:var(--fs-xs);font-weight:700;color:var(--muted);margin:16px 4px 8px;font-family:inherit;}
-  .nl-set-group:first-child h3{margin-top:0;}
-  .nl-set-list{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;}
-  .nl-set-list button{display:flex;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #f1ede4;padding:12px 16px;font-weight:600;font-size:15px;line-height:1.3;font-family:inherit;color:var(--navy);min-height:48px;cursor:pointer;}
-  .nl-set-list button:last-child{border-bottom:0;}
-  .nl-set-list button:hover{background:#faf6ef;}
-  .nl-set-list button.active{background:#f3e7e0;color:var(--gold-dark);box-shadow:inset 3px 0 0 var(--gold);}
-  .nl-set-list small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px;}
-  #nlSetHead h2{font-size:var(--fs-xl);margin:0 0 8px;color:var(--navy);}
-  #nlSetBack{display:none;margin-bottom:8px;}
-  body.newlook[data-nlsec="settings"] #nlSetHead{display:block;}
-  @media (min-width:641px){
-    body.newlook[data-nlsec="settings"] main{display:grid;grid-template-columns:250px minmax(0,1fr);column-gap:32px;align-items:start;}
-    body.newlook[data-nlsec="settings"] main>*{grid-column:2;}
-    body.newlook[data-nlsec="settings"] #nlSettingsMenu{display:block;grid-column:1;grid-row:1 / span 30;position:sticky;top:64px;}
-  }
-  /* Phones: bar along the bottom, More sheet, Settings list then page. */
-  #nlMore{position:fixed;inset:0;z-index:60;background:rgba(30,25,20,.45);display:flex;align-items:flex-end;}
-  #nlMore[hidden]{display:none;}
-  .nl-more-panel{background:var(--bg);width:100%;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));box-shadow:var(--shadow-lg);}
-  .nl-more-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
-  .nl-more-head h2{margin:0;font-size:var(--fs-xl);color:var(--navy);}
-  .nl-more-item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:8px;font-weight:600;font-size:16px;line-height:1.3;font-family:inherit;color:var(--navy);min-height:48px;cursor:pointer;}
-  .nl-more-item small{display:block;font-weight:400;font-size:13px;color:var(--muted);}
-  .nl-more-item small:empty{display:none;}
-  @media (max-width:640px){
-    body.newlook #nlNav{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 10px rgba(35,28,20,.08);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
-    #nlNav button{flex-direction:column;justify-content:center;gap:2px;font-size:12px;padding:6px 2px;min-height:52px;border-bottom:0;border-top:3px solid transparent;position:relative;}
-    #nlNav button:hover{border-bottom-color:transparent;}
-    #nlNav button.active{border-top-color:var(--gold);}
-    #nlNav button svg{display:block;}
-    #nlNav .nl-wide{display:none;}
-    #nlNav .nl-narrow{display:flex;}
-    #nlNav .nav-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;line-height:18px;font-size:11px;}
-    body.newlook main{padding-bottom:96px;}
-    body.newlook .hdr-action{display:none;}
-    .nl-subbar{align-items:stretch;}
-    .nl-subbar .nl-subs{gap:0 16px;width:100%;}
-    .nl-actions{width:100%;margin:0 0 8px;}
-    .nl-actions>*{flex:1 1 0;}
-    .nl-actions summary,.nl-actions>.btn{width:100%;justify-content:center;}
-    .nl-drop{min-width:0;width:min(320px,calc(100vw - 32px));}
-    body.newlook[data-nlsec="settings"]:not(.nl-setpage) #nlSettingsMenu{display:block;}
-    body.newlook[data-nlsec="settings"]:not(.nl-setpage) #nlSetHead,
-    body.newlook[data-nlsec="settings"]:not(.nl-setpage) main .panel{display:none!important;}
-    body.newlook.nl-setpage #nlSetBack{display:inline-block;}
-  }
-  @media print{ #nlNav,#nlSub,#nlSettingsMenu,#nlSetHead,#nlMore,.look-switch{display:none!important;} }
 </style>
 </head>
 <body>
@@ -1080,11 +959,6 @@
     <span class="version-tag" id="versionTagHeader"></span>
   </div>
   <div class="hdr-actions">
-    <!-- New look / Classic switch (2026-12-13). Saved per device. -->
-    <div class="look-switch" role="group" aria-label="Choose the look">
-      <button type="button" data-look="new" aria-pressed="false">New look</button>
-      <button type="button" data-look="classic" aria-pressed="true">Classic</button>
-    </div>
     <a href="./preview/" class="preview-badge" id="previewBadge" hidden>🧪 Preview build available</a>
     <div class="hdr-action">
       <button class="btn secondary" id="btnRefreshData" style="padding:8px 14px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:4px;"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>Refresh Data</span></button>
@@ -1114,6 +988,7 @@
   <button data-tab="overview"><span class="tab-more">Prayer </span>Ministers</button>
   <button data-tab="blackouts">Blackout<span class="tab-more"> Dates</span></button>
   <button data-tab="intake">Intake<span class="tab-more"> Forms</span></button>
+  <button data-tab="reports">Reports</button>
   <button data-tab="statistics">Statistics</button>
   <!-- TEMPORARY (2026-11-25): backfill intake call notes. Remove this button,
        #panel-callbackfill and the "MISSING CALL NOTES" script block when done. -->
@@ -1127,14 +1002,8 @@
        being first-and-default no longer made sense for regular use. -->
   <button data-tab="changes">Changes</button>
 </nav>
-<!-- New look navigation: a row of tabs on computers, a bar along the
-     bottom on phones. Built by nlRefresh(); hidden in the classic look. -->
-<nav id="nlNav" aria-label="Main sections"></nav>
 <main>
 <div id="loadError"></div>
-<div id="nlSub" class="no-print"></div>
-<aside id="nlSettingsMenu" class="no-print" aria-label="Settings sections"></aside>
-<div id="nlSetHead" class="no-print"><button type="button" class="link-btn" id="nlSetBack" onclick="nlSettingsBack()">&larr; All settings</button><h2 id="nlSetTitle"></h2></div>
 
   <section class="panel" id="panel-messages">
     <nav class="subtabs" aria-label="Show messages" id="adminMsgSubtabs">
@@ -1330,11 +1199,29 @@
       <button data-intakestatus="InProgress">In progress</button>
       <button data-intakestatus="Archived">Archived</button>
       <button data-intakestatus="Questions">Edit Questions</button>
+      <button data-intakestatus="Import">Import</button>
     </nav>
     <div class="search-wrap" id="intakeSearchWrap" style="margin:12px 0;"><input id="intakeSearch" placeholder="Search by name or email" aria-label="Search intake forms"><button type="button" class="search-clear" aria-label="Clear search" hidden>&times;</button></div>
     <div id="intakeGroups"></div>
     <div class="no-results" id="intakeNoResults" hidden>No intake forms here yet.</div>
     <div id="intakeDetail" hidden></div>
+
+    <!-- TEMPORARY: import old Microsoft Forms responses - see MSF_COLS. -->
+    <div id="intakeImportHost" hidden>
+      <p class="helptext">Bring in intake forms people filled out on the old Microsoft Form. Choose the Excel export from Microsoft Forms, tick the people you want, then Import. Each one arrives under Unlinked as a Submitted form, with no signature (Microsoft Forms didn't collect one). People already in the app are marked so you don't add them twice.</p>
+      <div class="toolbar">
+        <button type="button" class="btn secondary" onclick="$('#msfFile').click()">Choose spreadsheet (.xlsx)</button>
+        <input type="file" id="msfFile" accept=".xlsx" hidden>
+      </div>
+      <p class="errbox" role="alert" id="msfMsg" hidden></p>
+      <div id="msfActions" class="toolbar" hidden>
+        <span class="helptext" id="msfSummary" style="flex:1 1 100%;margin:0;"></span>
+        <button type="button" class="btn secondary" id="btnMsfSelectNew">Select all not yet in the app</button>
+        <button type="button" class="btn secondary" id="btnMsfSelectNone">Clear selection</button>
+        <button type="button" class="btn" id="btnMsfImport" disabled>Import selected forms</button>
+      </div>
+      <div id="msfList"></div>
+    </div>
 
     <div id="intakeQuestionsHost" hidden>
     <div id="intakeQuestionsView">
@@ -1348,16 +1235,32 @@
       </div>
       <p class="errbox" role="alert" id="formEditorMsg" hidden></p>
       </div>
-      <div id="formEditorSteps" hidden></div>
-      <div id="formEditorReports" hidden></div>
       <div id="formEditorIntro"></div>
       <div id="formEditorSections"></div>
-      <div class="toolbar" id="formEditorAddSectionBar" style="margin-top:16px;">
+      <div class="toolbar" style="margin-top:16px;">
         <button class="btn secondary" id="btnFormEditorAddSection">+ Add section</button>
       </div>
       <div id="formEditorLiability" style="margin-top:16px;"></div>
     </div>
     </div>
+  </section>
+
+  <section class="panel" id="panel-reports">
+    <p class="helptext">Pick a date range, then Generate opens a statistics report in a new tab with Freedom Sessions, Drop-In, and Training as three separate sections, ready to review or print.</p>
+    <div class="range-presets">
+      <button type="button" class="range-preset" onclick="setReportRange('thisyear')">This Year</button>
+      <button type="button" class="range-preset" onclick="setReportRange('lastyear')">Last Year</button>
+      <button type="button" class="range-preset" onclick="setReportRange('last2years')">Last Year + This Year</button>
+      <button type="button" class="range-preset" onclick="setReportRange('alltime')">All Time</button>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="reportFrom">From</label><input type="date" id="reportFrom"></div>
+      <div class="field"><label for="reportTo">To</label><input type="date" id="reportTo"></div>
+    </div>
+    <div class="toolbar">
+      <button class="btn" id="btnGenerateReport">Generate Report</button>
+    </div>
+    <p class="errbox" role="alert" id="reportMsg" hidden></p>
   </section>
 
   <section class="panel" id="panel-statistics">
@@ -1368,11 +1271,10 @@
     <div class="errbox" role="alert" id="statChecks" hidden></div>
     <div class="settings-card">
       <h2>Sections to include</h2>
-      <p class="helptext">Untick a section to leave it out. Use Up and Down, or drag a section by its number, to change the order. Both apply to the report below, the Word files and the chart downloads, and are remembered on this device.</p>
+      <p class="helptext">Untick a section to leave it out of the report below, the Word files and the chart downloads. Your choice is remembered on this device.</p>
       <div class="pl-access-tools">
         <button type="button" class="link-btn" id="btnStatSecAll">Select all</button>
         <button type="button" class="link-btn" id="btnStatSecNone">Clear all</button>
-        <button type="button" class="link-btn" id="btnStatSecReset" hidden>Reset order</button>
         <span class="pl-access-count" id="statSectionsCount" role="status"></span>
       </div>
       <div class="pl-access-list" id="statSectionsList"></div>
@@ -1380,7 +1282,7 @@
     <div class="settings-card">
       <h2>Ministry Leader's Note</h2>
       <p class="helptext">Optional: context leadership should know (e.g. changes in how teams are organised). Shown on page 1 under "From the ministry leader". Saved for this report date.</p>
-      <textarea id="statNote" maxlength="1000" rows="4" placeholder="Optional: context leadership should know (e.g. changes in how teams are organised)."></textarea>
+      <textarea id="statNote" maxlength="600" rows="4" placeholder="Optional: context leadership should know (e.g. changes in how teams are organised)."></textarea>
       <div class="toolbar" style="margin-top:8px;">
         <button class="btn secondary" id="btnSaveStatNote">Save note</button>
         <span class="helptext" id="statNoteCount" style="margin:0;"></span>
@@ -1511,24 +1413,9 @@
       </div>
       <p class="helptext" id="settingsDefaultLocationMsg"></p>
     </div>
-
-    <!-- New look only: Settings > Forms > Intake form questions. The shared
-         questions editor (#intakeQuestionsView) is moved in here by showEditor(). -->
-    <div class="settings-subview" id="settingsIntakeFormView"><div id="nlIntakeQuestionsHost"></div></div>
   </section>
 
 </main>
-</div>
-
-<!-- New look, phones: the More sheet behind the last button of the bottom bar. -->
-<div id="nlMore" class="no-print" hidden>
-  <div class="nl-more-panel" role="dialog" aria-modal="true" aria-label="More">
-    <div class="nl-more-head"><h2>More</h2><button type="button" class="link-btn" onclick="nlMoreOpen(false)">Close</button></div>
-    <button type="button" class="nl-more-item" onclick="nlGo('statistics')">Statistics</button>
-    <button type="button" class="nl-more-item" onclick="nlGo('settings')">Settings</button>
-    <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnRefreshData').click()">Refresh data<small id="nlMoreRefreshed"></small></button>
-    <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnSignOut').click()">Sign out or switch user<small id="nlMoreWho"></small></button>
-  </div>
 </div>
 
 <div class="modal-bg sheet" id="sessionModal">
@@ -1794,7 +1681,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-13.2";
+const APP_VERSION = "2026-12-01.1";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -1981,7 +1868,6 @@ function renderAdminMessages(){
   const allBadge = $('#navAllBadge');
   if(allBadge){ allBadge.hidden = !n; allBadge.textContent = badge.textContent; }
   $('#navMessages').setAttribute('aria-label', n ? `Messages, ${n} unread` : 'Messages');
-  if(typeof nlRefresh==='function'){ nlRefresh(); if(isNewLook()) renderIntake(); }
   try{
     if(n && navigator.setAppBadge) navigator.setAppBadge(n);
     else if(!n && navigator.clearAppBadge) navigator.clearAppBadge();
@@ -2823,7 +2709,7 @@ function groupRow(key, avatarText, name, countLabel, summaryHtml, bodyHtml, wasO
   </div>`;
 }
 
-function renderAll(){ renderSchedule(); renderPlanning(); renderCompleted(); renderOverview(); renderBlackouts(); renderSchedPlan(); renderTimeWindowsSettings(); renderLocationsSettings(); renderIntake(); renderFormEditor(); renderPrayerList(); renderPrayerListSettings(); renderStatistics(); renderCallBackfill(); if(typeof nlRefresh==='function') nlRefresh(); }
+function renderAll(){ renderSchedule(); renderPlanning(); renderCompleted(); renderOverview(); renderBlackouts(); renderSchedPlan(); renderTimeWindowsSettings(); renderLocationsSettings(); renderIntake(); renderFormEditor(); renderPrayerList(); renderPrayerListSettings(); renderStatistics(); renderCallBackfill(); }
 
 async function withLoading(btn, loadingText, fn){
   if(!btn) return fn();
@@ -2942,6 +2828,10 @@ function wireApp(){
     renderIntake();
   }));
   $('#intakeSearch').addEventListener('input', renderIntake);
+  $('#msfFile').addEventListener('change', e => { onMsfFileChosen(e.target.files[0]); e.target.value = ''; });
+  $('#btnMsfSelectNew').addEventListener('click', () => { msfRows.forEach(r => { if(!r.done) r.selected = !r.match; }); renderMsfImport(); });
+  $('#btnMsfSelectNone').addEventListener('click', () => { msfRows.forEach(r => { r.selected = false; }); renderMsfImport(); });
+  $('#btnMsfImport').addEventListener('click', () => withLoading($('#btnMsfImport'), 'Importing…', importSelectedMsfForms).then(renderMsfImport));
   wireSearchClear('intakeSearch');
   $('#btnOpenIntakeForm').href = absoluteIntakeUrl();
   $('#btnCopyIntakeLink').addEventListener('click', copyIntakeLink);
@@ -3008,6 +2898,7 @@ function wireApp(){
   $('#blackoutRange').addEventListener('change', renderBlackouts);
   $('#btnBlackoutCancel').addEventListener('click', ()=>$('#blackoutModal').classList.remove('open'));
   $('#btnBlackoutSave').addEventListener('click', ()=>withLoading($('#btnBlackoutSave'), 'Saving…', saveBlackout));
+  $('#btnGenerateReport').addEventListener('click', generateReport);
   $('#statDate').addEventListener('change', ()=>{ const v = $('#statDate').value; if(v){ statReportDate = v; renderStatistics(); } });
   $('#statNote').addEventListener('input', updateStatNoteCount);
   $('#btnSaveStatNote').addEventListener('click', ()=>withLoading($('#btnSaveStatNote'), 'Saving…', saveStatNote));
@@ -3015,7 +2906,6 @@ function wireApp(){
   $('#btnStatDocxLeaders').addEventListener('click', ()=>withLoading($('#btnStatDocxLeaders'), 'Preparing…', ()=>downloadStatDocx(true)));
   $('#btnStatSecAll').addEventListener('click', ()=>setAllStatSections(true));
   $('#btnStatSecNone').addEventListener('click', ()=>setAllStatSections(false));
-  $('#btnStatSecReset').addEventListener('click', resetStatOrder);
   renderStatSections();
   $('#btnStatCharts').addEventListener('click', ()=>withLoading($('#btnStatCharts'), 'Preparing…', downloadStatCharts));
   $('#btnConfirmCancel').addEventListener('click', ()=>closeConfirm(false));
@@ -3049,7 +2939,6 @@ function switchTab(tab){
   setAllTabsOpen(false);
   document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active', p.id==='panel-'+tab));
   if(tab === 'messages'){ adminMessageTab = 'unread'; renderAdminMessages(); }
-  if(typeof nlRefresh==='function') nlRefresh();
 }
 
 // Phone tab menu (2026-11-25.4). Above 640px the CSS ignores it.
@@ -3599,10 +3488,7 @@ function renderCompletedStats(){
     const hLast = Math.max(vLast>0?4:0, Math.round(vLast/maxMonthly*54));
     return `<div class="trend-bar" title="${monthNames[i]} ${now.getFullYear()}: ${v} completed · ${monthNames[i]} ${now.getFullYear()-1}: ${vLast} completed">
       <div class="trend-bar-pair">
-        <div class="trend-bar-current">
-          <span class="trend-value last">${vLast}</span>
-          <span class="trend-bar-fill last" style="height:${hLast}px;"></span>
-        </div>
+        <span class="trend-bar-fill last" style="height:${hLast}px;"></span>
         <div class="trend-bar-current">
           <span class="trend-value">${v}</span>
           <span class="trend-bar-fill" style="height:${h}px;"></span>
@@ -3991,8 +3877,7 @@ function renderSchedPlan(){
   // Filter tabs: show/hide whole sections, and keep the counts current.
   const showPre = schedFilter==='all' || schedFilter==='preintake';
   const showWL = schedFilter==='all' || schedFilter==='waiting';
-  const showSlots = ['all','tentative','slots','tobook'].includes(schedFilter);
-  $('#slotsTitle').style.display = showSlots ? 'flex' : 'none'; $('#slotWeeks').hidden = !showSlots;
+  $('#slotsTitle').style.display = (schedFilter==='all' || schedFilter==='tentative') ? 'flex' : 'none'; $('#slotWeeks').hidden = !(schedFilter==='all' || schedFilter==='tentative');
   $('#unplacedTitle').style.display = showWL ? 'flex' : 'none'; $('#unplacedList').hidden = !showWL; $('#unplacedHelp').hidden = !showWL;
   $('#preIntakeTitle').style.display = showPre ? 'flex' : 'none'; $('#preIntakeList').hidden = !showPre; $('#preIntakeHelp').hidden = !showPre;
   const prev = schedFilter; schedFilter = 'tentative';
@@ -4171,7 +4056,7 @@ function unlinkedSessionsOn(dateIso){
 // across re-renders within the session.
 let weekOverrides = new Map();
 window.toggleWeekBlock = function(wk){
-  const defaultOpen = wk>=weekStartOf(isoDate(new Date())) || schedFilter==='tobook';
+  const defaultOpen = wk>=weekStartOf(isoDate(new Date()));
   const isOpen = weekOverrides.has(wk) ? weekOverrides.get(wk) : defaultOpen;
   weekOverrides.set(wk, !isOpen);
   renderSlotWeeks();
@@ -4198,15 +4083,9 @@ function slotPastUnused(sl){
   return sl.date < todayIso && (sl.status==='Open' || (sl.status==='Drop-In' && !sl.linkedSessionId));
 }
 // Which slice of Schedule & Planning is showing: all | tentative | waiting.
-// The new look (2026-12-13) adds 'slots' (dates only, no waiting lists)
-// and 'tobook' (tentative claims plus booked sessions whose date has
-// passed and still need marking Completed).
 let schedFilter = 'all';
-function schedShowsAllDates(){ return schedFilter==='all' || schedFilter==='slots'; }
-function sessionOverdue(s){ return !!s && s.status==='Scheduled' && (s.date||'') < isoDate(new Date()); }
 function isSlotVisible(sl){
   if(slotDone(sl) || slotPastUnused(sl)) return false;
-  if(schedFilter==='tobook') return sl.status==='Tentative' || (!!sl.linkedSessionId && sessionOverdue(sessions.find(s=>s.id===sl.linkedSessionId)));
   return schedFilter!=='tentative' || sl.status==='Tentative';
 }
 function renderSlotWeeks(){
@@ -4219,10 +4098,9 @@ function renderSlotWeeks(){
   };
   const visibleSlots = slots.filter(isSlotVisible);
   visibleSlots.forEach(sl=>addDate(sl.date));
-  if(schedShowsAllDates()) sessions.forEach(s=>{ if(s.status==='Scheduled' && !slots.some(sl=>sl.linkedSessionId===s.id)) addDate(s.date); });
-  if(schedFilter==='tobook') sessions.forEach(s=>{ if(sessionOverdue(s) && !slots.some(sl=>sl.linkedSessionId===s.id)) addDate(s.date); });
+  if(schedFilter==='all') sessions.forEach(s=>{ if(s.status==='Scheduled' && !slots.some(sl=>sl.linkedSessionId===s.id)) addDate(s.date); });
   if(!weekMap.size){
-    $('#slotWeeks').innerHTML = schedFilter==='tobook' ? '<div class="no-results">Nothing to book or mark Completed right now.</div>' : schedFilter==='tentative' ? '<div class="no-results">No tentative slots right now.</div>' : '<div class="no-results">No slots yet — use Quick Add Slots to get started.</div>';
+    $('#slotWeeks').innerHTML = schedFilter==='tentative' ? '<div class="no-results">No tentative slots right now.</div>' : '<div class="no-results">No slots yet — use Quick Add Slots to get started.</div>';
     return;
   }
   // Plain chronological order, oldest to newest - Sunday already starts
@@ -4234,7 +4112,7 @@ function renderSlotWeeks(){
   $('#slotWeeks').innerHTML = ordered.map(wk=>{
     const dates = [...weekMap.get(wk)].sort();
     const wkEnd = new Date(wk+'T00:00'); wkEnd.setDate(wkEnd.getDate()+6);
-    const defaultOpen = wk>=currentWeek || schedFilter==='tobook';
+    const defaultOpen = wk>=currentWeek;
     const isOpen = weekOverrides.has(wk) ? weekOverrides.get(wk) : defaultOpen;
     // "Used" = Tentative/Booked/Drop-In - anything not still sitting Open.
     // Counts real PlanningSlots records only, not the plain orphan-session
@@ -4254,13 +4132,13 @@ function renderSlotWeeks(){
 function renderDayRow(dateIso){
   const d = new Date(dateIso+'T00:00');
   const daySlots = slots.filter(sl=>sl.date===dateIso && isSlotVisible(sl)).slice().sort((a,b)=>(a.start||'').localeCompare(b.start||''));
-  const extraSessions = (schedShowsAllDates() ? unlinkedSessionsOn(dateIso) : schedFilter==='tobook' ? unlinkedSessionsOn(dateIso).filter(sessionOverdue) : []).slice().sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+  const extraSessions = (schedFilter==='all' ? unlinkedSessionsOn(dateIso) : []).slice().sort((a,b)=>(a.time||'').localeCompare(b.time||''));
   return `<div class="day-row">
     <div class="day-label"><span class="dow">${d.toLocaleDateString(undefined,{weekday:'short'})}</span>${d.toLocaleDateString(undefined,{month:'short',day:'numeric'})}</div>
     <div class="slot-list">
       ${daySlots.map(sl=>renderSlotCard(sl)).join('')}
       ${extraSessions.map(s=>renderUnlinkedSessionCard(s)).join('')}
-      ${schedShowsAllDates() ? renderDayCustomAdd(dateIso) : ''}
+      ${schedFilter==='all' ? renderDayCustomAdd(dateIso) : ''}
     </div>
   </div>`;
 }
@@ -5436,11 +5314,7 @@ function switchSettingsSub(view){
   $('#settingsNotesView').classList.toggle('active', view==='notes');
   $('#settingsNotificationsView').classList.toggle('active', view==='notifications');
   $('#settingsPrayerListView').classList.toggle('active', view==='prayerlist');
-  // New look: Locations shows the default location on the same page, and
-  // the intake questions editor lives here instead of under Intake Forms.
-  if(isNewLook() && view==='locations') $('#settingsDefaultLocationView').classList.add('active');
-  $('#settingsIntakeFormView').classList.toggle('active', view==='intakeform');
-  if(view==='intakeform') showEditor('intake');
+  if(view==='prayerlist') renderPrayerListSettings();
   if(view==='notes') showNotesEditor();
   if(view==='notifications') renderAdminPush();
 }
@@ -6567,6 +6441,231 @@ async function copyIntakeLink(){
 // "submitted would become unlinked and any intake that has been linked
 // would be under the linked [tab]". In-progress and Archived are
 // unaffected - linking only ever applies to Submitted forms in practice.
+/* =========================================================================
+   TEMPORARY (added 2026-10-20): import old Microsoft Forms intake responses.
+   Staff pick the MS Forms Excel export (.xlsx); each row becomes a Submitted
+   IntakeResponses item, the same shape the public form writes (no signature
+   - MS Forms never collected one). The MS Forms export has duplicate and
+   space-padded headers ("Please explain" x15), so columns are mapped by
+   POSITION, with a header spot-check that refuses a file laid out
+   differently. Delete this block, the "Import" sub-tab button,
+   #intakeImportHost, the .msf-* CSS and the msf* listeners in wireUp once
+   the old forms are all in.
+   ========================================================================= */
+const MSF_COLS = {6:'name',7:'age',8:'sex',9:'occupation',10:'countryOfBirth',12:'email',
+  13:'prayerFor',14:'priorPrayerMinistry',15:'anythingElse',16:'underMedicalCare',17:'inCounselling',
+  18:'parentsWantedYou',19:'adopted',20:'primaryCaregiver',24:'homeSecurity',25:'homeSecurityExplain',26:'hasSiblings',27:'siblingsInfo',
+  28:'motherLiving',30:'motherRelationship',31:'fatherLiving',33:'fatherRelationship',34:'parentsModeledJesus',
+  35:'otherParentalFigures',36:'otherParentalFiguresExplain',37:'maritalStatus',
+  39:'m_spouseName',40:'m_spouseAge',41:'m_spouseAgeAtMarriage',42:'m_ageAtMarriage',43:'m_separatedOrDivorced',
+  44:'cl_partnerName',45:'cl_partnerAge',46:'cl_partnerAgeAtMoveIn',47:'cl_ageAtMoveIn',48:'cl_separatedOrDivorced',
+  52:'s_everMarried',53:'s_previousMarriages',
+  57:'d_spouseName',58:'d_spouseAge',59:'d_spouseAgeAtMarriage',60:'d_ageAtMarriage',61:'d_whoInitiated',62:'d_initiatedExplain',63:'d_previouslyMarried',64:'d_previousMarriages',
+  65:'hasChildren',66:'childrenInfo',67:'lostPregnancy',68:'lostPregnancyExplain',69:'abortion',
+  70:'physicalHealth',71:'mentalHealth',72:'suicideHistory',73:'familyHealthPatterns',74:'familyHealthPatternsExplain',
+  75:'committedToJesus',76:'relationshipWithJesus',77:'emotionallyHonestWithGod',79:'prayRegularly',80:'prayingDifficult',81:'prayingDifficultExplain',
+  82:'readBibleFrequency',83:'attendsChurch',84:'whatChurch',85:'childhoodChurch',86:'childhoodChurchDenomination',87:'baptized',88:'recentChristianChanges',
+  89:'nonChristianReligions',90:'christianCults',91:'occultNewAge',92:'occultObjects',93:'occultObjectsExplain',94:'secretSocieties',95:'ceremoniesCovenants',96:'ceremoniesCovenantsExplain',
+  97:'supernaturalEncounter',98:'supernaturalEncounterExplain',99:'supernaturalSymptoms',100:'curseSpoken',101:'pronouncerRelationship',102:'curseSpokenExplain',
+  103:'violence',104:'socialWounds',105:'negativeEmotions',106:'addictions',
+  107:'pronouncementBySomeoneElse',108:'pronouncementText',109:'pronouncementBySelf',110:'pronouncementSelfText',111:'innerVowMade',112:'innerVowText',
+  113:'unconfessedSin',114:'unconfessedSinExplain',115:'needToForgive',116:'needToForgiveExplain',117:'notForgivenSelf',118:'notForgivenSelfExplain',119:'angryAtGod',120:'angryAtGodExplain'};
+// The Married and Common-law pages' last three questions land in columns
+// whose headers are identical to each other - which page they belong to
+// depends on the marital status answer.
+const MSF_COLS_BY_STATUS = {
+  'Married':    {49:'m_whoInitiated',50:'m_initiatedExplain',51:'m_previousMarriages'},
+  'Common-law': {54:'cl_whoInitiated',55:'cl_initiatedExplain',56:'cl_previousMarriages'}
+};
+// MS Forms stores this column next to the curse question, but its answers
+// ("Mother", "First husband, previous boss") are the pronouncement
+// follow-up - hence 101 -> pronouncerRelationship above.
+const MSF_HEADER_CHECK = {2:'completion time',6:'name',12:'email',37:'marital status',70:'physical health',103:'violence',119:'do you blame god'};
+let msfRows = [];        // parsed, mapped rows from the chosen file
+let msfFileName = '';
+
+function msfNorm(v){ return String(v==null?'':v).replace(/ /g,' ').replace(/\s+/g,' ').trim(); }
+function msfKey(v){ return msfNorm(v).replace(/[‘’]/g,"'").toLowerCase(); }
+// Excel date serial -> the same wall-clock time in the browser's timezone
+// (MS Forms exports completion times as local times).
+function msfExcelDate(v){
+  if(typeof v !== 'number'){ const d = new Date(v); return isNaN(d) ? null : d; }
+  const u = new Date(Math.round((v - 25569) * 86400000));
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds());
+}
+// A follow-up question added later in Edit Questions gets a generated id
+// (e.g. "question_7"), not the name this mapping uses - so a mapped
+// "...Explain" id that isn't on the live form is matched to whichever live
+// question is shown only when its parent question is answered
+// (homeSecurityExplain -> the question whose visibleIf points at homeSecurity).
+function msfFindLiveQuestion(id, questions){
+  if(questions[id]) return questions[id];
+  const parent = id.replace(/Explain$/, '');
+  if(parent === id) return null;
+  return Object.values(questions).find(q => q.visibleIf && q.visibleIf.id === parent) || null;
+}
+function msfRowToResponses(row, questions, header){
+  const responses = {}, notes = [];
+  const cols = Object.assign({}, MSF_COLS, MSF_COLS_BY_STATUS[msfNorm(row[37])] || {});
+  // A column with no fixed mapping (e.g. "How old were you when she
+  // passed?") still imports if staff have since added a question with
+  // that exact wording in Edit Questions.
+  const mapped = new Set(Object.values(cols));
+  const byLabel = {};
+  Object.values(questions).forEach(q => { if(!mapped.has(q.id)) byLabel[msfKey(q.label).replace(/[?.:]+$/,'')] = q.id; });
+  row.forEach((v, i) => {
+    if(i < 5 || v === null || v === undefined || msfNorm(v) === '') return;
+    const id = cols[i] || byLabel[msfKey(header[i]).replace(/[?.:]+$/,'')];
+    if(!id){
+      notes.push(`Not imported - no question "${msfNorm(header[i])}" on the current form: "${msfNorm(v).slice(0,80)}"`);
+      return;
+    }
+    const q = msfFindLiveQuestion(id, questions);
+    if(!q){ responses[id] = msfNorm(v); notes.push(`Saved, but won't show (question "${id}" isn't on the current form): "${msfNorm(v).slice(0,80)}"`); return; }
+    const qid = q.id;   // may differ from the mapped id - see msfFindLiveQuestion
+    if(q.type === 'checkboxes'){
+      // MS Forms joins choices with ";" - so a typed-in Other answer that
+      // itself contains ";" arrives in pieces. Unmatched neighbours are
+      // glued back together into one answer.
+      const picked = [], extra = [];
+      String(v).split(';').map(msfNorm).filter(Boolean).forEach(p => {
+        const hit = (q.options||[]).find(o => msfKey(o) === msfKey(p));
+        if(hit) picked.push(hit); else extra.push(p);
+      });
+      if(extra.length){
+        const text = extra.join('; ');
+        if(q.otherOption){ notes.push(`${q.label}: "${text}" saved as Other`); picked.push('__other__:' + text); }
+        else { notes.push(`${q.label}: "${text}" isn't a listed choice - saved as written`); picked.push(text); }
+      }
+      responses[qid] = picked;
+    } else if(q.type === 'radio' || q.type === 'select'){
+      const p = msfNorm(v);
+      const hit = (q.options||[]).find(o => msfKey(o) === msfKey(p));
+      const otherQ = questions[qid + 'Other'];
+      if(hit) responses[qid] = hit;
+      else if(otherQ && (q.options||[]).includes('Other')){
+        // e.g. Marital status "Widow" -> Other + "Please specify: Widow"
+        responses[qid] = 'Other'; responses[otherQ.id] = p;
+        notes.push(`${q.label}: "${p}" saved as Other`);
+      } else {
+        responses[qid] = p;
+        notes.push(`${q.label}: "${p}" isn't a listed choice - saved as written`);
+      }
+    } else if(q.type === 'number'){
+      const n = Number(v);
+      responses[qid] = isNaN(n) ? msfNorm(v) : n;
+    } else {
+      responses[qid] = q.type === 'textarea' ? String(v).replace(/ /g,' ').trim() : msfNorm(v);
+    }
+  });
+  return { responses, notes };
+}
+// Existing form for this person? Same name AND email = already imported;
+// same email only = a family member sharing an address, or a renamed form
+// - flagged so staff can decide.
+function msfExistingMatch(name, email){
+  const n = msfKey(name), e = msfKey(email);
+  const exact = intakeResponses.find(i => msfKey(i.recipName) === n && (!e || msfKey(i.recipEmail) === e));
+  if(exact) return { kind:'exact', form: exact };
+  const sameEmail = e && intakeResponses.find(i => msfKey(i.recipEmail) === e);
+  if(sameEmail) return { kind:'email', form: sameEmail };
+  return null;
+}
+function loadSheetJs(){
+  if(window.XLSX) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Could not load the spreadsheet reader. Check your internet connection and try again.'));
+    document.head.appendChild(s);
+  });
+}
+function msfParseRows(rows){
+  const header = rows[0] || [];
+  const bad = Object.entries(MSF_HEADER_CHECK).filter(([i, text]) => !msfKey(header[i]).startsWith(text));
+  if(bad.length) throw new Error(`This doesn't look like the Microsoft Forms intake export - expected column ${+bad[0][0]+1} to be "${bad[0][1]}", found "${msfNorm(header[bad[0][0]])||'(blank)'}".`);
+  const questions = {};
+  window.FPHM_INTAKE_CONFIG.SECTIONS.forEach(s => s.questions.forEach(q => { questions[q.id] = q; }));
+  return rows.slice(1).filter(r => r && msfNorm(r[6])).map((r, idx) => {
+    const { responses, notes } = msfRowToResponses(r, questions, header);
+    return { key: idx, name: msfNorm(r[6]), email: msfNorm(r[12]), completed: msfExcelDate(r[2]),
+             responses, notes, match: msfExistingMatch(r[6], r[12]), selected: false, done: false, error: '' };
+  });
+}
+async function onMsfFileChosen(file){
+  const msg = $('#msfMsg');
+  msg.hidden = true;
+  if(!file) return;
+  try{
+    await loadSheetJs();
+    const wb = XLSX.read(await file.arrayBuffer(), { type:'array' });
+    const sheet = wb.Sheets[wb.SheetNames.includes('Data') ? 'Data' : wb.SheetNames[0]];
+    msfRows = msfParseRows(XLSX.utils.sheet_to_json(sheet, { header:1, defval:null, raw:true }));
+    msfFileName = file.name;
+  }catch(e){
+    msfRows = [];
+    msg.textContent = e.message;
+    msg.hidden = false;
+  }
+  renderMsfImport();
+}
+function msfDateLabel(d){
+  if(!d) return '';
+  return fmtShort(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`);
+}
+function renderMsfImport(){
+  const box = $('#msfList');
+  if(!msfRows.length){ box.innerHTML = ''; $('#msfActions').hidden = true; return; }
+  $('#msfActions').hidden = false;
+  const sel = msfRows.filter(r => r.selected && !r.done).length;
+  $('#btnMsfImport').disabled = !sel;
+  $('#btnMsfImport').textContent = sel ? `Import ${sel} selected form${sel===1?'':'s'}` : 'Import selected forms';
+  $('#msfSummary').textContent = `${msfFileName}: ${msfRows.length} forms, ${msfRows.filter(r=>r.match&&r.match.kind==='exact').length} already in the app.`;
+  box.innerHTML = msfRows.map(r => {
+    const when = msfDateLabel(r.completed);
+    let status = '';
+    if(r.done) status = '<span class="tag completed">Imported</span>';
+    else if(r.match && r.match.kind==='exact') status = '<span class="tag">Already in the app</span>';
+    else if(r.match) status = `<span class="tag first">Same email as ${escapeHtml(r.match.form.recipName||'another form')}</span>`;
+    const err = r.error ? `<span class="tag" style="background:var(--danger-bg);color:var(--danger);">${escapeHtml(r.error)}</span>` : '';
+    const notes = r.notes.length ? `<details class="msf-notes"><summary>${r.notes.length} thing${r.notes.length===1?'':'s'} to check</summary><ul>${r.notes.map(n=>`<li>${escapeHtml(n)}</li>`).join('')}</ul></details>` : '';
+    return `<div class="msf-row${r.done?' msf-done':''}">
+      <label class="msf-check"><input type="checkbox" ${r.selected?'checked':''} ${r.done?'disabled':''} onchange="msfToggle(${r.key}, this.checked)">
+        <span><strong>${escapeHtml(r.name)}</strong><br><span class="helptext">${escapeHtml(r.email)}${when?' - '+escapeHtml(when):''}</span></span></label>
+      <div>${status}${err}</div>
+      ${notes}
+    </div>`;
+  }).join('');
+}
+window.msfToggle = function(key, on){
+  const r = msfRows.find(x => x.key === key);
+  if(r) r.selected = on;
+  renderMsfImport();
+};
+async function importSelectedMsfForms(){
+  const chosen = msfRows.filter(r => r.selected && !r.done);
+  if(!chosen.length) return;
+  const dupes = chosen.filter(r => r.match && r.match.kind === 'exact');
+  const warn = dupes.length ? ` ${dupes.length} of these already ${dupes.length===1?'has':'have'} a form in the app (${dupes.map(r=>r.name).join(', ')}), so importing makes a second copy.` : '';
+  if(!(await askConfirm(`Import ${chosen.length} intake form${chosen.length===1?'':'s'} as Submitted?${warn}`, {confirmLabel:'Import', danger:false}))) return;
+  for(const r of chosen){
+    try{
+      await createItem('intake', {
+        Title: r.name, Token: crypto.randomUUID(), RecipientName: r.name, RecipientEmail: r.email,
+        Status: 'Submitted', ResponsesJSON: JSON.stringify(r.responses), SignatureDataUrl: '',
+        SubmittedAt: (r.completed || new Date()).toISOString()
+      });
+      r.done = true; r.selected = false; r.error = '';
+    }catch(e){
+      r.error = 'Failed: ' + (e.message || e);
+    }
+    renderMsfImport();
+  }
+  await loadAll();
+  msfRows.forEach(r => { if(!r.done) r.match = msfExistingMatch(r.name, r.email); });
+  renderMsfImport();
+}
 function renderIntake(){
   const box = $('#intakeGroups'); const noResults = $('#intakeNoResults');
   // "Edit Questions" is a fifth sub-tab, not a status: it swaps the form
@@ -6574,13 +6673,20 @@ function renderIntake(){
   // editor's own render (renderFormEditor()) runs from renderAll()
   // regardless of visibility, so nothing else needs to know about it.
   const editingQuestions = intakeSubStatus === 'Questions';
-  // While one form is open (openIntakeDetail), keep the Edit Questions
-  // tools hidden even if that was the sub-tab last chosen - a
+  const importing = intakeSubStatus === 'Import';
+  // While one form is open (openIntakeDetail), keep the Import and Edit
+  // Questions tools hidden even if that was the sub-tab last chosen - a
   // re-render (e.g. after saving a redaction) must not bring them back.
   const viewing = intakeDetailId != null;
   $('#intakeQuestionsHost').hidden = !editingQuestions || viewing;
-  $('#intakeSearchWrap').hidden = editingQuestions || viewing;
-  $('#intakeHelptext').hidden = editingQuestions || viewing;
+  $('#intakeImportHost').hidden = !importing || viewing;
+  $('#intakeSearchWrap').hidden = editingQuestions || importing || viewing;
+  $('#intakeHelptext').hidden = editingQuestions || importing || viewing;
+  if(importing){
+    box.innerHTML = '';
+    noResults.hidden = true;
+    return;
+  }
   if(editingQuestions){
     box.innerHTML = '';
     noResults.hidden = true;
@@ -6635,9 +6741,6 @@ function renderIntake(){
       <button type="button" class="btn" onclick="openIntakeDetail(${i.id})">View full intake form</button>
       ${archiveBtn}
       <button type="button" class="btn danger" onclick="deleteIntakeForm(${i.id})">Delete</button>`;
-    // New look: Messages is folded in here, so an unread "new intake form"
-    // message shows as a New tag on its form.
-    if(isNewLook() && adminMessages.some(m=>!m.read && m.sessionId===i.id)) summary = '<span class="tag nl-new">New</span> ' + summary;
     return groupRow(String(i.id), initials, i.recipName||'(name not yet entered)', countLabel, summary, body, wasOpen);
   }).join('');
 }
@@ -6806,8 +6909,7 @@ window.openIntakeDetail = function(id){
   const i = intakeResponses.find(x=>x.id===id);
   if(!i) return;
   intakeDetailId = id;
-  if(isNewLook()){ const unreadIds = adminMessages.filter(m=>!m.read && m.sessionId===id).map(m=>m.id); if(unreadIds.length) setAdminMessagesRead(unreadIds, true); }
-  ['intakeGroups','intakeSubtabs','intakeSearchWrap','intakeHelptext','intakeNoResults','intakeQuestionsHost'].forEach(id=>{ const el=$('#'+id); if(el) el.hidden = true; });
+  ['intakeGroups','intakeSubtabs','intakeSearchWrap','intakeHelptext','intakeNoResults','intakeImportHost','intakeQuestionsHost'].forEach(id=>{ const el=$('#'+id); if(el) el.hidden = true; });
   const detail = $('#intakeDetail');
   detail.hidden = false;
   detail.innerHTML = `
@@ -7220,7 +7322,7 @@ const QUESTION_TYPES = ['text','email','number','textarea','radio','select','che
 // public intake form's renderer doesn't know them. choicegrid = one pick per
 // row (Google's 'multiple choice grid'); checkboxgrid = any number per row.
 const GRID_TYPES = ['choicegrid','checkboxgrid'];
-const GRID_LABELS = { choicegrid:'multiple choice grid', checkboxgrid:'checkbox grid', rowtable:'add-rows table', toggle:'Yes/No toggle', steps:'Prayer steps (add steps through the session)' };
+const GRID_LABELS = { choicegrid:'multiple choice grid', checkboxgrid:'checkbox grid', rowtable:'add-rows table', toggle:'Yes/No toggle' };
 // Add-rows table: the minister adds/removes rows themselves; every column has
 // its own kind (text, number, yes/no, or yes/no that opens a text box on Yes).
 const TABLE_TYPE = 'rowtable';
@@ -7240,8 +7342,7 @@ function defaultTableColumns(){
   ];
 }
 // 'toggle' = a Yes/No on/off switch (2026-11-23), notes forms only.
-// 'steps' = step-by-step prayer notes (js/prayerSteps.js), Session form only.
-function questionTypesForEditor(){ return activeEditor==='notes' ? QUESTION_TYPES.concat(['toggle'], GRID_TYPES, [TABLE_TYPE, 'steps']) : activeEditor==='call' ? QUESTION_TYPES.concat(['toggle'], GRID_TYPES, [TABLE_TYPE]) : QUESTION_TYPES; }
+function questionTypesForEditor(){ return activeEditor!=='intake' ? QUESTION_TYPES.concat(['toggle'], GRID_TYPES, [TABLE_TYPE]) : QUESTION_TYPES; }
 const TYPES_WITH_OPTIONS = ['radio','select','checkboxes'];
 
 /* One editor UI, two forms: the same DOM block (#intakeQuestionsView) is
@@ -7260,8 +7361,7 @@ function edSetDirty(v){
 function showEditor(which){
   activeEditor = which;
   const view = $('#intakeQuestionsView');
-  // The new look keeps the intake questions editor in Settings > Forms.
-  const host = $(which!=='intake' ? '#notesQuestionsHost' : (isNewLook() && settingsSubView==='intakeform') ? '#nlIntakeQuestionsHost' : '#intakeQuestionsHost');
+  const host = $(which!=='intake' ? '#notesQuestionsHost' : '#intakeQuestionsHost');
   if(view.parentNode!==host) host.appendChild(view);
   const notes = which!=='intake';
   $('#formEditorHelp').textContent = which==='call'
@@ -7269,7 +7369,6 @@ function showEditor(which){
     : notes
     ? 'Edit the questions prayer ministers answer in Session Notes (opened from a session card): sections, questions, answer types and "show only if" branching. Each saved note keeps its own copy of the form it was filled in with, so changing questions later never alters notes already written.'
     : "Edit the intake questionnaire's sections, questions and wording. Changes take effect for anyone opening the public form as soon as you save.";
-  if(which==='notes' && prayerTypesMode) $('#formEditorHelp').textContent = 'Set up what each prayer type asks when a step is added in Session Notes: the sequences to pick from, the follow-up questions for each sequence, and the questions asked for every sequence. Deliverance has its testing questions and the questions asked for each spirit. Questions marked "Used by reports" can be reworded but not removed or changed. Notes already written keep the prayer types they were filled in with. Save here saves the Session form too.';
   $('#formEditorIntro').hidden = notes;
   $('#btnFormEditorPreview').hidden = !notes;
   $('#formEditorLiability').hidden = notes;
@@ -7437,24 +7536,11 @@ window.updateLiabilityBody = function(html){
 function renderFormEditor(){
   const box = $('#formEditorSections');
   if(!box) return;
-  const types = activeEditor==='notes' && prayerTypesMode;
-  $('#formEditorAddSectionBar').style.display = types ? 'none' : '';
-  if(types){ $('#formEditorReports').hidden = true; $('#formEditorSteps').hidden = true; renderPrayerTypesEditor(box); return; }
   if(activeEditor==='intake') renderFormEditorIntro();
-  renderFormEditorReports();
-  renderFormEditorSteps();
   if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
   const opened = openState(box);
   box.innerHTML = D().SECTIONS.map((sec,sIdx)=>`<div class="ed-section">${renderSectionEditor(sec,sIdx,opened)}</div>`).join('');
   if(activeEditor==='intake') renderFormEditorLiability();
-  // Prayer types sit under the Session form once it is the step-by-step form.
-  if(activeEditor==='notes' && window.FPHMSteps && FPHMSteps.hasSteps(D())){
-    const wrap = document.createElement('div');
-    wrap.className = 'pt-under-session';
-    wrap.innerHTML = `<h2 class="pt-under-title">Prayer types</h2><p class="helptext">What each step asks when a minister taps "+ Add step": the sequences to pick from, the questions for each sequence, and for Deliverance the testing questions and the questions for each spirit. Questions marked "Used by reports" can be reworded but not removed. Save changes saves these with the Session form. Notes already written keep the prayer types they were filled in with.</p><div class="pt-under-body"></div>`;
-    box.appendChild(wrap);
-    renderPrayerTypesEditor(wrap.querySelector('.pt-under-body'));
-  }
 }
 
 function visibleIfPickerHtml(kind, sIdx, qIdx, cond, candidateQuestions){
@@ -7532,141 +7618,6 @@ function editorGroupRow(key, avatarText, name, countLabel, summaryHtml, bodyHtml
   </div>`;
 }
 
-// Questions used by reports (Peter's prayer-type report spec, 2026-12-07).
-// A question with locked:true can't be deleted, given another answer type,
-// or have its choices (or grid rows/columns) changed in the editor; its text
-// can still be edited and it can be moved. reportKey says which report data
-// it is: 'request' = the intake call's "what prayer was asked for" ticks.
-const REPORT_REQUEST_KEY = 'request';
-const UNSURE_OPTION = 'Unsure / not discussed';
-function isLockedQ(q){ return !!(q && q.locked); }
-function lockedAt(sIdx, qIdx){ const q = D().SECTIONS[sIdx].questions[qIdx]; return isLockedQ(q) ? q : null; }
-function lockedRefuse(){ notifyError("This question is used by reports, so it can't be deleted, given another answer type or have its choices changed."); }
-function reportsTagHtml(q){ return isLockedQ(q) ? ' <span class="tag reports">Used by reports</span>' : ''; }
-// Locked questions in the last saved copy that the draft removed or changed.
-function lockedProblems(draft){
-  const saved = activeEditor==='call' ? callSchema : activeEditor==='notes' ? notesSchema : null;
-  if(!saved || !Array.isArray(saved.SECTIONS)) return [];
-  // The step-by-step form replaces the old report questions (2026-12-09.6).
-  if(activeEditor==='notes' && window.FPHMSteps && FPHMSteps.hasSteps(draft)) return [];
-  const flat = sc => { const m = new Map(); (sc.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>m.set(q.id,q))); return m; };
-  const now = flat(draft), same = (a,b)=>JSON.stringify(a||[])===JSON.stringify(b||[]), out = [];
-  flat(saved).forEach((q,id)=>{
-    if(!q.locked) return;
-    const d = now.get(id);
-    if(!d || !d.locked || d.type!==q.type || !same(d.options,q.options) || !same(d.rows,q.rows) || !same(d.columns,q.columns)) out.push(`"${q.label}"`);
-  });
-  return out;
-}
-// Intake call editor: until a question is marked as the request question,
-// a card offers to mark one (tick-box questions only), guessing the one whose
-// choices mention inner healing, physical healing and deliverance.
-function reportRequestCandidates(){
-  const out = [];
-  D().SECTIONS.forEach((sec,si)=>(sec.questions||[]).forEach((q,qi)=>{
-    if(q.type==='checkboxes' || (q.type==='choicegrid' && (q.columns||[]).length===1 && !q.rowsFrom)) out.push({ si, qi, q });
-  }));
-  return out;
-}
-// Session form: switch to step-by-step notes (prototype layout: Chief
-// prayer need, then Steps). Adds the Prayer steps question and offers to
-// remove the old sequence / effect / deliverance questions it replaces.
-// Nothing is saved until Save changes.
-function stepsOldQuestions(){
-  const out = [];
-  const re = /sequence|effect|deliver|spirit|manifest|underling/i;
-  D().SECTIONS.forEach((sec,si)=>(sec.questions||[]).forEach((q,qi)=>{
-    if(q.type==='steps' || isLockedQ(q)) return;
-    if(re.test(q.label||'') || re.test(sec.title||'')) out.push({ si, qi, q, sec });
-  }));
-  return out;
-}
-// Session form = the prototype's structure (2026-12-09.6, Andrew sent a
-// screenshot of the old sections still here): Chief prayer need + Steps.
-// The steps themselves are edited on the Prayer types tab.
-function stepsFormCurrent(sc){
-  const qs = []; (sc.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>qs.push(q)));
-  return qs.some(q=>q.type==='steps') && qs.every(q=>q.type==='steps' || /chief prayer need/i.test(q.label||''));
-}
-function renderFormEditorSteps(){
-  const box = $('#formEditorSteps');
-  if(!box) return;
-  if(activeEditor!=='notes' || !D() || !window.FPHMSteps){ box.hidden = true; box.innerHTML = ''; return; }
-  box.hidden = false;
-  box.innerHTML = stepsFormCurrent(D())
-    ? `<div class="card report-setup"><h3>Step-by-step session notes</h3>
-        <p class="helptext">Ministers fill in <strong>Chief prayer need</strong>, then tap "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Change the sequences and questions for each step under <strong>Prayer types</strong> further down this page.</p></div>`
-    : `<div class="card report-setup"><h3>Replace these sections with the step-by-step form</h3>
-        <p class="helptext">Session notes now use the prototype's structure: Chief prayer need, then steps. The sections below are the old form. Tap the button to swap them for the new structure, then press <strong>Save changes</strong>. Notes already written keep their own copy of the old form, so nothing in them changes.</p>
-        <div class="toolbar"><button class="btn" onclick="stepsReplaceForm()">Replace with the step-by-step form</button></div></div>`;
-}
-window.stepsReplaceForm = function(){
-  const d = D();
-  let need = null;
-  (d.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(!need && /chief prayer need/i.test(q.label||'')) need = q; }));
-  need = need ? Object.assign({}, need, { type:'textarea', label:'Chief prayer need' }) : { id:'need', type:'textarea', label:'Chief prayer need', required:false };
-  delete need.visibleIf; delete need.firstSessionOnly;
-  d.SECTIONS = [{ id:'general', title:'Session notes', questions:[ need, { id: need.id==='steps' ? 'steps_1' : 'steps', type:'steps', label:'Steps', required:false } ] }];
-  if(!d.PRAYER_TYPES) d.PRAYER_TYPES = FPHMSteps.typesOf(d);
-  markSchemaDirty(); renderFormEditor();
-};
-window.stepsTurnOn = function(){
-  if(FPHMSteps.hasSteps(D())) return;
-  const q = { id: 'steps', label: 'Steps', type: 'steps', required: false };
-  const all = []; D().SECTIONS.forEach(s=>(s.questions||[]).forEach(x=>all.push(x.id)));
-  if(all.includes(q.id)) q.id = 'steps_' + Math.random().toString(36).slice(2,7);
-  let placed = false;
-  D().SECTIONS.forEach(sec=>{
-    if(placed) return;
-    const i = (sec.questions||[]).findIndex(x=>/chief prayer need/i.test(x.label||''));
-    if(i>=0){ sec.questions.splice(i+1, 0, q); placed = true; }
-  });
-  if(!placed){ if(!D().SECTIONS.length) D().SECTIONS.push({ title:'Session Notes', questions:[] }); D().SECTIONS[0].questions.push(q); }
-  markSchemaDirty(); renderFormEditor();
-};
-window.stepsRemoveOld = function(){
-  const old = stepsOldQuestions();
-  // remove from the end so indexes stay right
-  old.sort((a,b)=> b.si-a.si || b.qi-a.qi).forEach(o=>D().SECTIONS[o.si].questions.splice(o.qi,1));
-  // drop sections left empty, and visibleIf pointing at removed questions
-  const gone = new Set(old.map(o=>o.q.id));
-  D().SECTIONS = D().SECTIONS.filter(s=>(s.questions||[]).length);
-  D().SECTIONS.forEach(s=>{ if(s.visibleIf && gone.has(s.visibleIf.id)) delete s.visibleIf; (s.questions||[]).forEach(x=>{ if(x.visibleIf && gone.has(x.visibleIf.id)) delete x.visibleIf; if(x.rowsFrom && gone.has(x.rowsFrom.id)) delete x.rowsFrom; }); });
-  markSchemaDirty(); renderFormEditor();
-};
-function renderFormEditorReports(){
-  const box = $('#formEditorReports');
-  if(!box) return;
-  const hide = () => { box.hidden = true; box.innerHTML = ''; };
-  if(activeEditor!=='call' || !D()) return hide();
-  const all = []; D().SECTIONS.forEach(s=>(s.questions||[]).forEach(q=>all.push(q)));
-  if(all.some(q=>q.reportKey===REPORT_REQUEST_KEY)) return hide();
-  const cands = reportRequestCandidates();
-  const listOf = q => q.type==='checkboxes' ? (q.options||[]) : (q.rows||[]);
-  const guess = cands.find(c=>{ const t = listOf(c.q).join(' ').toLowerCase(); return t.includes('inner') && t.includes('physical') && t.includes('deliverance'); });
-  box.hidden = false;
-  box.innerHTML = `<div class="card report-setup">
-    <h3>Reports: the prayer asked for</h3>
-    <p class="helptext">Choose the question where you tick what prayer the person asked for on the intake call (inner healing, physical healing, deliverance). Reports will use it, so it gets locked: it can't be deleted and its choices can't be changed by accident. It also gets an "${escapeHtml(UNSURE_OPTION)}" choice and needs at least one tick. Then press Save changes.</p>
-    ${cands.length ? `<div class="field"><label for="reportReqPick">Question</label>
-      <select id="reportReqPick">${cands.map(c=>`<option value="${c.si}:${c.qi}" ${c===guess?'selected':''}>${escapeHtml(c.q.label||c.q.id)} (${escapeHtml(listOf(c.q).join(', '))})</option>`).join('')}</select></div>
-      <div class="toolbar"><button type="button" class="btn" onclick="useForReports()">Use for reports</button></div>`
-    : `<p class="helptext"><strong>There's no tick-box question in this form yet.</strong> Add one with the answer type "Checkboxes" and the choices Inner healing, Physical healing and Deliverance, then come back here.</p>`}
-  </div>`;
-}
-window.useForReports = function(){
-  const pick = $('#reportReqPick');
-  if(!pick || !pick.value) return;
-  const [si, qi] = pick.value.split(':').map(Number);
-  const q = D().SECTIONS[si].questions[qi];
-  const list = q.type==='checkboxes' ? 'options' : 'rows';
-  if(!Array.isArray(q[list])) q[list] = [];
-  if(!q[list].some(o=>String(o).trim().toLowerCase()===UNSURE_OPTION.toLowerCase())) q[list].push(UNSURE_OPTION);
-  if(q.type==='choicegrid') delete q.limitPerColumn;   // one column limited to one tick would allow only one
-  q.locked = true; q.reportKey = REPORT_REQUEST_KEY; q.required = true;
-  markSchemaDirty();
-  renderFormEditor();
-};
 // Session Notes only: "Only on the recipient's first session" (2026-11-23).
 // Intake call notes only: whether ministers see this answer in My FPHM.
 function pmVisibleToggleHtml(sIdx, qIdx, q){
@@ -7705,7 +7656,7 @@ function renderSectionEditor(sec, sIdx, opened){
   const actions = `
     <button class="icon-btn icon-btn-lg" title="Move up" onclick="moveSection(${sIdx},-1)" ${sIdx===0?'disabled':''}>${ICONS.arrowUp}</button>
     <button class="icon-btn icon-btn-lg" title="Move down" onclick="moveSection(${sIdx},1)" ${sIdx===D().SECTIONS.length-1?'disabled':''}>${ICONS.arrowDown}</button>
-    <button class="icon-btn icon-btn-lg danger" title="${sec.questions.some(isLockedQ) ? 'Holds a question used by reports' : 'Delete section'}" onclick="deleteSection(${sIdx})" ${sec.questions.some(isLockedQ)?'disabled':''}>${ICONS.trash}</button>`;
+    <button class="icon-btn icon-btn-lg danger" title="Delete section" onclick="deleteSection(${sIdx})">${ICONS.trash}</button>`;
   const body = `
     <div class="field"><label>Section title</label>
       <input type="text" value="${escapeHtml(sec.title||'')}" oninput="updateSectionField(${sIdx},'title',this.value)">
@@ -7868,7 +7819,6 @@ function sortButtonsHtml(sIdx, qIdx, field){
   </div>`;
 }
 window.sortQuestionList = function(sIdx, qIdx, field, dir){
-  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   const q = D().SECTIONS[sIdx].questions[qIdx];
   if(!Array.isArray(q[field])) return;
   // numeric-aware and case-insensitive, so "2" comes before "10" and "apple" with "Banana".
@@ -7926,7 +7876,6 @@ function gridEditorHtml(q, sIdx, qIdx){
       <input type="text" value="${escapeHtml(q.notesLabel||'')}" placeholder="Notes" oninput="updateQuestionField(${sIdx},${qIdx},'notesLabel',this.value)"></div>` : ''}`;
 }
 window.onGridRowsMode = function(sIdx, qIdx, mode){
-  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   const q = D().SECTIONS[sIdx].questions[qIdx];
   if(mode==='from') q.rowsFrom = { id:'', value:'' }; else delete q.rowsFrom;
   edSetDirty(true); renderFormEditor();
@@ -7947,16 +7896,13 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
   const wasOpen = opened.has(q.id) ? opened.get(q.id) : false;
   const visSummary = describeVisibleIf(q.visibleIf);
   const summaryHtml = escapeHtml([q.required ? 'Required' : 'Optional', visSummary || 'Always shown', q.firstSessionOnly ? 'First session only' : null].filter(Boolean).join(' · '))
-    + (activeEditor==='call' ? ' ' + pmVisTagHtml(q) : '') + reportsTagHtml(q);
-  const locked = isLockedQ(q);
-  const lockedList = arr => `<ul class="locked-list">${(arr||[]).map(o=>`<li>${escapeHtml(o)}</li>`).join('')}</ul>`;
+    + (activeEditor==='call' ? ' ' + pmVisTagHtml(q) : '');
   const avatar = { text:'Ab', email:'@', number:'#', textarea:'¶', radio:'◉', select:'▾', checkboxes:'☑', choicegrid:'▦', checkboxgrid:'▦', rowtable:'▤', toggle:'⏻' }[q.type] || '?';
   const actions = `
     <button class="icon-btn icon-btn-lg" title="Move up" onclick="moveQuestion(${sIdx},${qIdx},-1)" ${qIdx===0?'disabled':''}>${ICONS.arrowUp}</button>
     <button class="icon-btn icon-btn-lg" title="Move down" onclick="moveQuestion(${sIdx},${qIdx},1)" ${qIdx===sec.questions.length-1?'disabled':''}>${ICONS.arrowDown}</button>
-    ${locked ? '' : `<button class="icon-btn icon-btn-lg danger" title="Delete question" onclick="deleteQuestion(${sIdx},${qIdx})">${ICONS.trash}</button>`}`;
+    <button class="icon-btn icon-btn-lg danger" title="Delete question" onclick="deleteQuestion(${sIdx},${qIdx})">${ICONS.trash}</button>`;
   const body = `
-    ${locked ? `<p class="helptext"><span class="tag reports">Used by reports</span> This question can't be deleted, its answer type is fixed and its choices can't be changed, so reports keep working. You can still edit the question text and move it, and tick its answers when filling in the form.</p>` : ''}
     <div class="field"><label>Question text</label>
       <input type="text" value="${escapeHtml(q.label||'')}" oninput="updateQuestionField(${sIdx},${qIdx},'label',this.value)">
     </div>
@@ -7967,20 +7913,18 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
     </div>` : ''}
     <div class="field-row">
       <div class="field"><label>Answer type</label>
-        <select onchange="onQuestionTypeChange(${sIdx},${qIdx},this.value)" ${locked?'disabled':''}>
+        <select onchange="onQuestionTypeChange(${sIdx},${qIdx},this.value)">
           ${questionTypesForEditor().map(t=>`<option value="${t}" ${q.type===t?'selected':''}>${GRID_LABELS[t]||t}</option>`).join('')}
         </select>
       </div>
       <div class="field" style="display:flex;align-items:flex-end;">
         <label style="display:flex;align-items:center;gap:6px;font-weight:400;">
-          <input type="checkbox" ${q.required||locked?'checked':''} ${locked?'disabled':''} onchange="updateQuestionFieldAndRerender(${sIdx},${qIdx},'required',this.checked)"> Required
+          <input type="checkbox" ${q.required?'checked':''} onchange="updateQuestionFieldAndRerender(${sIdx},${qIdx},'required',this.checked)"> Required
         </label>
       </div>
     </div>
-    ${GRID_TYPES.includes(q.type) && locked ? `<div class="field"><label>Rows</label>${lockedList(q.rows)}</div><div class="field"><label>Columns</label>${lockedList(q.columns)}</div>` : ''}
-    ${GRID_TYPES.includes(q.type) && !locked ? gridEditorHtml(q, sIdx, qIdx) : ''}
-    ${hasOptions && locked ? `<div class="field"><label>Choices</label>${lockedList(q.options)}</div>` : ''}
-    ${hasOptions && !locked ? `<div class="field"><label>Choices (one per line)</label>
+    ${GRID_TYPES.includes(q.type) ? gridEditorHtml(q, sIdx, qIdx) : ''}
+    ${hasOptions ? `<div class="field"><label>Choices (one per line)</label>
       <textarea rows="4" oninput="updateQuestionOptions(${sIdx},${qIdx},this.value)">${escapeHtml((q.options||[]).join('\n'))}</textarea>
       ${sortButtonsHtml(sIdx, qIdx, 'options')}
     </div>` : ''}
@@ -7990,7 +7934,6 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
       </label>
     </div>` : ''}
     ${q.type===TABLE_TYPE ? tableEditorHtml(q, sIdx, qIdx) : ''}
-    ${q.type==='steps' ? `<p class="helptext">Ministers add a step each time they move into a new part of the session: pick Inner healing, Physical healing, Deliverance or Other, then fill in what that type asks. Set up what each type asks under the <strong>Prayer types</strong> tab above.</p>` : ''}
     ${q.type==='radio' ? radioTextBoxEditorHtml(q, sIdx, qIdx) : ''}
     ${q.type==='number' ? `<div class="field-row">
       <div class="field"><label>Minimum</label><input type="number" value="${q.min??''}" oninput="updateQuestionField(${sIdx},${qIdx},'min',this.value===''?undefined:Number(this.value))"></div>
@@ -8012,23 +7955,19 @@ window.updateQuestionField = function(sIdx, qIdx, field, value){
   markSchemaDirty();
 };
 window.updateQuestionFieldAndRerender = function(sIdx, qIdx, field, value){
-  if(field==='required' && lockedAt(sIdx, qIdx)) value = true;
   D().SECTIONS[sIdx].questions[qIdx][field] = value;
   markSchemaDirty();
   renderFormEditor();
 };
 window.updateGridList = function(sIdx, qIdx, which, text){
-  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   D().SECTIONS[sIdx].questions[qIdx][which] = text.split('\n').map(s=>s.trim()).filter(Boolean);
   edSetDirty(true);
 };
 window.updateQuestionOptions = function(sIdx, qIdx, text){
-  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   D().SECTIONS[sIdx].questions[qIdx].options = text.split('\n').map(s=>s.trim()).filter(Boolean);
   markSchemaDirty();
 };
 window.onQuestionTypeChange = function(sIdx, qIdx, newType){
-  if(lockedAt(sIdx, qIdx)){ lockedRefuse(); renderFormEditor(); return; }
   const q = D().SECTIONS[sIdx].questions[qIdx];
   q.type = newType;
   if(TYPES_WITH_OPTIONS.includes(newType) && !Array.isArray(q.options)) q.options = ['Yes','No'];
@@ -8052,7 +7991,6 @@ window.addQuestion = function(sIdx){
   renderFormEditor();
 };
 window.deleteQuestion = async function(sIdx, qIdx){
-  if(lockedAt(sIdx, qIdx)) return lockedRefuse();
   const q = D().SECTIONS[sIdx].questions[qIdx];
   if(!(await askConfirm(`Delete the question "${q.label}"? Any other question whose visibility depends on this one will need to be fixed manually.`))) return;
   D().SECTIONS[sIdx].questions.splice(qIdx,1);
@@ -8098,7 +8036,6 @@ window.addFormSection = function(){
 };
 window.deleteSection = async function(sIdx){
   const sec = D().SECTIONS[sIdx];
-  if(sec.questions.some(isLockedQ)) return notifyError("This section holds a question used by reports. Move that question to another section first, then delete this one.");
   if(!(await askConfirm(`Delete the whole "${sec.title}" section and all ${sec.questions.length} question(s) in it?`))) return;
   D().SECTIONS.splice(sIdx,1);
   markSchemaDirty();
@@ -8154,202 +8091,6 @@ window.onVisibleIfValueChange = function(kind, sIdx, qIdx, value, isArray){
   markSchemaDirty();
 };
 
-/* =========================================================================
-   PRAYER TYPES (Settings > Session Notes > Prayer types, 2026-12-09)
-   Edits D().PRAYER_TYPES of the Session form: what each step type asks in
-   the Prayer steps question (js/prayerSteps.js). Saved with the Session
-   form. Paths below are dotted, relative to D().PRAYER_TYPES, e.g.
-   "0.sequences.2.questions". Locked questions (prayer-type report) can
-   only be reworded.
-========================================================================= */
-let prayerTypesMode = false;
-const ptOpen = new Set();
-function ptRoot(){
-  if(!D().PRAYER_TYPES) D().PRAYER_TYPES = FPHMSteps.typesOf(D());
-  return D().PRAYER_TYPES;
-}
-function ptGet(path){ return path.split('.').reduce((o,k)=>o==null?o:o[k], ptRoot()); }
-const ptJs = v => escapeHtml(JSON.stringify(v));
-function ptRerender(){
-  const y = window.scrollY;
-  renderFormEditor();
-  window.scrollTo(0, y);
-}
-window.ptSet = function(path, key, value){ ptGet(path)[key] = value; markSchemaDirty(); };
-window.ptSetR = function(path, key, value){ ptGet(path)[key] = value; markSchemaDirty(); ptRerender(); };
-window.ptToggleOpen = function(key, open){ if(open) ptOpen.add(key); else ptOpen.delete(key); };
-window.ptMove = function(path, i, d){
-  const a = ptGet(path); if(i+d<0 || i+d>=a.length) return;
-  [a[i], a[i+d]] = [a[i+d], a[i]]; markSchemaDirty(); ptRerender();
-};
-window.ptRemove = async function(path, i, what){
-  const a = ptGet(path);
-  if(a[i] && a[i].locked){ lockedRefuse(); return; }
-  if(!(await askConfirm(`Remove ${what}? You can undo this with "Discard unsaved changes" until you save.`))) return;
-  const gone = a[i] && a[i].id;
-  a.splice(i,1);
-  if(gone) a.forEach(x=>{ if(x.showIf && x.showIf.id===gone) delete x.showIf; });
-  markSchemaDirty(); ptRerender();
-};
-window.ptAddQuestion = function(path){
-  const a = ptGet(path);
-  const id = 'q' + Date.now().toString(36) + Math.floor(Math.random()*1000);
-  a.push({ id, label:'New question', type:'yesno' });
-  ptOpen.add(path + '#' + id);
-  markSchemaDirty(); ptRerender();
-};
-window.ptAddSequence = function(path){
-  const a = ptGet(path);
-  let n = a.length + 1; while(a.some(x=>x.name==='New sequence '+n)) n++;
-  a.push({ name:'New sequence '+n, questions:[] });
-  markSchemaDirty(); ptRerender();
-};
-window.ptSetType = function(path, i, type){
-  const x = ptGet(path)[i];
-  if(x.locked){ lockedRefuse(); ptRerender(); return; }
-  x.type = type;
-  if(['choice','checks'].includes(type) && !(x.options||[]).length) x.options = ['Option 1','Option 2'];
-  if(!['choice','checks'].includes(type)) delete x.options;
-  // a question others depend on keeps working only with matching values
-  ptGet(path).forEach(o=>{ if(o.showIf && o.showIf.id===x.id) delete o.showIf; });
-  markSchemaDirty(); ptRerender();
-};
-window.ptSetOptions = function(path, i, text){
-  const x = ptGet(path)[i];
-  if(x.locked) return lockedRefuse();
-  x.options = text.split('\n').map(t=>t.trim()).filter(Boolean);
-  markSchemaDirty();
-};
-window.ptSetShowIf = function(path, i, part, value){
-  const list = ptGet(path), x = list[i];
-  if(x.locked){ lockedRefuse(); ptRerender(); return; }
-  if(part==='id'){
-    if(!value){ delete x.showIf; }
-    else { const t = list.find(o=>o.id===value); x.showIf = { id:value, is: t ? (t.type==='yesno' ? 'Yes' : (t.options||[])[0]||'') : '' }; }
-  } else if(x.showIf) x.showIf.is = value;
-  markSchemaDirty(); ptRerender();
-};
-function ptQuestionHtml(path, x, i, list){
-  const lockedList = arr => `<ul class="locked-list">${(arr||[]).map(o=>`<li>${escapeHtml(o)}</li>`).join('')}</ul>`;
-  const key = path + '#' + x.id;
-  const before = list.slice(0, i).filter(o=>['yesno','choice','checks'].includes(o.type));
-  const target = x.showIf ? list.find(o=>o.id===x.showIf.id) : null;
-  const tOpts = target ? (target.type==='yesno' ? ['Yes','No'] : target.options||[]) : [];
-  const lk = !!x.locked;
-  const typeLabel = (FPHMSteps.Q_TYPES.find(t=>t.id===x.type)||{}).label || x.type;
-  const cond = target ? ` · shows if "${escapeHtml(target.label)}" is ${escapeHtml(x.showIf.is)}` : '';
-  return `<details class="pt-q" ${ptOpen.has(key)?'open':''} ontoggle="ptToggleOpen(${ptJs(key)}, this.open)">
-    <summary><span class="pt-q-label">${escapeHtml(x.label||'(no question text)')}</span>
-      <span class="pt-q-meta">${escapeHtml(typeLabel)}${x.required?' · required':''}${cond}</span>${lk?' <span class="tag reports">Used by reports</span>':''}</summary>
-    <div class="pt-q-body">
-      <div class="field"><label>Question text</label><input type="text" value="${escapeHtml(x.label||'')}" oninput="ptSet(${ptJs(path+'.'+i)},'label',this.value)"></div>
-      <div class="field-row">
-        <div class="field"><label>Answer type</label><select ${lk?'disabled':''} onchange="ptSetType(${ptJs(path)},${i},this.value)">
-          ${FPHMSteps.Q_TYPES.map(t=>`<option value="${t.id}" ${x.type===t.id?'selected':''}>${t.label}</option>`).join('')}</select></div>
-        <div class="field"><label>Short name in summaries</label><input type="text" value="${escapeHtml(x.short||'')}" placeholder="${escapeHtml(String(x.label||'').replace(/\?\s*$/,''))}" oninput="ptSet(${ptJs(path+'.'+i)},'short',this.value.trim()||undefined)"></div>
-      </div>
-      ${['choice','checks'].includes(x.type) ? (lk ? `<div class="field"><label>Choices</label>${lockedList(x.options||[])}</div>`
-        : `<div class="field"><label>Choices (one per line)</label><textarea rows="3" oninput="ptSetOptions(${ptJs(path)},${i},this.value)">${escapeHtml((x.options||[]).join('\n'))}</textarea></div>`) : ''}
-      ${lk ? (x.showIf ? `<p class="helptext">Shows only when "${escapeHtml((target||{}).label||x.showIf.id)}" is ${escapeHtml(x.showIf.is)}. This can't be changed because reports use it.</p>` : '')
-        : `<div class="field-row"><div class="field"><label>Show</label><select onchange="ptSetShowIf(${ptJs(path)},${i},'id',this.value)">
-          <option value="">Always</option>${before.map(o=>`<option value="${escapeHtml(o.id)}" ${x.showIf&&x.showIf.id===o.id?'selected':''}>Only if "${escapeHtml(o.label)}" is…</option>`).join('')}</select></div>
-          ${target ? `<div class="field"><label>Answer</label><select onchange="ptSetShowIf(${ptJs(path)},${i},'is',this.value)">${tOpts.map(o=>`<option ${x.showIf.is===o?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select></div>` : ''}</div>`}
-      <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:8px 0;"><input type="checkbox" ${x.required?'checked':''} ${lk?'disabled':''} onchange="ptSetR(${ptJs(path+'.'+i)},'required',this.checked)"> Required</label>
-      <div class="toolbar">
-        <button type="button" class="btn secondary" ${i===0?'disabled':''} onclick="ptMove(${ptJs(path)},${i},-1)">Move up</button>
-        <button type="button" class="btn secondary" ${i===list.length-1?'disabled':''} onclick="ptMove(${ptJs(path)},${i},1)">Move down</button>
-        ${lk ? '' : `<button type="button" class="btn danger" onclick="ptRemove(${ptJs(path)},${i},'this question')">Remove question</button>`}
-      </div>
-    </div></details>`;
-}
-function ptListHtml(path, addLabel){
-  const list = ptGet(path) || [];
-  return `<div class="pt-list">${list.map((x,i)=>ptQuestionHtml(path, x, i, list)).join('') || '<p class="helptext">No questions.</p>'}</div>
-    <button type="button" class="btn secondary" onclick="ptAddQuestion(${ptJs(path)})">${addLabel}</button>`;
-}
-function ptSequenceHtml(path, sq, i, n){
-  const key = path + '#seq' + i + ':' + sq.name;
-  const qs = sq.questions || (sq.questions = []);
-  return `<details class="pt-seq" ${ptOpen.has(key)?'open':''} ontoggle="ptToggleOpen(${ptJs(key)}, this.open)">
-    <summary><span class="pt-q-label">${escapeHtml(sq.name||'(no name)')}</span><span class="pt-q-meta">${qs.length ? qs.length + ' follow-up question' + (qs.length>1?'s':'') : 'no follow-up questions'}</span></summary>
-    <div class="pt-q-body">
-      <div class="field"><label>Sequence name</label><input type="text" value="${escapeHtml(sq.name||'')}" onchange="ptSetR(${ptJs(path+'.'+i)},'name',this.value.trim())"></div>
-      <div class="pt-sub">Follow-up questions for ${escapeHtml(sq.name||'this sequence')}</div>
-      ${ptListHtml(path+'.'+i+'.questions', '+ Add follow-up question')}
-      <div class="toolbar" style="margin-top:16px;">
-        <button type="button" class="btn secondary" ${i===0?'disabled':''} onclick="ptMove(${ptJs(path)},${i},-1)">Move up</button>
-        <button type="button" class="btn secondary" ${i===n-1?'disabled':''} onclick="ptMove(${ptJs(path)},${i},1)">Move down</button>
-        <button type="button" class="btn danger" onclick="ptRemove(${ptJs(path)},${i},'the sequence ${escapeHtml(JSON.stringify(sq.name||'')).slice(1,-1).replace(/'/g,'')}')">Remove sequence</button>
-      </div>
-    </div></details>`;
-}
-function renderPrayerTypesEditor(box){
-  if(!window.FPHMSteps){ box.innerHTML = '<p class="errbox">The prayer steps code did not load. Reload the page.</p>'; return; }
-  if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
-  const types = ptRoot();
-  const hasQ = FPHMSteps.hasSteps(D());
-  box.innerHTML = (hasQ ? '' : `<p class="errbox" style="margin-bottom:16px;">The Session form has no <strong>Prayer steps</strong> question yet, so these prayer types aren't used. On the Session tab, add a question with the answer type "Prayer steps (add steps through the session)", then Save.</p>`)
-    + types.map((t, ti)=>{
-      const p = String(ti);
-      const ground = types.find(x=>x.id===(t.groundType||'inner'));
-      const body = t.kind==='deliverance'
-        ? `<div class="pt-sub">Testing for spirits</div>${ptListHtml(p+'.testQuestions', '+ Add testing question')}
-           <div class="pt-sub">Questions for each spirit</div>
-           <p class="helptext">When "Deal with the ground?" is Yes, the ${escapeHtml(ground ? ground.name : 'Inner healing')} sequences open right under it, and the questions after it wait until that's done.</p>
-           ${ptListHtml(p+'.spiritQuestions', '+ Add spirit question')}`
-        : `<div class="pt-sub">Sequences</div>
-           <label style="display:flex;align-items:center;gap:8px;font-weight:400;margin:0 0 8px;"><input type="checkbox" ${t.oneSequence?'checked':''} onchange="ptSetR(${ptJs(p)},'oneSequence',this.checked)"> One sequence per step (ministers pick one from a list, then answer its questions)</label>
-           <div class="pt-list">${(t.sequences||[]).map((sq,i)=>ptSequenceHtml(p+'.sequences', sq, i, t.sequences.length)).join('')}</div>
-           <button type="button" class="btn secondary" onclick="ptAddSequence(${ptJs(p+'.sequences')})">+ Add sequence</button>
-           <div class="pt-sub">${t.oneSequence ? 'Asked after the sequence is picked' : 'Asked for every sequence'}</div>
-           ${ptListHtml(p+'.common', '+ Add question for every sequence')}`;
-      return `<section class="settings-card pt-type ps-cat-${t.id}">
-        <h2>${escapeHtml(t.name)}</h2>
-        <div class="field-row">
-          <div class="field"><label>Name shown to ministers</label><input type="text" value="${escapeHtml(t.name||'')}" onchange="ptSetR(${ptJs(p)},'name',this.value.trim()||${ptJs(t.name)})"></div>
-          <div class="field"><label>Hint under the name</label><input type="text" value="${escapeHtml(t.hint||'')}" oninput="ptSet(${ptJs(p)},'hint',this.value)"></div>
-        </div>${body}</section>`;
-    }).join('');
-}
-// Problems that would break filling in or the report; checked on Save.
-function prayerTypesProblems(draft){
-  const out = [];
-  const stepsQs = [];
-  (draft.SECTIONS||[]).forEach(s=>(s.questions||[]).forEach(q=>{ if(q.type==='steps') stepsQs.push(q); }));
-  if(stepsQs.length>1) out.push('The Session form can have only one Prayer steps question.');
-  if(!draft.PRAYER_TYPES) return out;
-  const checkList = (list, where) => {
-    const seen = new Set();
-    (list||[]).forEach((x,i)=>{
-      if(!String(x.label||'').trim()) out.push(`${where}: a question has no text.`);
-      if(seen.has(x.id) || FPHMSteps.RESERVED_IDS.includes(x.id)) out.push(`${where}: "${x.label}" has an id that is already used.`);
-      seen.add(x.id);
-      if(['choice','checks'].includes(x.type) && !(x.options||[]).length) out.push(`${where}: "${x.label}" needs at least one choice.`);
-      if(x.showIf){
-        const t = (list||[]).slice(0,i).find(o=>o.id===x.showIf.id);
-        const opts = t ? (t.type==='yesno' ? ['Yes','No'] : t.options||[]) : [];
-        if(!t || !opts.includes(x.showIf.is)) out.push(`${where}: "${x.label}" shows only for an answer that no longer exists. Pick it again.`);
-      }
-    });
-  };
-  draft.PRAYER_TYPES.forEach(t=>{
-    if(t.kind==='deliverance'){
-      checkList(t.testQuestions, `${t.name}, testing`);
-      checkList(t.spiritQuestions, `${t.name}, spirits`);
-      FPHMSteps.LOCKED_IDS.test.forEach(id=>{ if(!(t.testQuestions||[]).some(x=>x.id===id && x.locked)) out.push(`${t.name}: a question used by reports is missing. Press "Discard unsaved changes".`); });
-      FPHMSteps.LOCKED_IDS.spirit.forEach(id=>{ if(!(t.spiritQuestions||[]).some(x=>x.id===id && x.locked)) out.push(`${t.name}: a question used by reports is missing. Press "Discard unsaved changes".`); });
-    } else {
-      const names = (t.sequences||[]).map(s=>String(s.name||'').trim());
-      if(!names.length) out.push(`${t.name} needs at least one sequence.`);
-      if(names.some(n=>!n)) out.push(`${t.name}: a sequence has no name.`);
-      if(names.some((n,i)=>n && names.indexOf(n)!==i)) out.push(`${t.name}: two sequences have the same name.`);
-      (t.sequences||[]).forEach(sq=>checkList(sq.questions, `${t.name}, ${sq.name}`));
-      checkList(t.common, `${t.name}, every sequence`);
-    }
-  });
-  return [...new Set(out)];
-}
-
 async function saveFormSchema(){
   const msg = $('#formEditorMsg');
   msg.hidden = true;
@@ -8379,18 +8120,10 @@ async function saveFormSchema(){
     if(s.visibleIf && s.visibleIf.id && !hasValue(s.visibleIf)) noValue.push(`Section "${s.title}"`);
     s.questions.forEach(q=>{ if(q.visibleIf && q.visibleIf.id && !hasValue(q.visibleIf)) noValue.push(`Question "${q.label}"`); });
   });
-  const lockBad = lockedProblems(draft);
-  const ptBad = notes && !call && window.FPHMSteps ? prayerTypesProblems(draft) : [];
-  if(ptBad.length){
-    msg.hidden = false; msg.className = 'errbox';
-    msg.textContent = 'Prayer types: ' + ptBad.join(' ');
-    return;
-  }
-  if(dupes.length || brokenRefs.length || noValue.length || rowSrc.length || tbBad.length || tblBad.length || lockBad.length){
+  if(dupes.length || brokenRefs.length || noValue.length || rowSrc.length || tbBad.length || tblBad.length){
     msg.hidden = false;
     msg.className = 'errbox';
     msg.innerHTML = [
-      lockBad.length ? `These questions are used by reports and were removed or changed - press "Discard unsaved changes" to get them back: ${lockBad.join(', ')}.` : '',
       dupes.length ? `Duplicate question id(s): ${[...new Set(dupes)].join(', ')}.` : '',
       brokenRefs.length ? `These have a "show only if" pointing at a question that no longer exists or hasn't been chosen yet: ${brokenRefs.join(', ')}.` : '',
       noValue.length ? `These have a "show only if" with no value chosen, so they would never show - pick a value: ${noValue.join(', ')}.` : '',
@@ -8494,11 +8227,7 @@ function showNotesEditor(){
   }
   msg.hidden = true;
   host.hidden = false;
-  // "Prayer types" edits the Session form's PRAYER_TYPES with the same
-  // Save / Discard / Preview buttons as the Session tab.
-  if(notesSettingsForm==='types') notesSettingsForm = 'notes';
-  prayerTypesMode = false;
-  showEditor(notesSettingsForm==='call' ? 'call' : 'notes');
+  showEditor(notesSettingsForm);
 }
 function sessionNotesFor(sessionId){ return sessionNotes.find(n=>n.sessionId===sessionId) || null; }
 function callNotesFor(sessionId){ return callNotes.find(n=>n.sessionId===sessionId) || null; }
@@ -8646,53 +8375,10 @@ function notesEvalCond(cond, answers){
   return FPHM.evalCond(cond, answers);
 }
 let notesCtx = null; // { session, schema, answers, existing, formVersion }
-// Session Notes form with the prototype's structure and logic (2026-12-09.5,
-// Andrew: replace the form, don't open a separate screen). js/prayerSteps.js
-// fills #notesBody with Chief prayer need + steps; the form keeps its own
-// title, Cancel and Save. Saves the same SessionNotes record as before.
-function openStepsNotesForm(s, existing){
-  const rec = existing ? existing.record : null;
-  notesCtx = { session: s, existing, stepsForm: true, schema: null,
-    formVersion: rec ? rec.formVersion : notesSchemaVersion, answers: {}, firstSession: sessionNumberOf(s)===1 };
-  const lead = s.ministers.find(m=>m.role==='Lead');
-  const leadName = lead ? (ministers.find(m=>m.id===lead.id)||{}).name : '';
-  $('#btnNotesSave').hidden = false;
-  $('#notesTitle').textContent = 'Session Notes';
-  $('#notesSub').textContent = `${s.recipName} · ${fmtShort(s.date)}${leadName ? ' · Lead: '+leadName : ''}`;
-  $('#notesMsg').hidden = true;
-  $('#btnNotesDownload').hidden = !existing;
-  renderEarlierNotes(s);
-  FPHMSteps.mountForm($('#notesBody'), { types: FPHMSteps.typesOf(rec ? rec.schema : notesSchema), record: rec });
-  $('#notesModal').classList.add('open');
-  $('#notesModal .modal').scrollTop = 0;
-}
-async function saveStepsNotesForm(){
-  const msg = $('#notesMsg');
-  const fail = text => { msg.hidden = false; msg.className = 'errbox'; msg.textContent = text; };
-  const v = FPHMSteps.formValue();
-  if(!v || v.error){ fail(v ? v.error : 'Nothing to save.'); return; }
-  const c = notesCtx, s = c.session;
-  Object.assign(c, { schema: v.schema, answers: { need: v.need, steps: v.steps }, steps: v.steps });
-  const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord(c.answers)) };
-  try{
-    if(c.existing) await updateItem('notes', c.existing.id, fields);
-    else await createItem('notes', fields);
-    closeSessionNotes();
-    await loadAll();
-  }catch(e){
-    fail('Save failed: ' + e.message);
-  }
-}
 window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s) return;
   const existing = sessionNotesFor(sessionId);
-  // Step-by-step notes (the prototype's structure) for every new note;
-  // older question-form notes keep the form below.
-  if(window.FPHMSteps && FPHMSteps.mountForm && (!existing || FPHMSteps.isStepsRecord(existing.record))){
-    openStepsNotesForm(s, existing);
-    return;
-  }
   notesCtx = {
     session: s, existing,
     // An existing note reopens with the form it was written with; a new one
@@ -8739,7 +8425,6 @@ window.openCallNotes = function(sessionId){
   $('#notesModal').classList.add('open');
 };
 function renderNotesForm(){
-  if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm();
   const c = notesCtx;
   const sections = c.schema.SECTIONS||[];
   if(!sections.length || !sections.some(s=>(s.questions||[]).length)){
@@ -8754,20 +8439,7 @@ function renderNotesForm(){
       ${sec.intro ? `<div class="section-intro">${escapeHtml(sec.intro)}</div>` : ''}
       ${(sec.questions||[]).map((q,qi)=>notesQuestionHtml(q,si,qi)).join('')}
     </div>`).join('');
-  mountNotesSteps();
   notesApplyVisibility();
-}
-// Prayer steps question(s): one js/prayerSteps.js instance each. The
-// instance edits notesCtx.answers[qid] (the steps array) in place.
-function mountNotesSteps(){
-  notesCtx.stepsInst = [];
-  if(!window.FPHMSteps) return;
-  const types = FPHMSteps.typesOf(notesCtx.schema);
-  document.querySelectorAll('#notesBody .nt-steps').forEach(el=>{
-    const qid = el.dataset.qid;
-    if(!Array.isArray(notesCtx.answers[qid])) notesCtx.answers[qid] = [];
-    notesCtx.stepsInst.push(FPHMSteps.mount(el, { types, steps: notesCtx.answers[qid], confirm: askConfirm }));
-  });
 }
 // A grid's rows: its own list, or - when rowsFrom is set - the rows of an
 // earlier grid answered with the chosen value (e.g. only the "Yes" rows).
@@ -8848,12 +8520,7 @@ function notesQuestionHtml(q, si, qi){
   const label = `<label class="qlabel"${isChoice?'':` for="${id}"`}>${escapeHtml(q.label||'')}${q.required?'<span class="required-mark">*</span>':''}${notesCtx.kind==='call' ? pmVisTagHtml(q) : ''}</label>`;
   const esc = o => JSON.stringify(o).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
   let input = '';
-  if(q.type==='steps'){
-    // Step-by-step prayer notes: js/prayerSteps.js mounts into this box
-    // after the form renders (mountNotesSteps). The answer is the steps array.
-    if(!Array.isArray(v)) notesCtx.answers[q.id] = [];
-    input = `<div class="nt-steps" data-qid="${escapeHtml(q.id)}"></div>`;
-  } else if(q.type==='toggle'){
+  if(q.type==='toggle'){
     // Yes/No toggle (2026-11-23): an on/off switch, saved as "Yes" or "No";
     // starts off, so an untouched toggle saves "No".
     if(v!=='Yes' && v!=='No') notesCtx.answers[q.id] = 'No';
@@ -9014,13 +8681,6 @@ function notesVisibleAnswers(){
     (sec.questions||[]).forEach(q=>{
       if(!notesEvalCond(q.visibleIf, a) || !notesFirstOk(q)) return;
       const v = a[q.id];
-      if(q.type==='steps'){
-        const list = Array.isArray(v) ? v : [];
-        notesCtx.steps = list;
-        if(!list.length){ if(q.required) missing.push(q.label + ' (add at least one step)'); return; }
-        out[q.id] = list;
-        return;
-      }
       if(q.type===TABLE_TYPE){
         // Keep only known columns; the "Yes" text only when the answer is Yes;
         // rows with nothing filled in are dropped. Required = at least one row.
@@ -9052,8 +8712,6 @@ function notesVisibleAnswers(){
           else if(Array.isArray(src[r])){ const keep = src[r].filter(c=>cols.includes(c)); if(keep.length) clean[r] = keep; }
         });
         if(q.rowsFrom && rows.length===0) return;
-        // A locked (used by reports) one-column grid needs at least one tick.
-        if(q.required && q.locked && q.type==='choicegrid' && cols.length===1 && !Object.keys(clean).length){ missing.push(q.label + ' (tick at least one)'); return; }
         if(q.required && !(q.type==='choicegrid' && cols.length===1) && rows.some(r=>!(r in clean))){ missing.push(q.label + ' (every row)'); return; }
         if(Object.keys(clean).length) out[q.id] = clean;
         const gn = a[q.id + '__notes'];
@@ -9077,28 +8735,6 @@ function notesVisibleAnswers(){
   });
   return { answers: out, missing };
 }
-// Prayer received, for the later prayer-type report (Peter's spec,
-// 2026-12-07). Worked out on every save (edits too) from the step-by-step
-// notes: steps[].cat is a fixed id - inner | physical | deliverance | other -
-// never renamed. Notes filled in with the question form have no steps, so
-// they save received:null. Same function in index.html, preview/index.html,
-// portal/index.html and prototypes/session-steps: change them together.
-function notesReceived(steps){
-  if(!Array.isArray(steps)) return null;
-  const has = c => steps.some(s=>s && s.cat===c);
-  const deliv = steps.filter(s=>s && s.cat==='deliverance');
-  const spirits = [].concat(...deliv.map(s=>s.deliv && Array.isArray(s.deliv.spirits) ? s.deliv.spirits : []));
-  // inner healing for a spirit's ground inside deliverance
-  const innerWithinDeliverance = spirits.some(sp=>sp && sp.ground==='Yes' && sp.deal==='Yes' && Array.isArray(sp.ih) && sp.ih.length>0);
-  let deliveranceOutcome = null;
-  if(deliv.length){
-    const responded = deliv.some(s=>s.deliv && s.deliv.respond==='Yes');
-    deliveranceOutcome = !responded ? 'noResponse'
-      : (spirits.length && spirits.every(sp=>sp && sp.removed==='Yes')) ? 'allRemoved' : 'someNotRemoved';
-  }
-  return { inner: has('inner') || innerWithinDeliverance, physical: has('physical'), deliverance: has('deliverance'),
-    other: has('other'), innerWithinDeliverance, deliveranceOutcome };
-}
 function notesRecord(answers){
   const c = notesCtx, s = c.session;
   const nameOf = id => (ministers.find(m=>m.id===id)||{}).name || '';
@@ -9109,13 +8745,8 @@ function notesRecord(answers){
     savedAt: new Date().toISOString(),
     session: { id: s.id, recipName: s.recipName, date: s.date, time: s.time, endTime: s.endTime,
       lead: lead ? nameOf(lead.id) : '', ministers: s.ministers.map(m=>({ name: nameOf(m.id), role: m.role })) },
-    // A form with a Prayer steps question saves the prayer types it used,
-    // so the note reads the same however the types are edited later.
-    schema: (window.FPHMSteps && FPHMSteps.hasSteps(c.schema) && !c.schema.PRAYER_TYPES)
-      ? Object.assign({}, c.schema, { PRAYER_TYPES: FPHMSteps.typesOf(c.schema) }) : c.schema,
-    answers,
-    ...(Array.isArray(c.steps) ? { steps: c.steps } : {}),
-    received: notesReceived(c.steps)
+    schema: c.schema,
+    answers
   };
 }
 // Preview of the form as currently edited (including unsaved changes) - no
@@ -9134,15 +8765,8 @@ window.openNotesPreview = function(){
   $('#notesModal').classList.add('open');
 };
 window.saveSessionNotes = async function(){
-  if(notesCtx && notesCtx.stepsForm) return saveStepsNotesForm();
   if(notesCtx && notesCtx.preview) return;
   const msg = $('#notesMsg');
-  if((notesCtx.stepsInst||[]).some(x=>x.isEditing())){
-    msg.hidden = false; msg.className = 'errbox';
-    msg.textContent = 'Finish the step you are adding or editing (Add this step, or Cancel) before saving.';
-    return;
-  }
-  notesCtx.steps = undefined;
   const { answers, missing } = notesVisibleAnswers();
   if(missing.length){
     msg.hidden = false; msg.className = 'errbox';
@@ -9164,7 +8788,7 @@ window.saveSessionNotes = async function(){
     msg.textContent = 'Save failed: ' + e.message;
   }
 };
-window.closeSessionNotes = function(){ if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm(); $('#notesModal').classList.remove('open'); notesCtx = null; $('#btnNotesSave').textContent = 'Save Notes'; };
+window.closeSessionNotes = function(){ $('#notesModal').classList.remove('open'); notesCtx = null; $('#btnNotesSave').textContent = 'Save Notes'; };
 function callRecord(answers){
   const c = notesCtx, s = c.session;
   return {
@@ -9186,6 +8810,331 @@ window.downloadSessionNotesJson = function(){
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(()=>URL.revokeObjectURL(a.href), 1500);
 };
+/* =========================================================================
+   REPORTS — Freedom Sessions / Drop-In / Training statistics for an
+   arbitrary date range, computed here against the live sessions/ministers
+   already loaded and rendered into a standalone printable page (Blob +
+   window.open, not a data: URI - more reliable across browsers for a full
+   HTML document). The new tab has no access back to this app's data, so
+   every number is pre-computed into plain HTML before it's opened -
+   nothing in the report page re-fetches or recomputes anything itself.
+   Per the punch-list spec (item 10): one Generate produces all three as
+   distinct sections (not merged, not picked one-at-a-time), each a
+   year-by-year table with a shaded running-total column, plus a
+   collapsed-by-default minister breakdown that tags inactive ministers.
+========================================================================= */
+const REPORT_TYPES = [
+  { key: 'sessions', label: 'Freedom Sessions', noun: 'Freedom Session' },
+  { key: 'dropin', label: 'Sunday Drop-In', noun: 'Drop-In' },
+  { key: 'training', label: 'Training', noun: 'Training' }
+];
+// This Year/Last Year/Last Year + This Year/All Time, per the punch-list
+// spec (Last 3 Years swapped for a rolling 2-year range on 2026-09-24 at
+// the user's request - first tried as "Last Year to Date" meaning just
+// last year's own YTD slice, but that wasn't what was wanted; the actual
+// ask was last year PLUS this year together, i.e. Jan 1 of last year
+// through today) - same .range-preset pattern Quick Add Slots already
+// uses for its own (forward-looking) ranges.
+window.setReportRange = function(preset){
+  const now = new Date();
+  let from, to;
+  if(preset==='thisyear'){ from = new Date(now.getFullYear(),0,1); to = now; }
+  else if(preset==='lastyear'){ from = new Date(now.getFullYear()-1,0,1); to = new Date(now.getFullYear()-1,11,31); }
+  else if(preset==='last2years'){ from = new Date(now.getFullYear()-1,0,1); to = now; }
+  else if(preset==='alltime'){
+    const allCompleted = sessions.filter(s=>s.status==='Completed');
+    const earliest = allCompleted.length ? allCompleted.reduce((min,s)=> s.date<min ? s.date : min, allCompleted[0].date) : isoDate(now);
+    from = new Date(earliest+'T00:00'); to = now;
+  }
+  else return;
+  $('#reportFrom').value = isoDate(from);
+  $('#reportTo').value = isoDate(to);
+};
+// Completed only - a "statistics" report is inherently retrospective, same
+// convention completedStats() already uses for the Completed Sessions combo
+// card. Each type filters to exactly the apptType(s) it's about; Freedom
+// Sessions explicitly excludes Drop-in/Training the same way completedStats
+// does (one shared group event per occurrence, not an individual session).
+function reportSessionsFor(type, from, to){
+  return sessions.filter(s=>{
+    if(s.status!=='Completed' || s.date<from || s.date>to) return false;
+    if(type==='sessions') return !isGroupAppt(s.apptType);
+    if(type==='training') return s.apptType==='Training';
+    if(type==='dropin') return s.apptType==='Drop-in';
+    return false;
+  });
+}
+// Same per-recipient (not per-session) New/Returning split completedStats()
+// uses (splitNewReturning: new = first-ever session on/after periodFrom),
+// so the two counts add up to unique recipients, not total sessions.
+// Only called for Freedom Sessions -
+// Training/Drop-in share one literal recipName across every occurrence
+// ("Sunday Drop-In"/"Training"), so "unique recipients" isn't meaningful
+// there and callers skip this entirely for those two types.
+function reportRecipientSplit(list, periodFrom){
+  return splitNewReturning(list, periodFrom);
+}
+// Tags anyone no longer Active - the breakdown includes everyone with a
+// session in range regardless of current roster status, per the spec.
+// Hours use the same durationHours() the Prayer Ministers stats tile does
+// - a session's full duration credited to every minister on it, not
+// divided among them (attending a 1.5hr session is 1.5 hours spent,
+// regardless of how many others were also there).
+// isIndividual sections also get each minister's own recipient split
+// (same Unique Recipients/First-time/Follow-up stats the top-level year
+// row shows) - computed from just the sessions that minister was on, not
+// the whole list, so it lines up with "this minister's own recipients."
+function reportMinisterBreakdown(list, isIndividual, periodFrom){
+  const map = new Map();
+  list.forEach(s=>{
+    const hrs = durationHours(s);
+    s.ministers.forEach(m=>{
+      const min = ministers.find(x=>x.id===m.id);
+      if(!map.has(m.id)) map.set(m.id, { id: m.id, name: min ? min.name : 'Unknown', inactive: min ? min.status!=='Active' : false, count:0, leadCount:0, hours:0, sessions:[] });
+      const rec = map.get(m.id);
+      rec.count++;
+      if(m.role==='Lead') rec.leadCount++;
+      rec.hours += hrs;
+      rec.sessions.push(s);
+    });
+  });
+  const rows = [...map.values()];
+  if(isIndividual) rows.forEach(r=>{ r.split = reportRecipientSplit(r.sessions, periodFrom); });
+  rows.forEach(r=>{ delete r.sessions; });
+  return rows.sort((a,b)=> b.count-a.count || a.name.localeCompare(b.name));
+}
+const REPORT_MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+// Every calendar month touched by [from,to] - for a single year's own
+// clamped range this is at most 12, naturally stopping at the current
+// (partial) month when `to` is today rather than padding out the rest of
+// the year with months that haven't happened yet.
+function reportMonthsInRange(from, to){
+  const fromD = new Date(from+'T00:00'), toD = new Date(to+'T00:00');
+  const months = [];
+  let d = new Date(fromD.getFullYear(), fromD.getMonth(), 1);
+  const endD = new Date(toD.getFullYear(), toD.getMonth(), 1);
+  while(d<=endD){ months.push({y:d.getFullYear(), m:d.getMonth()}); d.setMonth(d.getMonth()+1); }
+  return months;
+}
+function monthClampedRange(y, m, rangeFrom, rangeTo){
+  const mFrom = `${y}-${String(m+1).padStart(2,'0')}-01`;
+  const lastDay = new Date(y, m+1, 0).getDate();
+  const mTo = `${y}-${String(m+1).padStart(2,'0')}-${String(lastDay).padStart(2,'0')}`;
+  return { from: mFrom<rangeFrom ? rangeFrom : mFrom, to: mTo>rangeTo ? rangeTo : mTo };
+}
+// isIndividual sections also need the recipient split per month (same
+// columns as the year row), not just a count. Hours is total session
+// hours for the month (durationHours() summed once per session, not per
+// minister on it - this is "how much ministry time happened", the same
+// quantity the year row's own Hours column totals up from).
+// Monthly Unique Recipients are a COHORT, not a per-month distinct count: a
+// recipient is counted once, in the month of their FIRST session within the
+// year's range, so the month rows add up to the year row's total (e.g. 43
+// unique recipients for 2026 = the 12 months summed). New vs Returning
+// uses the same rule as the year row (first-ever session on/after the
+// year's start => New), so those two columns also sum to the year's - a
+// month's New is exactly the people whose first-ever session was that month.
+// Sessions and Hours stay genuinely month-level. (Before 2026-09-30 each
+// month counted its own distinct recipients, so a recipient seen in three
+// months was counted three times and the column overshot the year total.)
+function reportCohortSplitByMonth(yearList, periodFrom){
+  const firstEver = recipientFirstEverDates();
+  const cohort = new Map();
+  yearList.forEach(s=>{
+    const key = s.recipName.trim().toLowerCase();
+    const c = cohort.get(key) || { first: s.date, key };
+    if(s.date < c.first) c.first = s.date;
+    cohort.set(key, c);
+  });
+  const byMonth = new Map();
+  cohort.forEach(c=>{
+    const mk = c.first.slice(0,7);
+    const cur = byMonth.get(mk) || { newCount:0, returning:0, total:0 };
+    const f = firstEver.get(c.key) || c.first;
+    if(!periodFrom || f >= periodFrom) cur.newCount++; else cur.returning++;
+    cur.total++;
+    byMonth.set(mk, cur);
+  });
+  return (y, m) => byMonth.get(`${y}-${String(m+1).padStart(2,'0')}`) || { newCount:0, returning:0, total:0 };
+}
+function reportMonthRows(type, yFrom, yTo, isIndividual){
+  const splitFor = isIndividual ? reportCohortSplitByMonth(reportSessionsFor(type, yFrom, yTo), yFrom) : null;
+  return reportMonthsInRange(yFrom, yTo).map(({y,m})=>{
+    const clamped = monthClampedRange(y, m, yFrom, yTo);
+    const list = reportSessionsFor(type, clamped.from, clamped.to);
+    const row = { label: REPORT_MONTH_NAMES[m], count: list.length, hours: list.reduce((sum,s)=>sum+durationHours(s), 0) };
+    if(isIndividual) row.split = splitFor(y, m);
+    return row;
+  });
+}
+function reportMinisterMonthRows(type, ministerId, yFrom, yTo, isIndividual){
+  // Same first-session cohort rule as reportMonthRows(), scoped to this
+  // minister's own sessions, so their monthly recipients sum to their year.
+  const splitFor = isIndividual
+    ? reportCohortSplitByMonth(reportSessionsFor(type, yFrom, yTo).filter(s=>s.ministers.some(x=>x.id===ministerId)), yFrom)
+    : null;
+  return reportMonthsInRange(yFrom, yTo).map(({y,m})=>{
+    const clamped = monthClampedRange(y, m, yFrom, yTo);
+    const list = reportSessionsFor(type, clamped.from, clamped.to).filter(s=>s.ministers.some(x=>x.id===ministerId));
+    const leadCount = list.filter(s=>s.ministers.find(x=>x.id===ministerId).role==='Lead').length;
+    const row = { label: REPORT_MONTH_NAMES[m], count: list.length, leadCount, hours: list.reduce((sum,s)=>sum+durationHours(s), 0) };
+    if(isIndividual) row.split = splitFor(y, m);
+    return row;
+  });
+}
+// Year rows newest-first (matches how the admin actually wants to read
+// it - this year's numbers first, then last year, etc.), with each year
+// expandable into month rows IN THE SAME TABLE (each column shows that
+// month's version of the stat, not a separate nested table). Directly
+// underneath each year - as its OWN always-visible row, not hidden
+// behind expanding the year first (changed 2026-09-27 at the user's
+// request: it wasn't clear the minister breakdown belonged to that
+// specific year when you had to open the year to even find the toggle) -
+// sits that year's own "Show minister breakdown for {year}" row, a
+// separate nested table again (deliberately NOT folded into the
+// year-table's own rows/columns; a minister's stats - As Lead, Hours -
+// aren't the same kind of figure as a year/month's Sessions/recipient
+// split, so they don't share columns cleanly), re-themed with the same
+// border color, header treatment, and chevron styling as the year-table
+// so it reads as part of one visual family instead of a visibly
+// different sub-widget. Not one minister breakdown merged across the
+// whole selected range - each year gets its own, and for a multi-year
+// range the pattern repeats: Year → its Ministers → next Year → its
+// Ministers → ... so it's visually unambiguous which year a given
+// minister breakdown belongs to.
+//
+// No running-total column (removed 2026-09-24 - shaded to stand out from
+// the plain Sessions column, but the user found the shading itself the
+// confusing part and just wanted it gone). Instead, when the picked date
+// range spans more than one calendar year, a single non-expandable Total
+// row is appended after the last year with the whole range's own totals
+// - Sessions/Hours/(Freedom Sessions) recipient split computed fresh
+// from the full from/to list, not summed from the per-year rows, so a
+// recipient who shows up in two different years is still only counted
+// once in Unique Recipients.
+function buildReportSection(typeInfo, from, to){
+  const { key: type, label, noun } = typeInfo;
+  const isIndividual = type==='sessions';
+  const fromY = new Date(from+'T00:00').getFullYear();
+  const toY = new Date(to+'T00:00').getFullYear();
+  const colCount = isIndividual ? 7 : 4;
+
+  let yearRowsHtml = '';
+  for(let y=toY; y>=fromY; y--){
+    const yFrom = y===fromY ? from : `${y}-01-01`;
+    const yTo = y===toY ? to : `${y}-12-31`;
+    const list = reportSessionsFor(type, yFrom, yTo);
+    const yid = `y-${type}-${y}`;
+
+    let extraCols = '';
+    if(isIndividual){
+      const split = reportRecipientSplit(list, yFrom);
+      extraCols = `<td>${split.total}</td><td>${split.newCount}</td><td>${split.returning}</td>`;
+    }
+
+    const yearHours = list.reduce((sum,s)=>sum+durationHours(s), 0);
+
+    const monthRows = reportMonthRows(type, yFrom, yTo, isIndividual);
+    const monthRowsHtml = monthRows.length ? monthRows.map(m=>{
+      let mExtraCols = '';
+      if(isIndividual){
+        mExtraCols = `<td>${m.split.total}</td><td>${m.split.newCount}</td><td>${m.split.returning}</td>`;
+      }
+      return `
+        <tr class="detail-row month-row" data-group="${yid}" hidden>
+          <td></td><td class="month-label">${m.label}</td><td>${m.count}</td>
+          ${mExtraCols}<td>${m.hours.toFixed(1)}</td>
+        </tr>`;
+    }).join('') : '';
+
+    const ministerColCount = isIndividual ? 8 : 5;
+    const ministerRows = reportMinisterBreakdown(list, isIndividual, yFrom);
+    const mbid = `mb-${type}-${y}`;
+    const ministerHtml = ministerRows.length ? ministerRows.map(r=>{
+      const mid = `m-${type}-${y}-${r.id}`;
+      let rExtraCols = '';
+      if(isIndividual){
+        rExtraCols = `<td>${r.split.total}</td><td>${r.split.newCount}</td><td>${r.split.returning}</td>`;
+      }
+      const mMonthHtml = reportMinisterMonthRows(type, r.id, yFrom, yTo, isIndividual).map(m=>{
+        let mmExtraCols = '';
+        if(isIndividual){
+          mmExtraCols = `<td>${m.split.total}</td><td>${m.split.newCount}</td><td>${m.split.returning}</td>`;
+        }
+        return `<tr><td>${m.label}</td><td>${m.count}</td>${mmExtraCols}<td>${m.leadCount}</td><td>${m.hours.toFixed(1)}</td></tr>`;
+      }).join('');
+      const mMonthTheadCols = isIndividual
+        ? '<th>Month</th><th>Sessions</th><th>Unique Recipients</th><th>New</th><th>Returning</th><th>As Lead</th><th>Hours</th>'
+        : '<th>Month</th><th>Sessions</th><th>As Lead</th><th>Hours</th>';
+      return `
+        <tr class="sub-row" onclick="toggleRow('${mid}')">
+          <td class="chevron"><span id="chev-${mid}">▸</span></td>
+          <td>${escapeHtml(r.name)}${r.inactive ? ' <span class="inactive-tag">Inactive</span>' : ''}</td>
+          <td>${r.count}</td>${rExtraCols}<td>${r.leadCount}</td><td>${r.hours.toFixed(1)}</td>
+        </tr>
+        <tr class="detail-row" id="${mid}" hidden>
+          <td colspan="${ministerColCount}"><div class="table-scroll"><table class="month-table"><thead><tr>${mMonthTheadCols}</tr></thead><tbody>${mMonthHtml}</tbody></table></div></td>
+        </tr>`;
+    }).join('') : `<tr><td colspan="${ministerColCount}" class="empty">No ministers recorded in this year.</td></tr>`;
+
+    yearRowsHtml += `
+      <tr class="sub-row year-row" onclick="toggleGroup('${yid}')">
+        <td class="chevron"><span id="chev-${yid}">▸</span></td>
+        <td>${y}</td><td>${list.length}</td>
+        ${extraCols}<td>${yearHours.toFixed(1)}</td>
+      </tr>
+      ${monthRowsHtml}
+      <tr class="detail-row minister-section-row">
+        <td colspan="${colCount}">
+          <div class="toggle-trigger" onclick="toggleRow('${mbid}')"><span id="chev-${mbid}">▸</span> Show minister breakdown for ${y} (${ministerRows.length})</div>
+          <div id="${mbid}" class="minister-wrap" hidden>
+            <div class="table-scroll">
+            <table class="minister-table">
+              <thead><tr><th></th><th>Minister</th><th>Sessions</th>${isIndividual ? '<th>Unique Recipients</th><th>New</th><th>Returning</th>' : ''}<th>As Lead</th><th>Hours</th></tr></thead>
+              <tbody>${ministerHtml}</tbody>
+            </table>
+            </div>
+          </div>
+        </td>
+      </tr>`;
+  }
+  if(!yearRowsHtml) yearRowsHtml = `<tr><td colspan="${colCount}" class="empty">No completed ${escapeHtml(noun.toLowerCase())} sessions in this range.</td></tr>`;
+  else if(toY > fromY){
+    const fullList = reportSessionsFor(type, from, to);
+    const totalHours = fullList.reduce((sum,s)=>sum+durationHours(s), 0);
+    let totalExtraCols = '';
+    if(isIndividual){
+      const split = reportRecipientSplit(fullList, from);
+      totalExtraCols = `<td>${split.total}</td><td>${split.newCount}</td><td>${split.returning}</td>`;
+    }
+    yearRowsHtml += `
+      <tr class="total-row">
+        <td></td><td>Total</td><td>${fullList.length}</td>
+        ${totalExtraCols}<td>${totalHours.toFixed(1)}</td>
+      </tr>`;
+  }
+
+  const theadCols = isIndividual
+    ? '<th></th><th>Year</th><th>Sessions</th><th>Unique Recipients</th><th>New</th><th>Returning</th><th>Hours</th>'
+    : '<th></th><th>Year</th><th>Sessions</th><th>Hours</th>';
+
+  return `
+    <section class="report-section">
+      <div class="section-head">
+        <h2>${escapeHtml(label)}</h2>
+        <div class="section-toggle no-print">
+          <button type="button" onclick="setSectionYears(this.closest('.report-section'),true)">Expand years</button>
+          <button type="button" onclick="setSectionYears(this.closest('.report-section'),false)">Collapse years</button>
+        </div>
+      </div>
+      <div class="table-scroll">
+      <table class="year-table">
+        <thead><tr>${theadCols}</tr></thead>
+        <tbody>${yearRowsHtml}</tbody>
+      </table>
+      </div>
+    </section>`;
+}
 /* ---- STATISTICS TAB (ministry statistics report) ----
    The leadership report: this year to date against the SAME dates last
    year, with last year's full year for context only (never used for a %).
@@ -9232,104 +9181,24 @@ const ST_SECTIONS_KEY = 'fphm_stat_sections_off';
 let statSectionsOff = (()=>{ try{ const a = JSON.parse(localStorage.getItem(ST_SECTIONS_KEY)||'[]'); return new Set(Array.isArray(a) ? a : []); }catch(e){ return new Set(); } })();
 function stOn(k){ return !statSectionsOff.has(k); }
 function stSaveSections(){ try{ localStorage.setItem(ST_SECTIONS_KEY, JSON.stringify([...statSectionsOff])); }catch(e){} }
-// Section ORDER (2026-12-09.14): the admin can move sections up/down or drag
-// them. Remembered in this browser; a section added later slots in at its
-// default place. Used by the screen report, both Word files and the charts.
-const ST_ORDER_KEY = 'fphm_stat_sections_order';
-const ST_DEFAULT_ORDER = ST_SECTIONS.map(x=>x.k);
-// Neighbouring sections in the same group share a page.
-const ST_SCREEN_GROUP = { summary:1, note:1, monthly:2, running:2, dropin:3, journey:3, team:4, journeyMin:5 };
-const ST_WORD_GROUP   = { summary:1, note:1, monthly:1, running:1, dropin:2, journey:2, team:3, journeyMin:4 };
-let statOrder = (()=>{
-  try{
-    const a = JSON.parse(localStorage.getItem(ST_ORDER_KEY)||'null');
-    if(Array.isArray(a)){
-      const keep = [...new Set(a.filter(k=>ST_DEFAULT_ORDER.includes(k)))];
-      ST_DEFAULT_ORDER.forEach((k,i)=>{ if(!keep.includes(k)) keep.splice(Math.min(i, keep.length), 0, k); });
-      return keep;
-    }
-  }catch(e){}
-  return ST_DEFAULT_ORDER.slice();
-})();
-function stOrder(){ return statOrder; }
-function stSaveOrder(){ try{ localStorage.setItem(ST_ORDER_KEY, JSON.stringify(statOrder)); }catch(e){} }
-function stIsDefaultOrder(){ return statOrder.join(',')===ST_DEFAULT_ORDER.join(','); }
-function stFirstOn(keys){ return stOrder().find(k=>keys.includes(k) && stOn(k)) || null; }
-// Figure numbers follow the included sections in their chosen order, so they
-// never skip. The leadership Word file has no Ministry Team, so it passes false.
-function stFigNumbers(withLeaderOnly = true){
-  const FIG = { summary:'card', monthly:'monthly', running:'running', team:'led' };
+// Figure numbers follow the sections that are included, so they never skip.
+function stFigNumbers(){
   const fn = {}; let n = 0;
-  stOrder().forEach(k=>{ if(FIG[k] && stOn(k) && (withLeaderOnly || !ST_LEADER_ONLY.includes(k))) fn[FIG[k]] = ++n; });
+  [['card','summary'],['monthly','monthly'],['running','running'],['led','team']].forEach(([f,k])=>{ if(stOn(k)) fn[f] = ++n; });
   return fn;
 }
-function renderStatSections(focusKey, focusDir){
+function renderStatSections(){
   const list = $('#statSectionsList'); if(!list) return;
-  const byKey = Object.fromEntries(ST_SECTIONS.map(x=>[x.k, x]));
-  const last = statOrder.length - 1;
-  list.innerHTML = statOrder.map((k,i)=>{ const x = byKey[k]; return `<div class="st-sec-row" data-k="${x.k}">
-      <span class="st-sec-handle" title="Drag to move" aria-hidden="true"><span class="st-sec-num">${i+1}</span><span class="st-sec-grip">⋮⋮</span></span>
-      <label class="pl-access-item st-sec-item"><input type="checkbox" data-sec="${x.k}" ${stOn(x.k)?'checked':''}><span>${escapeHtml(x.label)}<small>${escapeHtml(x.hint)}</small></span></label>
-      <span class="st-sec-move">
-        <button type="button" class="btn secondary st-sec-btn" data-move="-1" aria-label="Move ${escapeHtml(x.label)} up" ${i===0?'disabled':''}>↑ Up</button>
-        <button type="button" class="btn secondary st-sec-btn" data-move="1" aria-label="Move ${escapeHtml(x.label)} down" ${i===last?'disabled':''}>↓ Down</button>
-      </span>
-    </div>`; }).join('');
+  list.innerHTML = ST_SECTIONS.map(x=>`<label class="pl-access-item st-sec-item"><input type="checkbox" data-sec="${x.k}" ${stOn(x.k)?'checked':''}><span>${escapeHtml(x.label)}<small>${escapeHtml(x.hint)}</small></span></label>`).join('');
   list.querySelectorAll('input[data-sec]').forEach(cb=>cb.addEventListener('change', ()=>{
     if(cb.checked) statSectionsOff.delete(cb.dataset.sec); else statSectionsOff.add(cb.dataset.sec);
     stSaveSections(); updateStatSectionCount(); renderStatistics();
   }));
-  list.querySelectorAll('.st-sec-btn').forEach(b=>b.addEventListener('click', ()=>moveStatSection(b.closest('.st-sec-row').dataset.k, +b.dataset.move)));
-  list.querySelectorAll('.st-sec-handle').forEach(h=>h.addEventListener('pointerdown', stStartDrag));
-  if(focusKey){
-    const row = list.querySelector(`.st-sec-row[data-k="${focusKey}"]`);
-    const btn = row && (row.querySelector(`.st-sec-btn[data-move="${focusDir}"]:not(:disabled)`) || row.querySelector('.st-sec-btn:not(:disabled)'));
-    if(btn) btn.focus();
-  }
   updateStatSectionCount();
-}
-function moveStatSection(k, delta){
-  const i = statOrder.indexOf(k), j = i + delta;
-  if(i<0 || j<0 || j>=statOrder.length) return;
-  statOrder.splice(i,1); statOrder.splice(j,0,k);
-  stSaveOrder(); renderStatSections(k, delta); renderStatistics();
-}
-function resetStatOrder(){
-  statOrder = ST_DEFAULT_ORDER.slice();
-  stSaveOrder(); renderStatSections(); renderStatistics();
-}
-// Drag by the number/grip on the left (mouse, touch or pen).
-function stStartDrag(e){
-  if(e.button!==undefined && e.button!==0) return;
-  const handle = e.currentTarget, row = handle.closest('.st-sec-row'), list = row.parentElement;
-  e.preventDefault();
-  try{ handle.setPointerCapture(e.pointerId); }catch(err){}
-  row.classList.add('dragging'); list.classList.add('st-dragging');
-  const move = ev=>{
-    const others = [...list.querySelectorAll('.st-sec-row')].filter(r=>r!==row);
-    const before = others.find(r=>{ const b = r.getBoundingClientRect(); return ev.clientY < b.top + b.height/2; });
-    if(before){ if(row.nextElementSibling!==before) list.insertBefore(row, before); }
-    else if(list.lastElementChild!==row) list.appendChild(row);
-  };
-  const end = ()=>{
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', end);
-    window.removeEventListener('pointercancel', end);
-    row.classList.remove('dragging'); list.classList.remove('st-dragging');
-    const order = [...list.querySelectorAll('.st-sec-row')].map(r=>r.dataset.k);
-    const changed = order.join(',')!==statOrder.join(',');
-    statOrder = order;
-    if(changed){ stSaveOrder(); renderStatistics(); }
-    renderStatSections();
-  };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', end);
-  window.addEventListener('pointercancel', end);
 }
 function updateStatSectionCount(){
   const n = ST_SECTIONS.filter(x=>stOn(x.k)).length;
-  $('#statSectionsCount').textContent = (n===ST_SECTIONS.length ? 'All sections included' : n ? `${n} of ${ST_SECTIONS.length} sections included` : 'No sections ticked') + (stIsDefaultOrder() ? '' : ' · your own order');
-  const r = $('#btnStatSecReset'); if(r) r.hidden = stIsDefaultOrder();
+  $('#statSectionsCount').textContent = n===ST_SECTIONS.length ? 'All sections included' : n ? `${n} of ${ST_SECTIONS.length} sections included` : 'No sections ticked';
 }
 function setAllStatSections(include){
   statSectionsOff = include ? new Set() : new Set(ST_SECTIONS.map(x=>x.k));
@@ -9408,7 +9277,7 @@ function stJourneyRuns(P){
   const perYear = {};
   runs.forEach(r=>{
     perYear[r.year] = (perYear[r.year]||0)+1;
-    r.name = String(r.year);
+    r.name = r.year+', '+(ST_ORD[perYear[r.year]-1] || ('#'+perYear[r.year]))+' run';
     r.held = r.sessions.filter(s=>s.date<=P.rep);
     const ids = new Set(); r.held.forEach(s=>s.ministers.forEach(m=>ids.add(m.id)));
     r.ministerCount = ids.size;
@@ -9794,11 +9663,14 @@ function renderStatistics(){
   const d = M.drop, dPct = (d.cur.recipients!=null && d.cmp.recipients!=null) ? stPct(d.cur.recipients, d.cmp.recipients) : null;
   const anyProv = d.cur.provisional || d.cmp.provisional || d.full.provisional || M.runs.some(r=>r.provisional);
   const jRows = stJourneyRows(M);
-  const on = stOn, fn = stFigNumbers(true);
-  const provFirst = stFirstOn(['dropin','journey']);   // provisional note goes on whichever comes first
-  // Each section's HTML; they are laid out in the admin's chosen order below.
-  const sec = {};
-  sec.summary = `<h2>Freedom Sessions</h2>
+  const on = stOn, fn = stFigNumbers();
+  const pages = [];
+  pages.push(`
+    <div class="st-page" data-page="1">
+      <div class="st-title">Freedom Prayer Healing Ministry</div>
+      <div class="st-sub">Creekside Church</div>
+      <div class="st-line">Ministry statistics, ${P.cy} compared with ${P.ly} · ${stLong(P.rep)}</div>
+      ${on('summary') ? `<h2>Freedom Sessions</h2>
       <p>${stRunsHtml(M.S1)}</p><p>${stRunsHtml(M.S2)}</p><p>${stRunsHtml(M.S3)}</p>
       <div class="st-card-wrap"><table class="st-card">
         <thead><tr><th></th><th>${P.cy}<span>Jan 1 – ${stMd(P.rep)}</span></th><th></th><th>${P.ly}<span>Jan 1 – ${stMd(P.cmp.to)}</span><em>same dates, last year</em></th><th class="muted">${P.ly}<span>Full year</span></th></tr></thead>
@@ -9811,13 +9683,19 @@ function renderStatistics(){
           return `<tr><th scope="row">${lab}</th><td class="cy">${f(v(A.cur))}${wk?`<small class="wk">≈ ${stWeeks(A.cur.minHours)} work weeks</small>`:''}</td><td>${pill}</td><td class="ly">${f(v(A.cmp))}${wk?`<small>≈ ${stWeeks(A.cmp.minHours)} weeks</small>`:''}</td><td class="muted">${f(v(A.full))}${wk?`<small>≈ ${stWeeks(A.full.minHours)} weeks</small>`:''}</td></tr>`;
         }).join('')}</tbody></table>
         <p class="st-foot">Growth % compares ${P.cy} with the same dates in ${P.ly}. Work weeks = 40 hours.</p></div>
-      <p class="st-cap">Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference. <a href="#" class="st-dl" data-fig="card">Download PNG</a></p>`;
-  sec.note = M.note.trim() ? `<h3>From the ministry leader</h3><p class="st-note">${escapeHtml(M.note.trim())}</p>` : '';
-  sec.monthly = `<div class="st-fig"><img id="stFigMonthly" alt="Figure ${fn.monthly}: completed Freedom Sessions by month, ${P.ly} and ${P.cy}"></div>
-      <p class="st-cap">Figure ${fn.monthly}. Sessions by month. ${escapeHtml(M.S4)} <a href="#" class="st-dl" data-fig="monthly">Download PNG</a></p>`;
-  sec.running = `<div class="st-fig"><img id="stFigRunning" alt="Figure ${fn.running}: running total of sessions, ${P.ly} and ${P.cy}"></div>
-      <p class="st-cap">Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''} <a href="#" class="st-dl" data-fig="running">Download PNG</a></p>`;
-  sec.dropin = `<h2>Sunday Drop-In</h2>
+      <p class="st-cap">Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference. <a href="#" class="st-dl" data-fig="card">Download PNG</a></p>` : ''}
+      ${on('note') && M.note.trim() ? `<h3>From the ministry leader</h3><p class="st-note">${escapeHtml(M.note.trim())}</p>` : ''}
+    </div>`);
+  if(on('monthly') || on('running')) pages.push(`
+    <div class="st-page" data-page="2">
+      ${on('monthly') ? `<div class="st-fig"><img id="stFigMonthly" alt="Figure ${fn.monthly}: completed Freedom Sessions by month, ${P.ly} and ${P.cy}"></div>
+      <p class="st-cap">Figure ${fn.monthly}. Sessions by month. ${escapeHtml(M.S4)} <a href="#" class="st-dl" data-fig="monthly">Download PNG</a></p>` : ''}
+      ${on('running') ? `<div class="st-fig"><img id="stFigRunning" alt="Figure ${fn.running}: running total of sessions, ${P.ly} and ${P.cy}"></div>
+      <p class="st-cap">Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''} <a href="#" class="st-dl" data-fig="running">Download PNG</a></p>` : ''}
+    </div>`);
+  if(on('dropin') || on('journey')) pages.push(`
+    <div class="st-page" data-page="3">
+      ${on('dropin') ? `<h2>Sunday Drop-In</h2>
       <p>Prayer is also offered on a drop-in basis on Sundays.</p>
       <div class="table-scroll"><table class="st-table st-cmp">
         <thead><tr><th></th><th>${P.cy}<span>Jan 1 – ${stMd(P.rep)}</span></th><th></th><th>${P.ly}<span>Jan 1 – ${stMd(P.cmp.to)}</span><em>same dates, last year</em></th><th class="muted">${P.ly}<span>Full year</span></th></tr></thead>
@@ -9825,14 +9703,17 @@ function renderStatistics(){
           <tr><th scope="row">Sundays held</th><td>${stCell(d.cur.held||null)}</td><td>${d.cur.held && d.cmp.held ? stPillHtml(stPct(d.cur.held, d.cmp.held)) : ''}</td><td>${stCell(d.cmp.held||null)}</td><td class="muted">${stCell(d.full.held||null)}</td></tr>
           <tr><th scope="row">Prayer recipients</th><td>${stCell(d.cur.recipients, d.cur.provisional)}</td><td>${stPillHtml(dPct)}</td><td>${stCell(d.cmp.recipients, d.cmp.provisional)}</td><td class="muted">${stCell(d.full.recipients, d.full.provisional)}</td></tr>
         </tbody></table></div>
-      <p class="st-cap">${anyProv && provFirst==='dropin' ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.</p>`;
-  sec.journey = `<h2>Journey to Freedom</h2>
+      <p class="st-cap">${anyProv ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.</p>` : ''}
+      ${on('journey') ? `<h2>Journey to Freedom</h2>
       <p>The Journey to Freedom workshop runs twice a year over a series of weekly sessions.</p>
       <div class="table-scroll"><table class="st-table">
-        <thead><tr><th>Year</th><th>Sessions</th><th>Prayer ministers (run)</th><th>Ministers each session</th><th>Participants each session</th><th>Average participants</th></tr></thead>
+        <thead><tr><th>Run</th><th>Sessions</th><th>Prayer ministers (run)</th><th>Ministers each session</th><th>Participants each session</th><th>Average participants</th></tr></thead>
         <tbody>${jRows.map(r=>`<tr><th scope="row">${escapeHtml(r.name)}</th><td>${stCell(r.dates)}</td><td>${stCell(r.ministers)}</td><td>${stCell(r.perMin)}</td><td>${stCell(r.counts, r.prov)}</td><td>${stCell(r.avg, r.prov)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="st-cap">${anyProv && provFirst==='journey' ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.</p>`;
-  sec.team = `<div class="st-label">Ministry leader's copy</div>
+      <p class="st-cap">${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.</p>` : ''}
+    </div>`);
+  if(on('team')) pages.push(`
+    <div class="st-page" data-page="4">
+      <div class="st-label">Ministry leader's copy</div>
       <h2>Ministry Team</h2>
       <p>${escapeHtml(M.S6)}</p>${M.S8 ? `<p>${escapeHtml(M.S8)}</p>` : ''}
       <p class="st-cap">All comparisons on this page use the same dates in both years: January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}.</p>
@@ -9841,28 +9722,18 @@ function renderStatistics(){
       <div class="table-scroll"><table class="st-table st-min">
         <thead><tr><th>Minister</th><th>Sessions ${P.ly}</th><th>Sessions ${P.cy}</th><th>Led ${P.ly}</th><th>Led ${P.cy}</th><th>Hours ${P.ly}</th><th>Hours ${P.cy}</th></tr></thead>
         <tbody>${stMinisterTable(M).map((r,i,arr)=>`<tr class="${i===arr.length-1?'st-total':''}">${r.map((c,j)=>j===0?`<th scope="row">${escapeHtml(c)}</th>`:`<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="st-cap">"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}.</p>`;
-  sec.journeyMin = `<div class="st-label">Ministry leader's copy</div>
+      <p class="st-cap">"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}.</p>
+    </div>`);
+  if(on('journeyMin')) pages.push(`
+    <div class="st-page" data-page="5">
+      <div class="st-label">Ministry leader's copy</div>
       <h2>Journey to Freedom: Ministers by Session</h2>
       <p>Prayer ministers present at each session of each run.</p>
-      <div class="table-scroll"><table class="st-table st-p5">
-        <thead><tr><th>Year</th><th>Session</th><th>Prayer ministers present</th></tr></thead>
-        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${escapeHtml(r.run)}</th><td>${stCell(r.date)}</td><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>`;
-  // Lay the sections out in order. Neighbours from the same group share a
-  // page (summary + note, the two charts, Drop-In + Journey); the title
-  // block always sits at the top of the first page.
-  const pages = [];
-  let curG = null;
-  stOrder().forEach(k=>{
-    if(!on(k) || !sec[k]) return;
-    if(pages.length && ST_SCREEN_GROUP[k]===curG) pages[pages.length-1].push(sec[k]);
-    else { pages.push([sec[k]]); curG = ST_SCREEN_GROUP[k]; }
-  });
-  if(!pages.length) pages.push([]);
-  pages[0].unshift(`<div class="st-title">Freedom Prayer Healing Ministry</div>
-      <div class="st-sub">Creekside Church</div>
-      <div class="st-line">Ministry statistics, ${P.cy} compared with ${P.ly} · ${stLong(P.rep)}</div>`);
-  box.innerHTML = pages.map((p,i)=>`<div class="st-page" data-page="${i+1}">${p.join('\n')}</div>`).join('');
+      <div class="table-scroll"><table class="st-table">
+        <thead><tr><th>Run</th><th>Session</th><th>Prayer ministers present</th></tr></thead>
+        <tbody>${(stPage5Rows(M).length ? stPage5Rows(M) : [{run:'—', date:null, names:null}]).map(r=>`<tr><th scope="row">${escapeHtml(r.run)}</th><td>${stCell(r.date)}</td><td>${stCell(r.names)}</td></tr>`).join('')}</tbody></table></div>
+    </div>`);
+  box.innerHTML = pages.join('');
   stSyncDownloads(M);
   box.querySelectorAll('.st-dl').forEach(a=>a.addEventListener('click', e=>{ e.preventDefault(); downloadStatFig(a.dataset.fig); }));
   renderStatRecords();
@@ -9899,29 +9770,29 @@ function renderStatRecords(){
       <span class="st-rec-date">${escapeHtml(fmtShortDay(s.date))}${s.time ? ' · '+escapeHtml(fmt12(s.time)) : ''}</span>
       <span class="st-rec-count">${s.attendees!=null ? `${s.attendees} ${s.apptType==='Journey'?'participants':'prayer recipients'}${s.attendeesProvisional?' <span class="tag">provisional</span>':''}` : '<span class="st-nyr">No count yet</span>'}</span>
       ${s.apptType==='Journey' ? `<span class="st-rec-team helptext">${s.ministers.length} minister${s.ministers.length===1?'':'s'}</span>` : ''}
-      <span class="st-rec-actions"><button type="button" class="btn secondary st-rec-edit" onclick="editSession(${s.id})">Edit</button><button type="button" class="btn secondary st-rec-edit st-rec-del" onclick="deleteSession(${s.id})">Delete</button></span>
+      <button type="button" class="btn secondary st-rec-edit" onclick="openModal(${s.id}, null, {forceKind:'session'})">Edit</button>
     </div>`;
   const drops = sessions.filter(s=>s.apptType==='Drop-in' && s.status!=='Waiting' && s.date && s.date>=yearFrom).sort((a,b)=>b.date.localeCompare(a.date));
   const journ = sessions.filter(s=>s.apptType==='Journey' && s.status!=='Waiting' && s.date && s.date>=yearFrom).sort((a,b)=>b.date.localeCompare(a.date));
   box.innerHTML = `
     <div class="settings-card"><h2>Sunday Drop-In</h2>
-      <p class="helptext">Each Sunday Drop-In since January ${yearFrom.slice(0,4)}. Edit one to enter how many prayer recipients came, or delete one entered by mistake.</p>
+      <p class="helptext">Each Sunday Drop-In since January ${yearFrom.slice(0,4)}. Edit one to enter how many prayer recipients came.</p>
       <div class="toolbar"><button type="button" class="btn secondary" onclick="openModal(null, null, {forceKind:'session', preset:'dropin'})">+ Sunday Drop-In</button></div>
       ${drops.length ? drops.map(row).join('') : '<p class="helptext">None recorded yet.</p>'}
     </div>
     <div class="settings-card"><h2>Journey to Freedom</h2>
-      <p class="helptext">Each Journey to Freedom session since January ${yearFrom.slice(0,4)}. Sessions a few weeks apart are grouped into one run automatically. Edit one to set the ministers who were there and how many participants came, or delete one entered by mistake.</p>
+      <p class="helptext">Each Journey to Freedom session since January ${yearFrom.slice(0,4)}. Sessions a few weeks apart are grouped into one run automatically. Edit one to set the ministers who were there and how many participants came.</p>
       <div class="toolbar"><button type="button" class="btn secondary" onclick="openModal(null, null, {forceKind:'session', preset:'journey'})">+ Journey to Freedom session</button></div>
       ${journ.length ? journ.map(row).join('') : '<p class="helptext">None recorded yet.</p>'}
     </div>`;
 }
 
 /* ---- Leader's Note (saved per report date in the ReportNotes list) ---- */
-function updateStatNoteCount(){ const n = $('#statNote').value.length; $('#statNoteCount').textContent = `${n} / 1000`; }
+function updateStatNoteCount(){ const n = $('#statNote').value.length; $('#statNoteCount').textContent = `${n} / 600`; }
 async function saveStatNote(){
   const msg = $('#statNoteMsg'); msg.textContent = '';
   if(!listIds.reportNotes) return;
-  const note = $('#statNote').value.slice(0,1000);
+  const note = $('#statNote').value.slice(0,600);
   const existing = reportNotes.find(n=>n.date===statReportDate);
   const fields = { Title: statReportDate, Note: note };
   if(existing) await updateItem('reportNotes', existing.id, fields);
@@ -9950,7 +9821,7 @@ async function downloadStatFig(k){
 }
 async function downloadStatCharts(){
   const fn = stFigNumbers();
-  for(const k of Object.keys(ST_FIG_NAMES).filter(k=>fn[k]).sort((a,b)=>fn[a]-fn[b])){ await downloadStatFig(k); await new Promise(r=>setTimeout(r, 400)); }
+  for(const k of Object.keys(ST_FIG_NAMES).filter(k=>fn[k])){ await downloadStatFig(k); await new Promise(r=>setTimeout(r, 400)); }
 }
 function stLoadDocx(){
   if(window.docx) return Promise.resolve();
@@ -9980,7 +9851,7 @@ async function downloadStatDocx(leaders){
   const v = (x, prov)=> x===null || x===undefined ? { t:NYR, i:true, color:ST.muted } : { t:String(x), hl: !!prov };
   const c2 = (o, extra)=> cell(o.t, { ...extra, i:o.i, color:o.color||(extra&&extra.color), hl:o.hl });
   const pctTxt = p => p===null || p===0 ? '' : (p>0?'▲ ':'▼ ')+Math.abs(p)+'%';
-  const on = stOn, fn = stFigNumbers(leaders);
+  const on = stOn, fn = stFigNumbers();
   const fig1H = await figH('card', 5.4), fig2H = await figH('monthly', 6.4), fig3H = await figH('running', 6.4), fig4H = await figH('led', 6.4);
 
   const kids = [
@@ -9989,63 +9860,54 @@ async function downloadStatDocx(leaders){
     new D.Paragraph({ children:[run(`Ministry statistics, ${P.cy} compared with ${P.ly} · ${stLong(P.rep)}`, { size:10.5, color:ST.muted })], spacing:{ after: 240 }, border: { bottom: { style: D.BorderStyle.SINGLE, size: 12, color: C(ST.cy), space: 6 } } }),
   ];
   const TITLE_LEN = kids.length;
-  // Sections go in the admin's chosen order. A new page starts when the
-  // section's group changes (and something already came before it).
-  let lastG = null;
-  const pb = k => { const b = kids.length > TITLE_LEN && ST_WORD_GROUP[k]!==lastG; lastG = ST_WORD_GROUP[k]; return b; };
+  const brk = ()=> kids.length > TITLE_LEN;   // page break only when something came before
+  if(on('summary')) kids.push(heading('Freedom Sessions'),
+    body(M.S1), body(M.S2), body(M.S3),
+    para([new D.ImageRun({ data: stDataUrlBytes(statFigs.card), transformation: { width: Math.round(5.4*96), height: Math.round(fig1H*96) } })], { after:2, keepNext:true, align: D.AlignmentType.CENTER }),
+    caption(`Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference.`));
+  if(on('note') && M.note.trim()){ kids.push(heading('From the ministry leader')); M.note.trim().split(/\n+/).forEach(line=>kids.push(body([{ t: line }]))); }
+  if(on('monthly')) kids.push(img('monthly', 6.4, fig2H), caption(`Figure ${fn.monthly}. Sessions by month. ${M.S4}`));
+  if(on('running')) kids.push(img('running', 6.4, fig3H), caption(`Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''}`));
+  // Page 3
   const d = M.drop;
   const headCmp = ['', `${P.cy}\nJan 1 – ${stMd(P.rep)}`, '', `${P.ly}\nJan 1 – ${stMd(P.cmp.to)}`, `${P.ly}\nFull year`];
   const headCell = (t, muted)=> new D.TableCell({ children: t.split('\n').map((ln,i)=>para([run(ln, { b:i===0, size:i===0?10.5:9, color: muted||i>0 ? ST.muted : ST.text })], { after:0, align:D.AlignmentType.CENTER })), margins:{ top:60, bottom:60, left:80, right:80 }, borders:{ top:none, left:none, right:none, bottom:{ style:D.BorderStyle.SINGLE, size:8, color:C(ST.border) } } });
   const anyProv = d.cur.provisional || d.cmp.provisional || d.full.provisional || M.runs.some(r=>r.provisional);
-  const provFirst = stFirstOn(['dropin','journey']);
-  const sameDates = `January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}`;
-  const W = {
-    summary: brk=>kids.push(heading('Freedom Sessions', { pageBreak:brk }),
-      body(M.S1), body(M.S2), body(M.S3),
-      para([new D.ImageRun({ data: stDataUrlBytes(statFigs.card), transformation: { width: Math.round(5.4*96), height: Math.round(fig1H*96) } })], { after:2, keepNext:true, align: D.AlignmentType.CENTER }),
-      caption(`Figure ${fn.card}. Freedom Sessions: ${P.cy} to date against the same dates in ${P.ly}, with the ${P.ly} full year for reference.`)),
-    note: brk=>{ kids.push(heading('From the ministry leader', { pageBreak:brk })); M.note.trim().split(/\n+/).forEach(line=>kids.push(body([{ t: line }]))); },
-    monthly: brk=>{ if(brk) kids.push(para([], { pageBreak:true, after:0 })); kids.push(img('monthly', 6.4, fig2H), caption(`Figure ${fn.monthly}. Sessions by month. ${M.S4}`)); },
-    running: brk=>{ if(brk) kids.push(para([], { pageBreak:true, after:0 })); kids.push(img('running', 6.4, fig3H), caption(`Figure ${fn.running}. Running total of sessions.${M.passMonth!=null ? ` ${P.cy} passed the full-year ${P.ly} total (${A.full.sessions}) in ${ST_MONTH[M.passMonth]}.` : ''}`)); },
-    dropin: brk=>{
-      kids.push(heading('Sunday Drop-In', { pageBreak:brk }), body([{ t:'Prayer is also offered on a drop-in basis on Sundays.' }]));
-      kids.push(table([
-        headCmp.map((t,i)=>headCell(t, i===4)),
-        [cell('Sundays held', { b:true, left:true }), c2(v(d.cur.held||null)), cell(d.cur.held && d.cmp.held ? pctTxt(stPct(d.cur.held, d.cmp.held)) : '', { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.held||null)), c2(v(d.full.held||null), { color:ST.muted })],
-        [cell('Prayer recipients', { b:true, left:true }), c2(v(d.cur.recipients, d.cur.provisional)), cell(pctTxt((d.cur.recipients!=null && d.cmp.recipients!=null) ? stPct(d.cur.recipients, d.cmp.recipients) : null), { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.recipients, d.cmp.provisional)), c2(v(d.full.recipients, d.full.provisional), { color:ST.muted })]
-      ], [2600, 1900, 1000, 1900, 1900]));
-      kids.push(caption(`${anyProv && provFirst==='dropin' ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.`));
-    },
-    journey: brk=>{
-      kids.push(heading('Journey to Freedom', { pageBreak:brk }), body([{ t:'The Journey to Freedom workshop runs twice a year over a series of weekly sessions.' }]));
-      const jh = ['Year','Sessions','Prayer ministers (run)','Ministers each session','Participants each session','Average participants'];
-      kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[cell(r.name, { b:true, left:true }), c2(v(r.dates), { left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [1500, 2400, 1300, 1400, 1500, 1200]));
-      kids.push(caption(`${anyProv && provFirst==='journey' ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.`));
-    },
-    team: brk=>{
-      kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk, after:2 }));
-      kids.push(heading('Ministry Team'), body([{ t:M.S6 }]));
-      if(M.S8) kids.push(body([{ t:M.S8 }]));
-      kids.push(caption(`All comparisons on this page use the same dates in both years: ${sameDates}.`));
-      kids.push(img('led', 6.4, fig4H), caption(`Figure ${fn.led}. Sessions led by each minister, in alphabetical order. Ministers who have not led a session are omitted.`));
-      const mt = stMinisterTable(M);
-      const mh = ['Minister', `Sessions ${P.ly}`, `Sessions ${P.cy}`, `Led ${P.ly}`, `Led ${P.cy}`, `Hours ${P.ly}`, `Hours ${P.cy}`];
-      kids.push(table([ mh.map(t=>headCell(t)), ...mt.map((r,i)=>r.map((c,j)=>cell(c, { left:j===0, b: i===mt.length-1, size:9.5 }))) ], [2600, 1100, 1100, 1000, 1000, 1100, 1100]));
-      kids.push(caption(`"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run ${sameDates}.`));
-    },
-    journeyMin: brk=>{
-      kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk, after:2 }));
-      kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each session of each run.' }]));
-      const p5 = stPage5Rows(M);
-      kids.push(table([ ['Year','Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[cell(r.run, { b:true, left:true }), c2(v(r.date), { left:true }), c2(v(r.names), { left:true })]) ], [2000, 2000, 5800]));
+  if(on('dropin')){
+  kids.push(heading('Sunday Drop-In', { pageBreak:brk() }), body([{ t:'Prayer is also offered on a drop-in basis on Sundays.' }]));
+  kids.push(table([
+    headCmp.map((t,i)=>headCell(t, i===4)),
+    [cell('Sundays held', { b:true, left:true }), c2(v(d.cur.held||null)), cell(d.cur.held && d.cmp.held ? pctTxt(stPct(d.cur.held, d.cmp.held)) : '', { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.held||null)), c2(v(d.full.held||null), { color:ST.muted })],
+    [cell('Prayer recipients', { b:true, left:true }), c2(v(d.cur.recipients, d.cur.provisional)), cell(pctTxt((d.cur.recipients!=null && d.cmp.recipients!=null) ? stPct(d.cur.recipients, d.cmp.recipients) : null), { color:ST.pillText, b:true, size:9 }), c2(v(d.cmp.recipients, d.cmp.provisional)), c2(v(d.full.recipients, d.full.provisional), { color:ST.muted })]
+  ], [2600, 1900, 1000, 1900, 1900]));
+  kids.push(caption(`${anyProv ? 'Highlighted figures are provisional and will be updated. ' : ''}Growth % compares the same dates in both years.`));
+  }
+  if(on('journey')){
+  kids.push(heading('Journey to Freedom', { pageBreak: !on('dropin') && brk() }), body([{ t:'The Journey to Freedom workshop runs twice a year over a series of weekly sessions.' }]));
+  const jh = ['Run','Sessions','Prayer ministers (run)','Ministers each session','Participants each session','Average participants'];
+  kids.push(table([ jh.map(t=>headCell(t)), ...stJourneyRows(M).map(r=>[cell(r.name, { b:true, left:true }), c2(v(r.dates), { left:true }), c2(v(r.ministers)), c2(v(r.perMin)), c2(v(r.counts, r.prov)), c2(v(r.avg, r.prov))]) ], [1500, 2400, 1300, 1400, 1500, 1200]));
+  kids.push(caption(`${anyProv && !on('dropin') ? 'Highlighted figures are provisional and will be updated. ' : ''}Participants are counted each session, so the same person attending every week is counted each time; the average shows typical attendance.`));
+  }
+  if(leaders){
+    const sameDates = `January 1 to ${stLong(P.rep).replace(/, \d{4}$/,'')}`;
+    if(on('team')){
+    kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk(), after:2 }));
+    kids.push(heading('Ministry Team'), body([{ t:M.S6 }]));
+    if(M.S8) kids.push(body([{ t:M.S8 }]));
+    kids.push(caption(`All comparisons on this page use the same dates in both years: ${sameDates}.`));
+    kids.push(img('led', 6.4, fig4H), caption(`Figure ${fn.led}. Sessions led by each minister, in alphabetical order. Ministers who have not led a session are omitted.`));
+    const mt = stMinisterTable(M);
+    const mh = ['Minister', `Sessions ${P.ly}`, `Sessions ${P.cy}`, `Led ${P.ly}`, `Led ${P.cy}`, `Hours ${P.ly}`, `Hours ${P.cy}`];
+    kids.push(table([ mh.map(t=>headCell(t)), ...mt.map((r,i)=>r.map((c,j)=>cell(c, { left:j===0, b: i===mt.length-1, size:9.5 }))) ], [2600, 1100, 1100, 1000, 1000, 1100, 1100]));
+    kids.push(caption(`"Sessions" counts every session a minister took part in, as lead or team member, so team totals exceed the number of sessions held. Both years run ${sameDates}.`));
     }
-  };
-  stOrder().forEach(k=>{
-    if(!on(k)) return;
-    if(!leaders && ST_LEADER_ONLY.includes(k)) return;
-    if(k==='note' && !M.note.trim()) return;
-    W[k](pb(k));
-  });
+    if(on('journeyMin')){
+    kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { pageBreak:brk(), after:2 }));
+    kids.push(heading('Journey to Freedom: Ministers by Session'), body([{ t:'Prayer ministers present at each session of each run.' }]));
+    const p5 = stPage5Rows(M);
+    kids.push(table([ ['Run','Session','Prayer ministers present'].map(t=>headCell(t)), ...(p5.length ? p5 : [{ run:'—', date:null, names:null }]).map(r=>[cell(r.run, { b:true, left:true }), c2(v(r.date), { left:true }), c2(v(r.names), { left:true })]) ], [2000, 2000, 5800]));
+    }
+  }
   const doc = new D.Document({
     creator: 'FPHM Scheduler', title: 'Ministry statistics',
     styles: { default: { document: { run: { font:'Calibri', size:22, color: C(ST.text) } } } },
@@ -10057,6 +9919,140 @@ async function downloadStatDocx(leaders){
   });
   const blob = await D.Packer.toBlob(doc);
   await stSaveBlob(blob, `FPHM_Ministry_Statistics_${P.rep}${leaders ? '_Leaders_Copy' : ''}.docx`);
+}
+
+function generateReport(){
+  const msg = $('#reportMsg');
+  msg.hidden = true;
+  const from = $('#reportFrom').value, to = $('#reportTo').value;
+  if(!from || !to){ msg.hidden = false; msg.textContent = 'Please pick both a from and a to date.'; return; }
+  if(to < from){ msg.hidden = false; msg.textContent = 'The to date must be on or after the from date.'; return; }
+  const sectionsHtml = REPORT_TYPES.map(t => buildReportSection(t, from, to)).join('');
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Ministry Statistics</title>
+<style>
+  body{font-family:Georgia,'Times New Roman',serif;background:#faf8f4;color:#2a2a2a;margin:0;padding:40px;}
+  .wrap{max-width:800px;margin:0 auto;background:#fff;border:1px solid #ddd5c4;border-radius:10px;padding:36px 42px;}
+  /* Report tables can run to 8-9 columns (Freedom Sessions with the
+     recipient split + As Lead/Hours) - too wide for a phone screen no
+     matter how tight the padding gets. Rather than squeezing columns
+     down to unreadable widths, each table gets its own horizontally
+     scrollable strip so it can keep natural column widths and just
+     scroll within the card instead of overflowing past its edge. */
+  .table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  @media (max-width:640px){
+    body{padding:16px;}
+    .wrap{padding:20px 16px;border-radius:8px;}
+    tr.detail-row:not(.month-row)>td{padding:12px 10px 16px 18px;}
+    tr.month-row td.month-label{padding-left:18px;}
+  }
+  .toolbar{display:flex;justify-content:flex-end;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+  .toolbar button{background:#f28a00;color:#1a1a1a;border:none;padding:9px 18px;border-radius:6px;font-weight:700;font-size:14px;cursor:pointer;font-family:Georgia,'Times New Roman',serif;}
+  .toolbar button:hover{background:#ce7500;}
+  h1{color:#8a4a30;font-size:24px;margin:0 0 6px;}
+  .range{color:#6b6b6b;font-size:14px;margin:0 0 30px;}
+  .report-section{margin-bottom:34px;}
+  .report-section:last-child{margin-bottom:0;}
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid #ddd5c4;padding-bottom:9px;margin:0 0 14px;flex-wrap:wrap;}
+  .report-section h2{font-size:16.5px;color:#474747;margin:0;font-weight:700;}
+  .section-toggle{display:flex;gap:8px;}
+  .section-toggle button{background:none;border:1px solid #ddd5c4;color:#8a4a30;padding:4px 10px;border-radius:5px;font-size:11.5px;font-weight:700;cursor:pointer;font-family:Georgia,'Times New Roman',serif;}
+  .section-toggle button:hover{background:#f3ead9;}
+  table.year-table{width:100%;min-width:620px;border-collapse:collapse;margin:0 0 10px;font-size:13.5px;}
+  table.year-table th,table.year-table td{text-align:left;padding:9px 11px;border-bottom:1px solid #f1ede4;}
+  table.year-table th{font-size:11px;text-transform:uppercase;color:#6b6b6b;letter-spacing:.03em;font-weight:700;}
+  tr.total-row td{background:#f3ead9;font-weight:700;color:#474747;border-top:2px solid #ddd5c4;}
+  td.empty{color:#6b6b6b;font-style:italic;}
+  .inactive-tag{display:inline-block;background:#e7e2cf;color:#7a7a7a;font-size:10px;text-transform:uppercase;letter-spacing:.03em;font-weight:700;border-radius:8px;padding:2px 7px;margin-left:6px;}
+  tr.sub-row{cursor:pointer;}
+  tr.sub-row:hover td{background:#faf6ee;}
+  tr.sub-row td.chevron{width:20px;color:#aa5a3c;font-weight:700;}
+  tr.detail-row[hidden]{display:none;}
+  tr.detail-row:not(.month-row)>td{background:#faf8f4;padding:14px 18px 20px 38px;border-bottom:1px solid #f1ede4;}
+  tr.month-row td{background:#fbf9f5;color:#6b6b6b;font-size:12.5px;}
+  tr.month-row td.month-label{padding-left:34px;font-style:italic;}
+  /* Always visible (never [hidden]) - sits directly under its year row so
+     it reads as "this year's ministers", not buried behind expanding the
+     year first. The top border marks it as a distinct section belonging
+     to the year above, separate from that year's own (independently
+     collapsible) monthly breakdown. */
+  tr.minister-section-row>td{border-top:1px solid #e7ded0;}
+  /* Minister breakdown stays its own nested table - but themed with the
+     year-table's own palette (border color, uppercase header treatment,
+     chevron color/weight) so it reads as the same table family instead
+     of a visibly separate sub-widget. */
+  .toggle-trigger{cursor:pointer;font-weight:700;color:#474747;font-size:13px;padding:10px 0 4px;}
+  .toggle-trigger span{color:#aa5a3c;}
+  .minister-wrap[hidden]{display:none;}
+  .minister-wrap{margin-top:6px;}
+  table.minister-table{width:100%;min-width:640px;border-collapse:collapse;font-size:13px;}
+  table.minister-table th,table.minister-table td{text-align:left;padding:8px 10px;border-bottom:1px solid #f1ede4;}
+  table.minister-table th{font-size:11px;text-transform:uppercase;color:#6b6b6b;letter-spacing:.03em;font-weight:700;}
+  table.minister-table td.chevron{width:20px;color:#aa5a3c;font-weight:700;}
+  table.minister-table tbody tr.sub-row:hover td{background:#faf6ee;}
+  table.month-table{width:100%;min-width:520px;border-collapse:collapse;font-size:12.5px;margin:0;}
+  table.month-table th,table.month-table td{text-align:left;padding:6px 10px;border-bottom:1px solid #f1ede4;}
+  table.month-table th{font-size:10.5px;text-transform:uppercase;color:#6b6b6b;letter-spacing:.03em;font-weight:700;}
+  @media print{
+    body{background:#fff;padding:0;}
+    .wrap{border:none;padding:0;max-width:100%;}
+    .no-print{display:none!important;}
+    .report-section{break-inside:avoid;}
+    .table-scroll{overflow-x:visible;}
+  }
+</style></head><body>
+  <div class="wrap">
+    <div class="toolbar no-print">
+      <button type="button" onclick="setAllYears(true)">Expand All Years</button>
+      <button type="button" onclick="setAllYears(false)">Collapse All Years</button>
+      <button type="button" onclick="window.print()">Print</button>
+    </div>
+    <h1>Ministry Statistics</h1>
+    <p class="range">${escapeHtml(fmtShort(from))} – ${escapeHtml(fmtShort(to))}</p>
+    ${sectionsHtml}
+  </div>
+  <script>
+    function toggleRow(id){
+      var el = document.getElementById(id);
+      if(!el) return;
+      el.hidden = !el.hidden;
+      var chev = document.getElementById('chev-'+id);
+      if(chev) chev.textContent = el.hidden ? '▸' : '▾';
+    }
+    function toggleGroup(id){
+      var rows = document.querySelectorAll('[data-group="'+id+'"]');
+      if(!rows.length) return;
+      var makeHidden = !rows[0].hidden;
+      rows.forEach(function(el){ el.hidden = makeHidden; });
+      var chev = document.getElementById('chev-'+id);
+      if(chev) chev.textContent = makeHidden ? '▸' : '▾';
+    }
+    // Expands/collapses every year row's own monthly breakdown within one
+    // section (or, via setAllYears, every section). The "Show minister
+    // breakdown" toggle for that year is a separate, always-visible row
+    // sitting right underneath the year row - not nested inside its
+    // hidden month detail - so expanding/collapsing years never touches
+    // it either way; it keeps whatever state the admin left it in.
+    function setSectionYears(sectionEl, expand){
+      if(!sectionEl) return;
+      sectionEl.querySelectorAll('tr.year-row').forEach(function(row){
+        var chev = row.querySelector('[id^="chev-"]');
+        if(!chev) return;
+        var yid = chev.id.slice(5);
+        var rows = document.querySelectorAll('[data-group="'+yid+'"]');
+        rows.forEach(function(el){ el.hidden = !expand; });
+        chev.textContent = expand ? '▾' : '▸';
+      });
+    }
+    function setAllYears(expand){
+      document.querySelectorAll('.report-section').forEach(function(sec){ setSectionYears(sec, expand); });
+    }
+  <\/script>
+</body></html>`;
+  const blob = new Blob([html], {type: 'text/html'});
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank');
+  setTimeout(()=>URL.revokeObjectURL(url), 60000);
 }
 
 /* Minister Overview date range defaults to year-to-date, set once at load
@@ -10082,70 +10078,6 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
-  { date: 'Dec 13, 2026', version: '2026-12-13.2', items: [
-    'New: a "New look" you can switch on at the top of the screen (New look / Classic, remembered on this device). It groups everything into five tabs: Schedule (Upcoming, To book, Past, and one "+ Add" button for slots, sessions, Drop-In, Training and Journey), Recipients (Pre-Intake, Waiting, Booked, History), Intake Forms (new forms get a New tag, so there is no separate Messages tab), Team (Ministers and Time off) and Statistics. Settings is one list grouped by topic, and now also holds the intake questions editor and What\'s new. On phones the tabs sit in a bar along the bottom. Classic is unchanged.',
-    'New: My FPHM has the same switch. The new look shows Completed Sessions as Schedule > Past, calls Blackout Dates "Time off" and puts the tabs along the bottom on phones.'
-  ]},
-  { date: 'Dec 13, 2026', version: '2026-12-13.1', items: [
-    'Removed: the Import sub-tab on Intake Forms (bringing in forms from the old Microsoft Forms spreadsheet). The import is finished. Forms already imported are not affected.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.14', items: [
-    'New: on the Statistics tab, "Sections to include" can now change the ORDER of the report, not just which parts are in it. Use Up and Down next to a section, or drag it by its number. The report on screen, both Word files and the chart downloads follow your order, and figure numbers follow it too. "Reset order" puts it back. Your order is remembered on this device.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.13', items: [
-    'Changed: on the Statistics tab, the Leader\'s Note can now be up to 1000 characters (was 600).'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.12', items: [
-    'Fixed: on the Statistics tab, the Journey to Freedom "Ministers by Session" table now fits the screen on phones, tablets and computers. Minister names wrap onto more lines instead of running off the right edge.'
-  ]},
-];
-// Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
-// five most recent versions; at each promotion, anything beyond the newest
-// five moves here rather than being deleted - see the block comment above
-// for the maintenance rule.
-const CHANGE_LOG_ARCHIVE = [
-  { date: 'Dec 9, 2026', version: '2026-12-09.11', items: [
-    'Changed: on the Statistics tab, the Journey to Freedom tables show just the year in the first column (for example "2026") instead of "2026, first run", with the session dates beside it as before. Same in both Word downloads.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.9', items: [
-    'Removed: the Reports tab. Use the Statistics tab instead.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.8', items: [
-    'Changed: in Completed Sessions, the monthly chart now shows the number on top of last year\'s bars too (in grey), not just this year\'s.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.7', items: [
-    'Changed: Prayer types are now on the Session tab of Settings > Session Notes, under the Session form, instead of on their own tab. Save changes saves both together.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.6', items: [
-    'Changed: Settings > Session Notes > Session has a "Replace with the step-by-step form" button. It swaps the old sections (Primary questions, Inner healing, Physical healing and so on) for the new structure: Chief prayer need, then Steps. Press Save changes after. Notes already written keep their own copy of the old form.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.5', items: [
-    'Changed: Session Notes opens the normal Session Notes form again (same title, earlier notes, Cancel and Save Notes), with the prototype\'s structure inside it: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Adding or editing a step opens the same step sheet as the prototype. Same in My FPHM.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.4', items: [
-    'Changed: Session Notes now uses the prototype\'s steps: Chief prayer need, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other, then "Save notes". There is nothing to turn on: every new note uses it, in the Scheduler and in My FPHM. Notes written before today still open in the old form.',
-    'The sequences and questions still come from Settings > Session Notes > Prayer types. Saved notes show a "Ministry used" card and the steps, like the prototype\'s saved view.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.3', items: [
-    'Changed: step-by-step session notes now work like the prototype. "+ Add step" opens its own sheet over the notes: pick the kind of ministry, fill it in, then "Add this step". Physical healing and Other pick one sequence from a list, then ask "Was there an effect?". "Did evil spirits respond?" appears once you answer "Did you test for spirits?". Saved steps read like the prototype (effect tags, "Tested for spirits: Yes (HS prompt)", spirit details in the order Underlings, Function, Leader, Ground, Manifestations, Removed).',
-    'New: Settings > Session Notes > Session shows "Turn on step-by-step notes". "Add the Steps question" puts it after Chief prayer need; then "Remove these questions" takes out the old sequence, effect and deliverance questions. Press Save changes to make it live.',
-    'New: on the Prayer types tab, Physical healing and Other have "One sequence per step" ticked. Untick it to let ministers add several sequences in one step, like Inner healing.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.2', items: [
-    'New: step-by-step session notes. In Settings > Session Notes > Session, add a question and set its Answer type to "Prayer steps (add steps through the session)", then Save. The minister then taps "+ Add step" as the session goes, picks Inner healing, Physical healing, Deliverance or Other, and fills in that step. Nothing changes until you add this question. Once it is in, delete the old sequences and Deliverance questions from the form so they aren\'t asked twice.',
-    'New: Settings > Session Notes > Prayer types, where you change what each prayer type asks: its sequences, the follow-up questions for each sequence (with "show only if"), the questions asked for every sequence, and for Deliverance the testing and spirit questions. Questions tagged "Used by reports" can be reworded but not removed. Saved notes keep the prayer types they were written with.',
-    'Works the same for the session\'s Lead in My FPHM, and saved notes show each step as a card when you view them.'
-  ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.1', items: [
-    'New: on the Statistics tab, each Sunday Drop-In and Journey to Freedom session in the list at the bottom has a Delete button next to Edit, for one entered by mistake. It asks first, and a deleted session can\'t be brought back.'
-  ]},
-  { date: 'Dec 8, 2026', version: '2026-12-08.2', items: [
-    'New (getting ready for a prayer-type report in 2027): Settings > Session Notes > Intake call shows a "Reports: the prayer asked for" card. Pick the question where you tick what prayer the person asked for (inner healing, physical healing, deliverance) and tap "Use for reports", then Save changes. That question gets an "Unsure / not discussed" choice, needs at least one tick, and is locked with a "Used by reports" tag: it can\'t be deleted and its answer type and choices can\'t be changed. You can still edit its wording, move it, and tick its answers as usual.',
-    'Behind the scenes: saved session notes now carry a short summary of the prayer received (inner healing, physical healing, deliverance, other). It fills in once the new step-by-step notes form is in use; nothing changes on screen.'
-  ]},
-  { date: 'Dec 8, 2026', version: '2026-12-08.1', items: [
-    'Fixed: on the Statistics tab, the Edit button next to each Sunday Drop-In and Journey to Freedom session opens that session again, so you can enter the head count or change the ministers.'
-  ]},
   { date: 'Dec 1, 2026', version: '2026-12-01.1', items: [
     'Fixed: booked slot cards on Schedule & Planning show the ✓ (coming) or ✗ (can\'t make it) after each minister\'s name again, as in My FPHM. They went missing with the Nov 25 card changes.'
   ]},
@@ -10163,7 +10095,13 @@ const CHANGE_LOG_ARCHIVE = [
   ]},
   { date: 'Nov 25, 2026', version: '2026-11-25.1', items: [
     'Changed: on a Pre-Intake card, "Mark link sent" now opens a calendar so you can pick the day you actually sent the intake link (it starts on today; earlier days are fine, future days aren\'t). Tap "Link sent <date>" to change the date, or choose "Mark as not sent" to clear it.'
-  ]},
+  ]}
+];
+// Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
+// five most recent versions; at each promotion, anything beyond the newest
+// five moves here rather than being deleted - see the block comment above
+// for the maintenance rule.
+const CHANGE_LOG_ARCHIVE = [
   { date: 'Nov 23, 2026', version: '2026-11-23.5', items: [
     'New: a "Yes/No toggle" answer type for the Session and Intake call notes forms (Settings > Session Notes, open a question, Answer type). It shows as an on/off switch that starts at No; switch it on for Yes. "Show only if" can use it: pick the toggle question and Yes or No. Works in My FPHM too when the Lead writes session notes.'
   ]},
@@ -10609,6 +10547,10 @@ renderChangeLog();
   const now = new Date();
   $('#statsFrom').value = isoDate(new Date(now.getFullYear(),0,1));
   $('#statsTo').value = isoDate(now);
+  // Reports tab defaults to the same year-to-date range - re-picking it
+  // every time would otherwise be the first thing anyone does anyway.
+  $('#reportFrom').value = isoDate(new Date(now.getFullYear(),0,1));
+  $('#reportTo').value = isoDate(now);
 })();
 
 /* =========================================================================
@@ -10659,227 +10601,6 @@ async function checkForPreview(){
 }
 setInterval(checkForPreview, 5*60*1000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') checkForPreview(); });
-
-/* ---- NEW LOOK (2026-12-13, at Andrew's request) ----
-   A second way around the same screens, chosen with the New look / Classic
-   switch in the header (saved per device in localStorage 'fphm_look').
-   Five main tabs (Schedule, Recipients, Intake Forms, Team, Statistics) plus
-   Settings grouped by topic; on phones a bar along the bottom with More.
-   Nothing here changes data or any screen's own behaviour: each new tab and
-   sub-tab just opens an existing panel with the right filter. With the
-   Classic look, body has no .newlook class and none of this shows. */
-const NL_LOOK_KEY = 'fphm_look';
-const NL_ICONS = {
-  cal:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-  ppl:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14.5c2.4 0 4 1.5 4.5 4"/></svg>',
-  doc:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>',
-  team:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>',
-  chart:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
-  gear:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>',
-  more:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
-};
-const NL_SECS = [
-  { k:'schedule', label:'Schedule', icon:'cal', subs:[['upcoming','Upcoming'],['tobook','To book'],['past','Past']] },
-  { k:'recipients', label:'Recipients', icon:'ppl', subs:[['preintake','Pre-Intake'],['waiting','Waiting'],['booked','Booked'],['history','History'],['nocall','No call notes']] },
-  { k:'intake', label:'Intake Forms', short:'Forms', icon:'doc', subs:[['Unlinked','To link'],['Linked','Linked'],['InProgress','In progress'],['Archived','Archived']] },
-  { k:'team', label:'Team', icon:'team', subs:[['ministers','Ministers'],['timeoff','Time off']] },
-  { k:'statistics', label:'Statistics', icon:'chart', subs:[] }
-];
-const NL_SETTINGS = [
-  ['Scheduling', [['timewindows','Days and times','Default days, Sunday Drop-In, Journey to Freedom'],['locations','Locations','Rooms, and the default for new sessions']]],
-  ['Forms', [['intakeform','Intake form questions','The public questionnaire'],['notes','Session notes and prayer types','What the Lead fills in after a session'],['call','Intake call notes','What you fill in after the intake call']]],
-  ['My FPHM', [['prayerlist','Who sees the Prayer List','']]],
-  ['This device', [['notifications','New-form alerts','Phone alerts when an intake form arrives']]],
-  ['About', [['changes',"What's new",'Recent changes to the app']]]
-];
-let nlLastSub = {};
-let nlSetPage = false;     // phones: false = the Settings list, true = one settings page
-function isNewLook(){ return document.body.classList.contains('newlook'); }
-function nlPhone(){ return window.matchMedia('(max-width:640px)').matches; }
-
-function setLook(look, quiet){
-  const on = look === 'new';
-  try{ localStorage.setItem(NL_LOOK_KEY, on ? 'new' : 'classic'); }catch(e){}
-  document.body.classList.toggle('newlook', on);
-  document.querySelectorAll('.look-switch [data-look]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.look === (on ? 'new' : 'classic'))));
-  if(quiet) return;
-  if(on){
-    if(schedFilter==='all' || schedFilter==='tentative') schedFilter = schedFilter==='all' ? 'slots' : 'tobook';
-    if(intakeSubStatus==='Questions') intakeSubStatus = 'Unlinked';
-    const cur = nlCurrent();
-    nlGo(cur[0], cur[1]);
-  } else {
-    if(schedFilter==='slots') schedFilter = 'all';
-    if(schedFilter==='tobook') schedFilter = 'tentative';
-    if(settingsSubView==='intakeform') switchSettingsSub('timewindows');
-    else if(settingsSubView==='locations') switchSettingsSub('locations');
-    $('#intakeSubtabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active', x.dataset.intakestatus===intakeSubStatus));
-    $('#completedSubtabs').querySelectorAll('button').forEach(x=>x.classList.toggle('active', x.dataset.completedview===completedView));
-    if(account) renderAll();
-    const p = document.querySelector('main .panel.active');
-    switchTab(p ? p.id.replace('panel-','') : 'schedplan');
-  }
-}
-
-// Which new-look tab and sub-tab match what's on screen right now.
-function nlCurrent(){
-  const p = document.querySelector('main .panel.active');
-  const id = p ? p.id.replace('panel-','') : 'schedplan';
-  switch(id){
-    case 'schedplan':
-      if(schedFilter==='waiting') return ['recipients','waiting'];
-      if(schedFilter==='preintake') return ['recipients','preintake'];
-      return ['schedule', (schedFilter==='tobook' || schedFilter==='tentative') ? 'tobook' : 'upcoming'];
-    case 'completed': return completedView==='date' ? ['schedule','past'] : ['recipients','history'];
-    case 'prayerlist': return ['recipients','booked'];
-    case 'callbackfill': return ['recipients','nocall'];
-    case 'intake': case 'messages': return ['intake', intakeSubStatus==='Questions' ? 'Unlinked' : intakeSubStatus];
-    case 'overview': return ['team','ministers'];
-    case 'blackouts': return ['team','timeoff'];
-    case 'statistics': return ['statistics',''];
-    case 'changes': return ['settings','changes'];
-    case 'settings':
-      if(settingsSubView==='notes') return ['settings', notesSettingsForm==='call' ? 'call' : 'notes'];
-      return ['settings', settingsSubView==='defaultlocation' ? 'locations' : settingsSubView];
-    default: return ['schedule','upcoming'];
-  }
-}
-
-window.nlGo = function(sec, sub){
-  nlMoreOpen(false);
-  nlCloseMenus();
-  const before = nlCurrent()[0];
-  if(sub===undefined){
-    if(sec==='settings'){ sub = nlLastSub.settings || 'timewindows'; nlSetPage = !nlPhone(); }
-    else { const s = NL_SECS.find(x=>x.k===sec); sub = nlLastSub[sec] || (s && s.subs.length ? s.subs[0][0] : ''); }
-  } else if(sec==='settings') nlSetPage = true;
-  if(sec==='recipients' && sub==='nocall' && $('#navCallBackfill').hidden) sub = 'waiting';
-  nlLastSub[sec] = sub;
-  if(sec==='schedule'){
-    if(sub==='past'){ completedView = 'date'; switchTab('completed'); renderCompleted(); }
-    else { schedFilter = sub==='tobook' ? 'tobook' : 'slots'; switchTab('schedplan'); renderSchedPlan(); }
-  } else if(sec==='recipients'){
-    if(sub==='booked') switchTab('prayerlist');
-    else if(sub==='history'){ completedView = 'recipient'; switchTab('completed'); renderCompleted(); }
-    else if(sub==='nocall') switchTab('callbackfill');
-    else { schedFilter = sub; switchTab('schedplan'); renderSchedPlan(); }
-  } else if(sec==='intake'){
-    intakeSubStatus = sub;
-    if(intakeDetailId!=null){ intakeReturn = null; closeIntakeDetail(); }
-    switchTab('intake'); renderIntake();
-  } else if(sec==='team'){
-    switchTab(sub==='timeoff' ? 'blackouts' : 'overview');
-  } else if(sec==='statistics'){
-    switchTab('statistics');
-  } else if(sec==='settings'){
-    if(sub==='changes') switchTab('changes');
-    else {
-      switchTab('settings');
-      if(sub==='notes' || sub==='call'){ notesSettingsForm = sub; switchSettingsSub('notes'); }
-      else switchSettingsSub(sub);
-    }
-  }
-  nlRefresh();
-  if(before!==sec || sec==='settings') window.scrollTo(0,0);
-};
-window.nlSettingsBack = function(){ nlSetPage = false; nlRefresh(); window.scrollTo(0,0); };
-window.nlMoreOpen = function(open){
-  const m = $('#nlMore');
-  if(!m) return;
-  m.hidden = !open;
-  if(open){
-    $('#nlMoreRefreshed').textContent = ($('#lastRefreshed') || {}).textContent || '';
-    $('#nlMoreWho').textContent = ($('#whoami') || {}).textContent || '';
-  }
-};
-function nlCloseMenus(except){ document.querySelectorAll('details.nl-menu[open]').forEach(d=>{ if(d!==except) d.open = false; }); }
-
-function nlCounts(){
-  const c = {};
-  try{
-    const unplaced = unplacedCandidates();
-    c.waiting = unplaced.filter(onWaitingList).length;
-    c.preintake = unplaced.length - c.waiting;
-  }catch(e){}
-  try{ c.booked = prayerListEntries().length; }catch(e){}
-  try{
-    c.tobook = slots.filter(sl=>!slotDone(sl) && !slotPastUnused(sl) && (sl.status==='Tentative' || (!!sl.linkedSessionId && sessionOverdue(sessions.find(s=>s.id===sl.linkedSessionId))))).length
-      + sessions.filter(s=>sessionOverdue(s) && !slots.some(sl=>sl.linkedSessionId===s.id)).length;
-  }catch(e){}
-  try{ const linked = linkedIntakeResponseIds(); c.Unlinked = intakeResponses.filter(i=>i.status==='Submitted' && !linked.has(i.id)).length; }catch(e){}
-  c.unread = adminMessages.filter(m=>!m.read).length;
-  return c;
-}
-
-function nlActionsHtml(sec){
-  if(sec==='schedule') return `
-    <details class="nl-menu"><summary class="btn secondary">More</summary><div class="nl-drop">
-      <button type="button" onclick="nlCloseMenus();removeAllUnusedSlots(this)">Remove unused slots<small>Clears open slots nobody has claimed</small></button>
-    </div></details>
-    <details class="nl-menu"><summary class="btn">+ Add</summary><div class="nl-drop">
-      <button type="button" onclick="nlCloseMenus();openQuickAddModal()">Open slots for several weeks<small>Quick Add Slots</small></button>
-      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session'})">One session<small>A session with a date, time and team</small></button>
-      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'dropin'})">Sunday Drop-In</button>
-      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'training'})">Training</button>
-      <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'journey'})">Journey to Freedom session</button>
-      <button type="button" onclick="nlCloseMenus();showQuickAddInfo()">What does Quick Add Slots do?</button>
-    </div></details>`;
-  if(sec==='recipients') return `<button type="button" class="btn" onclick="openModal(null, null, {forceKind:'waiting'})">+ Add person</button>`;
-  return '';
-}
-
-function nlRefresh(){
-  if(!isNewLook()) return;
-  const [sec, sub] = nlCurrent();
-  document.body.dataset.nlsec = sec;
-  document.body.dataset.nlsub = sub;
-  document.body.classList.toggle('nl-setpage', sec==='settings' && (nlSetPage || !nlPhone()));
-  if(sub) nlLastSub[sec] = sub;
-  const c = nlCounts();
-  const badge = n => n ? `<span class="nav-badge">${n>99?'99+':n}</span>` : '';
-  const navBtn = (k, label, icon, extra, cls) => `<button type="button" class="${cls||''}${sec===k?' active':''}" ${sec===k?'aria-current="page"':''} onclick="${k==='more'?'nlMoreOpen(true)':`nlGo('${k}')`}">${NL_ICONS[icon]}<span>${escapeHtml(label)}</span>${extra||''}</button>`;
-  $('#nlNav').innerHTML = NL_SECS.map(s=>navBtn(s.k, nlPhone() && s.short ? s.short : s.label, s.icon, s.k==='intake' ? badge(c.unread) : '', s.k==='statistics' ? 'nl-wide' : ''))
-    .join('') + navBtn('settings', 'Settings', 'gear', '', 'nl-wide nl-right')
-    + `<button type="button" class="nl-narrow${(sec==='statistics'||sec==='settings')?' active':''}" onclick="nlMoreOpen(true)">${NL_ICONS.more}<span>More</span></button>`;
-  // Sub-tabs and the tab's own buttons.
-  const s = NL_SECS.find(x=>x.k===sec);
-  const subs = s ? s.subs.filter(([k])=> k!=='nocall' || !$('#navCallBackfill').hidden) : [];
-  const countOf = k => k==='tobook' ? c.tobook : k==='waiting' ? c.waiting : k==='preintake' ? c.preintake : k==='booked' ? c.booked : k==='Unlinked' ? c.Unlinked : null;
-  const actions = nlActionsHtml(sec);
-  $('#nlSub').innerHTML = (subs.length || actions) ? `<div class="nl-subbar">
-      ${subs.length ? `<nav class="subtabs nl-subs" aria-label="${escapeHtml(s.label)} views">${subs.map(([k,l])=>{
-        const n = countOf(k);
-        return `<button type="button" class="${k===sub?'active':''}" onclick="nlGo('${sec}','${k}')">${escapeHtml(l)}${n!=null ? ` <span class="nl-count">${n}</span>` : ''}</button>`;
-      }).join('')}</nav>` : ''}
-      ${actions ? `<div class="nl-actions">${actions}</div>` : ''}
-    </div>` : '';
-  // Settings: grouped list (left column on computers, its own page on phones).
-  if(sec==='settings'){
-    const notifOk = !$('#settingsNotificationsTab').hidden;
-    $('#nlSettingsMenu').innerHTML = NL_SETTINGS.map(([g, items])=>{
-      const shown = items.filter(([k])=> k!=='notifications' || notifOk);
-      if(!shown.length) return '';
-      return `<div class="nl-set-group"><h3>${escapeHtml(g)}</h3><div class="nl-set-list">${shown.map(([k,l,hint])=>
-        `<button type="button" class="${k===sub?'active':''}" onclick="nlGo('settings','${k}')"><span>${escapeHtml(l)}${hint?`<small>${escapeHtml(hint)}</small>`:''}</span></button>`).join('')}</div></div>`;
-    }).join('');
-    let title = '';
-    NL_SETTINGS.forEach(([, items])=>items.forEach(([k,l])=>{ if(k===sub) title = l; }));
-    $('#nlSetTitle').textContent = title;
-  }
-}
-
-(function nlInit(){
-  document.querySelectorAll('.look-switch [data-look]').forEach(b=>b.addEventListener('click', ()=>setLook(b.dataset.look)));
-  let look = 'classic';
-  try{ look = localStorage.getItem(NL_LOOK_KEY) || 'classic'; }catch(e){}
-  setLook(look, true);
-  if(look==='new') schedFilter = 'slots';
-  document.addEventListener('click', e=>{ const d = e.target.closest && e.target.closest('details.nl-menu'); nlCloseMenus(d); });
-  document.addEventListener('keydown', e=>{ if(e.key==='Escape'){ nlCloseMenus(); nlMoreOpen(false); } });
-  $('#nlMore').addEventListener('click', e=>{ if(e.target.id==='nlMore') nlMoreOpen(false); });
-  let wasPhone = nlPhone();
-  window.addEventListener('resize', ()=>{ const p = nlPhone(); if(p!==wasPhone){ wasPhone = p; nlRefresh(); } });
-})();
 
 init();
 checkForPreview();
