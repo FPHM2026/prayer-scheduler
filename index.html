@@ -1800,7 +1800,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-13.3";
+const APP_VERSION = "2026-12-13.4";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -3996,7 +3996,11 @@ function renderSchedPlanStats(){
 function renderSchedPlan(){
   // Filter tabs: show/hide whole sections, and keep the counts current.
   const showPre = schedFilter==='all' || schedFilter==='preintake';
-  const showWL = schedFilter==='all' || schedFilter==='waiting';
+  // New look "To book" (2026-12-13.4, Andrew): everyone who still needs
+  // booking in one place: the Waiting List first, then held slots.
+  const toBookNL = schedFilter==='tobook' && isNewLook();
+  const showWL = schedFilter==='all' || schedFilter==='waiting' || toBookNL;
+  nlArrangeToBook(toBookNL);
   const showSlots = ['all','tentative','slots','tobook'].includes(schedFilter);
   $('#slotsTitle').style.display = showSlots ? 'flex' : 'none'; $('#slotWeeks').hidden = !showSlots;
   $('#unplacedTitle').style.display = showWL ? 'flex' : 'none'; $('#unplacedList').hidden = !showWL; $('#unplacedHelp').hidden = !showWL;
@@ -4012,6 +4016,29 @@ function renderSchedPlan(){
   renderSlotWeeks(); renderUnplacedCandidates(); renderSchedPlanStats();
   if(!showWL) $('#unplacedNoResults').hidden = true;
   if(!showPre) $('#preIntakeNoResults').hidden = true;
+}
+
+// Moves the Waiting List block above the slots (and back) for the New look's To book.
+function nlArrangeToBook(on){
+  const panel = $('#panel-schedplan'), slotsTitle = $('#slotsTitle');
+  const ids = ['unplacedTitle','unplacedHelp','unplacedList','unplacedNoResults'];
+  let held = $('#nlHeldTitle');
+  if(!held){
+    held = document.createElement('div');
+    held.id = 'nlHeldTitle'; held.className = 'section-title';
+    held.style.cssText = 'display:flex;align-items:baseline;gap:8px;margin:24px 0 8px;';
+    held.innerHTML = '<h2 style="font-size:var(--fs-lg);margin:0;color:var(--navy);">Slots to book or mark Completed</h2>';
+    panel.insertBefore(held, $('#slotWeeks'));
+  }
+  held.hidden = !on;
+  const first = $('#'+ids[0]);
+  if(on && first.nextElementSibling && first.compareDocumentPosition(slotsTitle) & Node.DOCUMENT_POSITION_PRECEDING){
+    ids.forEach(id=>panel.insertBefore($('#'+id), slotsTitle));
+  } else if(!on && first.compareDocumentPosition(slotsTitle) & Node.DOCUMENT_POSITION_FOLLOWING){
+    const after = $('#preIntakeTitle');
+    ids.forEach(id=>panel.insertBefore($('#'+id), after));
+  }
+  first.style.marginTop = on ? '0' : '26px';
 }
 
 // Unplaced candidates are split in two: the Waiting List (a submitted
@@ -10088,6 +10115,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 13, 2026', version: '2026-12-13.4', items: [
+    'Changed (New look only): Schedule > To book now shows everyone who still needs booking in one place: the Waiting List first (people with an intake form who have no slot yet), then the slots held for someone that need "Book This Session" or marking Completed. The count on the tab includes both. Recipients > Waiting is unchanged.'
+  ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.3', items: [
     'Changed (New look only): the words inside each screen now match the new tab names: "To link" forms, "+ Add time off", and the Booked list says it is the Prayer List. Statistics, and Settings on phones, now show a page title.',
     'Changed (New look only): Schedule has one "+ Add" button. "One session" is first, every choice has a short hint, and "Remove unused slots" is in the same menu (on Upcoming).',
@@ -10102,15 +10132,15 @@ const CHANGE_LOG = [
   { date: 'Dec 9, 2026', version: '2026-12-09.14', items: [
     'New: on the Statistics tab, "Sections to include" can now change the ORDER of the report, not just which parts are in it. Use Up and Down next to a section, or drag it by its number. The report on screen, both Word files and the chart downloads follow your order, and figure numbers follow it too. "Reset order" puts it back. Your order is remembered on this device.'
   ]},
-  { date: 'Dec 9, 2026', version: '2026-12-09.13', items: [
-    'Changed: on the Statistics tab, the Leader\'s Note can now be up to 1000 characters (was 600).'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 9, 2026', version: '2026-12-09.13', items: [
+    'Changed: on the Statistics tab, the Leader\'s Note can now be up to 1000 characters (was 600).'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.12', items: [
     'Fixed: on the Statistics tab, the Journey to Freedom "Ministers by Session" table now fits the screen on phones, tablets and computers. Minister names wrap onto more lines instead of running off the right edge.'
   ]},
@@ -10820,7 +10850,7 @@ function nlCounts(){
   }catch(e){}
   try{ c.booked = prayerListEntries().length; }catch(e){}
   try{
-    c.tobook = slots.filter(sl=>!slotDone(sl) && !slotPastUnused(sl) && (sl.status==='Tentative' || (!!sl.linkedSessionId && sessionOverdue(sessions.find(s=>s.id===sl.linkedSessionId))))).length
+    c.tobook = (c.waiting||0) + slots.filter(sl=>!slotDone(sl) && !slotPastUnused(sl) && (sl.status==='Tentative' || (!!sl.linkedSessionId && sessionOverdue(sessions.find(s=>s.id===sl.linkedSessionId))))).length
       + sessions.filter(s=>sessionOverdue(s) && !slots.some(sl=>sl.linkedSessionId===s.id)).length;
   }catch(e){}
   try{ const linked = linkedIntakeResponseIds(); c.Unlinked = intakeResponses.filter(i=>i.status==='Submitted' && !linked.has(i.id)).length; }catch(e){}
