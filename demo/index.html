@@ -246,10 +246,10 @@
   .modal-x:hover{background:#f1ede4;color:var(--navy);}
   .link-btn{background:none;border:none;padding:8px 12px;font-family:inherit;font-size:var(--fs-md);font-weight:600;color:var(--gold-dark);text-decoration:underline;cursor:pointer;min-height:44px;}
   .link-btn:hover{color:var(--gold);}
-  .modal{background:#fff;border-radius:10px;max-width:560px;width:100%;max-height:96vh;overflow:auto;padding:14px;box-shadow:var(--shadow-lg);}
+  .modal{background:#fff;border-radius:10px;max-width:560px;width:100%;max-height:calc(96vh / var(--tsz,1));overflow:auto;padding:14px;box-shadow:var(--shadow-lg);}
   .modal.small{max-width:360px;}
   .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;}
-  @media (min-width:640px){ .modal{padding:22px;max-height:92vh;} .modal.small{max-width:400px;} }
+  @media (min-width:640px){ .modal{padding:22px;max-height:calc(92vh / var(--tsz,1));} .modal.small{max-width:400px;} }
 
   /* ---- Form modals are bottom sheets: full width, slide up, capped at 90vh ---- */
   .modal-bg.sheet{align-items:flex-end;padding:0;}
@@ -261,12 +261,12 @@
   .guide-bar-actions{display:flex;align-items:center;gap:8px 16px;flex:0 0 auto;}
   .guide-bar-actions .helptext{margin:0;}
   .guide-frame{flex:1 1 auto;width:100%;min-height:0;border:0;display:block;background:#faf8f4;}
-  .modal-bg.sheet .modal{max-width:none;width:100%;max-height:90vh;border-radius:16px 16px 0 0;animation:sheetSlideUp .25s ease;}
+  .modal-bg.sheet .modal{max-width:none;width:100%;max-height:calc(90vh / var(--tsz,1));border-radius:16px 16px 0 0;animation:sheetSlideUp .25s ease;}
   /* iPhone: the text cursor didn't show in the session notes boxes (2026-11-11).
      Give the sheet its own compositing layer (the usual iOS cure for a missing
      caret in a scrolling, rounded panel), size it to the visible screen, keep
      the page behind it from scrolling, and give the caret a strong colour. */
-  #notesModal .modal{max-height:90dvh;-webkit-transform:translateZ(0);transform:translateZ(0);}
+  #notesModal .modal{max-height:calc(90dvh / var(--tsz,1));-webkit-transform:translateZ(0);transform:translateZ(0);}
   body:has(#notesModal.open){overflow:hidden;}
   #notesBody input,#notesBody textarea{caret-color:#aa5a3c;}
   @keyframes sheetSlideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
@@ -808,6 +808,7 @@
   .qlabel .tag{margin-left:4px;vertical-align:middle;}
   .flag-btn{color:var(--muted);}
   .flag-btn.active{color:var(--primary);}
+  .flag-btn.active .btn-label{color:var(--gold-dark);}
   .flag-btn.active:hover{background:rgba(242,138,0,.14);color:var(--primary-dark);}
 
   /* ---- Schedule & Planning: slot accordions (merges the old Schedule and
@@ -1013,6 +1014,27 @@
   .nl-drop button:hover,.nl-drop button:focus-visible{background:#faf6ef;}
   .nl-drop small{display:block;font-weight:400;color:var(--muted);font-size:13px;margin-top:2px;}
   .tag.nl-new{background:var(--primary);color:var(--on-primary);}
+  /* 2026-12-14: a delete never sits in an Add menu; shown only when there is something to remove. */
+  #btnRemoveUnusedSlots[hidden]{display:none!important;}
+  .nl-danger-link{display:flex;justify-content:flex-end;margin:-8px 0 8px;}
+  .nl-danger-link .link-btn{color:var(--danger);padding:8px 0;font-size:var(--fs-sm);}
+  /* Team and Intake Forms: their buttons live in the sub-bar like the other tabs. */
+  body.newlook #btnAddMinister,body.newlook #btnAddBlackout,body.newlook #btnOpenIntakeForm,body.newlook #btnCopyIntakeLink{display:none!important;}
+  /* Slightly larger small text on sub-tabs and slot cards. */
+  body.newlook .nl-subs button{font-size:var(--fs-base);}
+  body.newlook .slot-time,body.newlook .slot-header-team,body.newlook .slot-meta,body.newlook .slot-status,body.newlook .nl-count{font-size:var(--fs-xs);}
+  body.newlook .slot-header{font-size:var(--fs-sm);}
+  /* Text size (whole Scheduler, per device). */
+  .text-size{display:inline-flex;align-items:center;border:1px solid var(--navy);border-radius:999px;overflow:hidden;align-self:flex-start;flex:none;background:#fff;}
+  .text-size>span{padding:0 8px;font-size:13px;font-weight:600;color:var(--navy);white-space:nowrap;}
+  .text-size button{background:#fff;color:var(--navy);border:0;border-left:1px solid var(--line);padding:6px 12px;font-weight:700;font-size:14px;line-height:1;font-family:inherit;min-height:40px;min-width:44px;cursor:pointer;}
+  .text-size button:disabled{color:#b9b2a4;cursor:default;}
+  .text-size button:focus-visible{outline:3px solid var(--primary);outline-offset:-3px;}
+  .nl-more-item.nl-more-ts{display:flex;align-items:center;gap:8px;cursor:default;}
+  .nl-more-ts>span:first-child{flex:1;}
+  .nl-more-ts button{background:#fff;border:1px solid var(--navy);border-radius:8px;min-width:48px;min-height:44px;font:inherit;font-weight:700;color:var(--navy);cursor:pointer;}
+  .nl-more-ts button:disabled{color:#b9b2a4;border-color:#d8d1c3;cursor:default;}
+  .nl-more-ts [data-tsval]{min-width:48px;text-align:center;font-weight:600;}
   /* What each new-look tab hides from the shared screens. */
   body.newlook #panel-schedplan>.helptext,body.newlook #panel-schedplan>.toolbar,body.newlook #schedFilterTabs,body.newlook #slotsTitle{display:none!important;}
   body.newlook[data-nlsec="schedule"] #schedPlanStatsCollapse{display:none;}
@@ -1045,7 +1067,7 @@
   .nl-more-item small:empty{display:none;}
   @media (max-width:640px){
     body.newlook #nlNav{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 10px rgba(35,28,20,.08);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));}
-    #nlNav button{flex-direction:column;justify-content:center;gap:2px;font-size:12px;padding:6px 2px;min-height:52px;border-bottom:0;border-top:3px solid transparent;position:relative;min-width:0;}
+    #nlNav button{flex-direction:column;justify-content:center;gap:2px;font-size:13px;padding:6px 2px;min-height:52px;border-bottom:0;border-top:3px solid transparent;position:relative;min-width:0;}
     #nlNav button>span:not(.nav-badge){display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
     body.newlook header .look-switch{display:none;}
     #nlNav button:hover{border-bottom-color:transparent;}
@@ -1058,9 +1080,9 @@
     body.newlook .hdr-action{display:none;}
     .nl-subbar{align-items:stretch;}
     .nl-subbar .nl-subs{gap:0 16px;width:100%;}
-    .nl-actions{width:100%;margin:0 0 8px;}
-    .nl-actions>*{flex:1 1 0;}
-    .nl-actions summary,.nl-actions>.btn{width:100%;justify-content:center;}
+    .nl-actions{margin:0 0 8px auto;}
+    .nl-actions details.nl-menu>summary.btn,.nl-actions>.btn{background:#fff;color:var(--navy);border:1.5px solid var(--navy);padding:8px 14px;min-height:44px;font-size:var(--fs-sm);}
+    body.newlook header .text-size{display:none;}
     .nl-drop{min-width:0;width:min(320px,calc(100vw - 32px));}
     body.newlook[data-nlsec="settings"]:not(.nl-setpage) #nlSettingsMenu{display:block;}
     body.newlook[data-nlsec="settings"]:not(.nl-setpage) #nlSetHead,
@@ -1094,6 +1116,11 @@
     <div class="look-switch" role="group" aria-label="Choose the look">
       <button type="button" data-look="new" aria-pressed="false">New look</button>
       <button type="button" data-look="classic" aria-pressed="true">Classic</button>
+    </div>
+    <div class="text-size" role="group" aria-label="Text size">
+      <span>Text <span data-tsval>100%</span></span>
+      <button type="button" data-ts="-1" aria-label="Smaller text">A&minus;</button>
+      <button type="button" data-ts="1" aria-label="Larger text">A+</button>
     </div>
     <a href="./preview/" class="preview-badge" id="previewBadge" hidden>🧪 Preview build available</a>
     <div class="hdr-action">
@@ -1538,6 +1565,7 @@
     <div class="nl-more-head"><h2 id="nlMoreTitle" tabindex="-1">More</h2><button type="button" class="link-btn" onclick="nlMoreOpen(false)">Close</button></div>
     <button type="button" class="nl-more-item" onclick="nlGo('statistics')">Statistics</button>
     <button type="button" class="nl-more-item" onclick="nlGo('settings')">Settings</button>
+    <div class="nl-more-item nl-more-ts" role="group" aria-label="Text size"><span>Text size</span><button type="button" data-ts="-1" aria-label="Smaller text">A&minus;</button><span data-tsval>100%</span><button type="button" data-ts="1" aria-label="Larger text">A+</button></div>
     <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnRefreshData').click()">Refresh data<small id="nlMoreRefreshed"></small></button>
     <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnSignOut').click()">Sign out or switch user<small id="nlMoreWho"></small></button>
     <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);setLook('classic')">Switch to the Classic look<small>The old tabs. You can come back from the New look / Classic switch at the top.</small></button>
@@ -1807,7 +1835,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-13.5";
+const APP_VERSION = "2026-12-14.1";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -4001,6 +4029,7 @@ function renderSchedPlanStats(){
 }
 
 function renderSchedPlan(){
+  { const rb = document.getElementById('btnRemoveUnusedSlots'); if(rb){ let n = 0; try{ n = allUnusedSlots().length; }catch(e){} rb.hidden = !n; } }
   // Filter tabs: show/hide whole sections, and keep the counts current.
   const showPre = schedFilter==='all' || schedFilter==='preintake';
   // New look "To book" (2026-12-13.4, Andrew): everyone who still needs
@@ -5376,8 +5405,8 @@ function renderTimeWindowsSettings(){
           <div class="sess-meta">${fmt12(t.start)}–${fmt12(t.end)}</div>
         </div>
         <div class="sess-actions">
-          <button class="icon-btn" onclick="editTimeWindow(${t.id})" title="Edit" aria-label="Edit ${DAY_NAMES[t.dayOfWeek]} window">${ICONS.pencil}</button>
-          <button class="icon-btn danger" onclick="deleteTimeWindow(${t.id})" title="Remove" aria-label="Remove ${DAY_NAMES[t.dayOfWeek]} window">${ICONS.trash}</button>
+          <button class="icon-btn" onclick="editTimeWindow(${t.id})" title="Edit" aria-label="Edit ${DAY_NAMES[t.dayOfWeek]} window">${ICONS.pencil}<span class="btn-label">Edit</span></button>
+          <button class="icon-btn danger" onclick="deleteTimeWindow(${t.id})" title="Remove" aria-label="Remove ${DAY_NAMES[t.dayOfWeek]} window">${ICONS.trash}<span class="btn-label">Remove</span></button>
         </div>
       </div>
     `).join('') : '<div class="no-results">No default days configured yet.</div>';
@@ -5451,7 +5480,7 @@ function renderLocationsSettings(){
   el.innerHTML = locations.length ? locations.map(l=>`
     <div class="sess-row">
       <span>${escapeHtml(l.name)}</span>
-      <button class="icon-btn danger" onclick="deleteLocationSetting(${l.id})" title="Delete" aria-label="Delete location ${escapeHtml(l.name)}">${ICONS.trash}</button>
+      <button class="icon-btn danger" onclick="deleteLocationSetting(${l.id})" title="Delete" aria-label="Delete location ${escapeHtml(l.name)}">${ICONS.trash}<span class="btn-label">Delete</span></button>
     </div>
   `).join('') : '<div class="no-results">No locations yet.</div>';
 }
@@ -6550,8 +6579,8 @@ function renderBlackouts(){
           ${d.notes?`<div class="sess-meta">${escapeHtml(d.notes)}</div>`:''}
         </div>
         <div class="sess-actions">
-          <button class="icon-btn" onclick="openBlackoutModal(${d.id})" title="Edit" aria-label="Edit blackout date for ${escapeHtml(g.name)}">${ICONS.pencil}</button>
-          <button class="icon-btn danger" onclick="deleteBlackoutDate(${d.id})" title="Remove" aria-label="Remove blackout date for ${escapeHtml(g.name)}">${ICONS.trash}</button>
+          <button class="icon-btn" onclick="openBlackoutModal(${d.id})" title="Edit" aria-label="Edit blackout date for ${escapeHtml(g.name)}">${ICONS.pencil}<span class="btn-label">Edit</span></button>
+          <button class="icon-btn danger" onclick="deleteBlackoutDate(${d.id})" title="Remove" aria-label="Remove blackout date for ${escapeHtml(g.name)}">${ICONS.trash}<span class="btn-label">Remove</span></button>
         </div>
       </div>`).join(''), wasOpen);
   }).join('');
@@ -7744,9 +7773,9 @@ function renderSectionEditor(sec, sIdx, opened){
   const visSummary = describeVisibleIf(sec.visibleIf);
   const summaryHtml = escapeHtml([visSummary || 'Always shown', sec.firstSessionOnly ? 'First session only' : null, sec.intro ? 'has intro text' : null].filter(Boolean).join(' · '));
   const actions = `
-    <button class="icon-btn icon-btn-lg" title="Move up" onclick="moveSection(${sIdx},-1)" ${sIdx===0?'disabled':''}>${ICONS.arrowUp}</button>
-    <button class="icon-btn icon-btn-lg" title="Move down" onclick="moveSection(${sIdx},1)" ${sIdx===D().SECTIONS.length-1?'disabled':''}>${ICONS.arrowDown}</button>
-    <button class="icon-btn icon-btn-lg danger" title="${sec.questions.some(isLockedQ) ? 'Holds a question used by reports' : 'Delete section'}" onclick="deleteSection(${sIdx})" ${sec.questions.some(isLockedQ)?'disabled':''}>${ICONS.trash}</button>`;
+    <button class="icon-btn icon-btn-lg" title="Move up" aria-label="Move section up" onclick="moveSection(${sIdx},-1)" ${sIdx===0?'disabled':''}>${ICONS.arrowUp}<span class="btn-label">Up</span></button>
+    <button class="icon-btn icon-btn-lg" title="Move down" aria-label="Move section down" onclick="moveSection(${sIdx},1)" ${sIdx===D().SECTIONS.length-1?'disabled':''}>${ICONS.arrowDown}<span class="btn-label">Down</span></button>
+    <button class="icon-btn icon-btn-lg danger" title="${sec.questions.some(isLockedQ) ? 'Holds a question used by reports' : 'Delete section'}" aria-label="Delete section" onclick="deleteSection(${sIdx})" ${sec.questions.some(isLockedQ)?'disabled':''}>${ICONS.trash}<span class="btn-label">Delete</span></button>`;
   const body = `
     <div class="field"><label>Section title</label>
       <input type="text" value="${escapeHtml(sec.title||'')}" oninput="updateSectionField(${sIdx},'title',this.value)">
@@ -7993,9 +8022,9 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
   const lockedList = arr => `<ul class="locked-list">${(arr||[]).map(o=>`<li>${escapeHtml(o)}</li>`).join('')}</ul>`;
   const avatar = { text:'Ab', email:'@', number:'#', textarea:'¶', radio:'◉', select:'▾', checkboxes:'☑', choicegrid:'▦', checkboxgrid:'▦', rowtable:'▤', toggle:'⏻' }[q.type] || '?';
   const actions = `
-    <button class="icon-btn icon-btn-lg" title="Move up" onclick="moveQuestion(${sIdx},${qIdx},-1)" ${qIdx===0?'disabled':''}>${ICONS.arrowUp}</button>
-    <button class="icon-btn icon-btn-lg" title="Move down" onclick="moveQuestion(${sIdx},${qIdx},1)" ${qIdx===sec.questions.length-1?'disabled':''}>${ICONS.arrowDown}</button>
-    ${locked ? '' : `<button class="icon-btn icon-btn-lg danger" title="Delete question" onclick="deleteQuestion(${sIdx},${qIdx})">${ICONS.trash}</button>`}`;
+    <button class="icon-btn icon-btn-lg" title="Move up" aria-label="Move question up" onclick="moveQuestion(${sIdx},${qIdx},-1)" ${qIdx===0?'disabled':''}>${ICONS.arrowUp}<span class="btn-label">Up</span></button>
+    <button class="icon-btn icon-btn-lg" title="Move down" aria-label="Move question down" onclick="moveQuestion(${sIdx},${qIdx},1)" ${qIdx===sec.questions.length-1?'disabled':''}>${ICONS.arrowDown}<span class="btn-label">Down</span></button>
+    ${locked ? '' : `<button class="icon-btn icon-btn-lg danger" title="Delete question" aria-label="Delete question" onclick="deleteQuestion(${sIdx},${qIdx})">${ICONS.trash}<span class="btn-label">Delete</span></button>`}`;
   const body = `
     ${locked ? `<p class="helptext"><span class="tag reports">Used by reports</span> This question can't be deleted, its answer type is fixed and its choices can't be changed, so reports keep working. You can still edit the question text and move it, and tick its answers when filling in the form.</p>` : ''}
     <div class="field"><label>Question text</label>
@@ -10123,6 +10152,12 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 14, 2026', version: '2026-12-14.1', items: [
+    'New: a Text size control (A\u2212 / A+) makes everything in the Scheduler bigger or smaller, remembered on this device. It is at the top of the screen, and on phones in the New look it is under More.',
+    'Changed (New look): "Remove unused slots" is no longer in the + Add menu. It is a red link above the slots on Schedule > Upcoming, and only shows when there are open slots nobody has claimed (in Classic, the Remove Unused Slots button also only shows then).',
+    'Changed (New look): every tab keeps its Add button in the same place, next to the sub-tabs: + Add minister, + Add time off, and an "Intake form link" button on Intake Forms (open the form or copy its link). There is no Add button on Past, Booked or History. On phones the Add buttons are smaller, outlined buttons on the right.',
+    'Changed: buttons that only showed a pencil, bin or arrow now say what they do (Edit, Remove, Delete, Up, Down): Time off, Days and times, Locations, and the form editors. "Remove Priority" is easier to read, and slot cards and sub-tabs have slightly larger text in the New look.'
+  ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.5', items: [
     'Fixed (New look only): the heading "Slots to book or mark Completed" showed on Schedule > Upcoming and on the Recipients lists, where it did not belong. It now shows only on Schedule > To book.'
   ]},
@@ -10137,15 +10172,15 @@ const CHANGE_LOG = [
   { date: 'Dec 13, 2026', version: '2026-12-13.2', items: [
     'New: a "New look" you can switch on at the top of the screen (New look / Classic, remembered on this device). It groups everything into five tabs: Schedule (Upcoming, To book, Past, and one "+ Add" button for slots, sessions, Drop-In, Training and Journey), Recipients (Pre-Intake, Waiting, Booked, History), Intake Forms (new forms get a New tag, so there is no separate Messages tab), Team (Ministers and Time off) and Statistics. Settings is one list grouped by topic, and now also holds the intake questions editor and What\'s new. On phones the tabs sit in a bar along the bottom. Classic is unchanged. My FPHM is not changed.'
   ]},
-  { date: 'Dec 13, 2026', version: '2026-12-13.1', items: [
-    'Removed: the Import sub-tab on Intake Forms (bringing in forms from the old Microsoft Forms spreadsheet). The import is finished. Forms already imported are not affected.'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 13, 2026', version: '2026-12-13.1', items: [
+    'Removed: the Import sub-tab on Intake Forms (bringing in forms from the old Microsoft Forms spreadsheet). The import is finished. Forms already imported are not affected.'
+  ]},
   { date: 'Dec 9, 2026', version: '2026-12-09.14', items: [
     'New: on the Statistics tab, "Sections to include" can now change the ORDER of the report, not just which parts are in it. Use Up and Down next to a section, or drag it by its number. The report on screen, both Word files and the chart downloads follow your order, and figure numbers follow it too. "Reset order" puts it back. Your order is remembered on this device.'
   ]},
@@ -10870,6 +10905,8 @@ function nlCounts(){
 }
 
 function nlActionsHtml(sec, sub){
+  // No Add button where adding doesn't fit (Andrew 2026-12-14).
+  if(sec==='schedule' && sub==='past') return '';
   if(sec==='schedule') return `
     <details class="nl-menu"><summary class="btn">+ Add</summary><div class="nl-drop">
       <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session'})">One session<small>A session with a date, time and team</small></button>
@@ -10877,9 +10914,16 @@ function nlActionsHtml(sec, sub){
       <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'dropin'})">Sunday Drop-In<small>The whole team, Sunday evening</small></button>
       <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'training'})">Training<small>A training session for the team</small></button>
       <button type="button" onclick="nlCloseMenus();openModal(null, null, {forceKind:'session', preset:'journey'})">Journey to Freedom<small>One session of a Journey to Freedom run</small></button>
-      ${sub==='upcoming' ? `<button type="button" onclick="nlCloseMenus();removeAllUnusedSlots(this)">Remove unused slots<small>Clears open slots nobody has claimed</small></button>` : ''}
     </div></details>`;
-  if(sec==='recipients') return `<button type="button" class="btn" onclick="openModal(null, null, {forceKind:'waiting'})">+ Add person</button>`;
+  if(sec==='recipients') return (sub==='preintake' || sub==='waiting') ? `<button type="button" class="btn" onclick="openModal(null, null, {forceKind:'waiting'})">+ Add person</button>` : '';
+  if(sec==='team') return sub==='timeoff'
+    ? `<button type="button" class="btn" onclick="document.getElementById('btnAddBlackout').click()">+ Add time off</button>`
+    : `<button type="button" class="btn" onclick="document.getElementById('btnAddMinister').click()">+ Add minister</button>`;
+  if(sec==='intake') return `
+    <details class="nl-menu"><summary class="btn secondary">Intake form link</summary><div class="nl-drop">
+      <button type="button" onclick="nlCloseMenus();document.getElementById('btnOpenIntakeForm').click()">Open the intake form<small>Opens the public form in a new tab</small></button>
+      <button type="button" onclick="nlCloseMenus();document.getElementById('btnCopyIntakeLink').click()">Copy the link<small>To paste into an email or message</small></button>
+    </div></details>`;
   return '';
 }
 
@@ -10910,6 +10954,10 @@ function nlRefresh(){
       if(n) aside = `<p class="nl-aside">${n} ${n===1?'person has':'people have'} no intake call notes yet. <button type="button" class="link-btn" onclick="nlGo('recipients','nocall')">Show them</button></p>`;
     }
   }
+  if(sec==='schedule' && sub==='upcoming'){
+    let n = 0; try{ n = allUnusedSlots().length; }catch(e){}
+    if(n) aside += `<p class="nl-danger-link"><button type="button" class="link-btn" onclick="removeAllUnusedSlots(this)">Remove unused slots (${n})</button></p>`;
+  }
   const countOf = k => k==='tobook' ? c.tobook : k==='waiting' ? c.waiting : k==='preintake' ? c.preintake : k==='booked' ? c.booked : k==='Unlinked' ? c.Unlinked : null;
   const actions = nlActionsHtml(sec, sub);
   $('#nlSub').innerHTML = (title ? `<h2 class="nl-title">${title}</h2>` : '') + ((subs.length || actions) ? `<div class="nl-subbar">
@@ -10933,6 +10981,28 @@ function nlRefresh(){
     $('#nlSetTitle').textContent = title;
   }
 }
+
+// Text size for the whole Scheduler (2026-12-14, Andrew). Saved per device.
+// Uses CSS zoom so every part of the page grows together, like the phone's
+// own zoom, which Home Screen apps don't offer.
+const TS_KEY = 'fphm_text_scale', TS_STEPS = [0.9, 1, 1.15, 1.3, 1.5];
+function applyTextScale(i){
+  i = Math.max(0, Math.min(TS_STEPS.length-1, i));
+  const v = TS_STEPS[i];
+  document.documentElement.style.zoom = v===1 ? '' : String(v);
+  document.documentElement.style.setProperty('--tsz', String(v)); // keeps vh-sized sheets on screen
+  try{ localStorage.setItem(TS_KEY, String(v)); }catch(e){}
+  document.querySelectorAll('[data-tsval]').forEach(el=>el.textContent = Math.round(v*100)+'%');
+  document.querySelectorAll('[data-ts="-1"]').forEach(b=>b.disabled = i===0);
+  document.querySelectorAll('[data-ts="1"]').forEach(b=>b.disabled = i===TS_STEPS.length-1);
+  return i;
+}
+(function tsInit(){
+  let v = 1; try{ v = parseFloat(localStorage.getItem(TS_KEY)) || 1; }catch(e){}
+  let i = TS_STEPS.indexOf(v); if(i<0) i = 1;
+  let cur = applyTextScale(i);
+  document.querySelectorAll('[data-ts]').forEach(b=>b.addEventListener('click', ()=>{ cur = applyTextScale(cur + parseInt(b.dataset.ts,10)); }));
+})();
 
 (function nlInit(){
   document.querySelectorAll('.look-switch [data-look]').forEach(b=>b.addEventListener('click', ()=>setLook(b.dataset.look)));
