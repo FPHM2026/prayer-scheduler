@@ -1766,14 +1766,24 @@ function showNotesView(title, help, list, calls){
 // CLAUDE.md gotcha #11): the "Ministers" SharePoint group has Read on
 // the whole IntakeResponses list, not per-item, so this is a UI-level
 // boundary, not a real security one.
+// Fixed 2026-12-22 (Andrew: ministers couldn't see a form the admin could):
+// staff link the form on the recipient's Waiting record, which becomes
+// Session #1. Follow-up sessions are new records with no link, so a team on
+// Session #2+ never saw it. Now, as in the admin app, the link may be on ANY
+// of this recipient's sessions (any team), as long as I have a session with
+// them. A submitted form that staff later archived still counts.
 function findMyIntakeForRecipient(name){
   if(!name) return null;
-  const myMatching = mySessions().filter(s=>s.recipName.trim().toLowerCase()===name.trim().toLowerCase());
-  if(!myMatching.length) return null;
-  const linkedId = myMatching.map(s=>s.intakeResponseId).find(id=>id!=null);
-  if(!linkedId) return null;
-  const linked = intakeResponses.find(i=>i.id===linkedId);
-  return (linked && linked.status==='Submitted') ? linked : null;
+  const key = name.trim().toLowerCase();
+  if(!mySessions().some(s=>s.recipName.trim().toLowerCase()===key)) return null;
+  const theirs = sessions.filter(s=>s.recipName.trim().toLowerCase()===key)
+    .sort((a,b)=> (b.ministers.some(m=>m.id===me.id)?1:0) - (a.ministers.some(m=>m.id===me.id)?1:0));
+  for(const s of theirs){
+    if(s.intakeResponseId==null) continue;
+    const linked = intakeResponses.find(i=>i.id===s.intakeResponseId);
+    if(linked && (linked.status==='Submitted' || (linked.status==='Archived' && linked.submittedAt))) return linked;
+  }
+  return null;
 }
 // Ministers only ever reach this for a Submitted form (see
 // findMyIntakeForRecipient() above) - no in-progress branch needed here.

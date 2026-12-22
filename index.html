@@ -1828,7 +1828,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-14.1";
+const APP_VERSION = "2026-12-22.1";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -10145,6 +10145,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 22, 2026', version: '2026-12-22.1', items: [
+    'Fixed (My FPHM): ministers on a follow-up session could not see the recipient\'s intake form, because the form is linked to their first session. Now "View intake form" shows for any minister who has a session with that person, whichever session the form is linked to. A form staff archived after it was submitted also still shows.'
+  ]},
   { date: 'Dec 14, 2026', version: '2026-12-14.1', items: [
     'New: a Text size control (A\u2212 / A+) makes everything in the Scheduler bigger or smaller, remembered on this device. It is at the top of the screen, and on phones in the New look it is under More.',
     'Changed (New look): "Remove unused slots" is no longer in the + Add menu. It is a red link above the slots on Schedule > Upcoming, and only shows when there are open slots nobody has claimed (in Classic, the Remove Unused Slots button also only shows then).',
@@ -10162,15 +10165,15 @@ const CHANGE_LOG = [
     'Changed (New look only): Schedule has one "+ Add" button. "One session" is first, every choice has a short hint, and "Remove unused slots" is in the same menu (on Upcoming).',
     'Changed (New look, phones): the New look / Classic switch moved into More, which gives the screen back a row. Recipients is called "People" in the bottom bar so labels don\'t run together with larger text. "No call notes" is now a link under Pre-Intake and Waiting, not a tab.'
   ]},
-  { date: 'Dec 13, 2026', version: '2026-12-13.2', items: [
-    'New: a "New look" you can switch on at the top of the screen (New look / Classic, remembered on this device). It groups everything into five tabs: Schedule (Upcoming, To book, Past, and one "+ Add" button for slots, sessions, Drop-In, Training and Journey), Recipients (Pre-Intake, Waiting, Booked, History), Intake Forms (new forms get a New tag, so there is no separate Messages tab), Team (Ministers and Time off) and Statistics. Settings is one list grouped by topic, and now also holds the intake questions editor and What\'s new. On phones the tabs sit in a bar along the bottom. Classic is unchanged. My FPHM is not changed.'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 13, 2026', version: '2026-12-13.2', items: [
+    'New: a "New look" you can switch on at the top of the screen (New look / Classic, remembered on this device). It groups everything into five tabs: Schedule (Upcoming, To book, Past, and one "+ Add" button for slots, sessions, Drop-In, Training and Journey), Recipients (Pre-Intake, Waiting, Booked, History), Intake Forms (new forms get a New tag, so there is no separate Messages tab), Team (Ministers and Time off) and Statistics. Settings is one list grouped by topic, and now also holds the intake questions editor and What\'s new. On phones the tabs sit in a bar along the bottom. Classic is unchanged. My FPHM is not changed.'
+  ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.1', items: [
     'Removed: the Import sub-tab on Intake Forms (bringing in forms from the old Microsoft Forms spreadsheet). The import is finished. Forms already imported are not affected.'
   ]},

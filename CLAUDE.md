@@ -1423,8 +1423,11 @@ existing session history.
   explicitly linked, which meant a minister could see a matching form
   before any admin had approved it; there is deliberately no such
   fallback any more, `findMyIntakeForRecipient()` returns null unless
-  `intakeResponseId` is set on one of that minister's own sessions for
-  that recipient). `findMyIntakeForRecipient()` also still requires the
+  `intakeResponseId` is set on one of that recipient's sessions).
+  **2026-12-22.1**: the link may be on ANY of the recipient's sessions (any
+  team), as in the admin app, as long as the minister has a session with
+  them; follow-up sessions are new records without the link, so Session #2+
+  teams saw nothing before. Archived forms with `submittedAt` also count. `findMyIntakeForRecipient()` also still requires the
   recipient to actually appear in `mySessions()` before it'll match
   anything — **this is a client-side filter only, not a SharePoint-
   enforced boundary**: the Ministers group has Read on the whole
