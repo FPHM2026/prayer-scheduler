@@ -1600,6 +1600,7 @@
     </div>
     <div id="historyPanel" style="margin-top:-8px;margin-bottom:14px;"></div>
     <div id="intakeMatchPanel" style="margin-top:-8px;margin-bottom:14px;"></div>
+    <div id="waitingMatchNote" class="sched-only"></div>
     <div class="field-row sched-only">
       <div class="field"><label for="apptType">Appointment Type</label>
         <select id="apptType"><option value="First">First Appointment</option><option value="Follow-up">Follow-up</option><option value="Drop-in">Sunday Drop-In</option><option value="Training">Training</option><option value="Journey">Journey to Freedom</option></select>
@@ -1849,7 +1850,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-22.2";
+const APP_VERSION = "2026-12-23.1";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -5280,9 +5281,33 @@ function renderIntakeMatchPanel(name){
     <button type="button" class="btn secondary" onclick="$('#sessionModal').classList.remove('open');switchTab('intake');closeIntakeDetail();openIntakeDetail(${match.id});">View intake form</button>
   </div>`;
 }
+// A new session typed in by name (+ New Session / One session) for someone
+// who is already on the Waiting List / Pre-Intake used to create a second
+// record, leaving the Waiting entry behind as "Session #1" (2026-12-23,
+// Tatum). Saving now books that Waiting entry itself, the same as booking
+// it from a slot. Only unplaced entries (not held on a slot) and only for a
+// genuinely new, non-group session (historyAutoApplyOk).
+function waitingRecordToConvert(name){
+  if(!historyAutoApplyOk || editingId) return null;
+  const apptType = $('#apptType') ? $('#apptType').value : '';
+  if(isGroupAppt(apptType)) return null;
+  const n = (name||'').trim().toLowerCase();
+  if(!n) return null;
+  const list = unplacedCandidates().filter(s=> (s.recipName||'').trim().toLowerCase()===n);
+  if(!list.length) return null;
+  list.sort((a,b)=> (a.added||'').localeCompare(b.added||''));
+  return list.find(s=>s.intakeResponseId) || list[0];
+}
+function renderWaitingMatchNote(name){
+  const box = $('#waitingMatchNote');
+  if(!box) return;
+  const w = waitingRecordToConvert(name);
+  box.innerHTML = w ? `<div class="okbox">${escapeHtml(w.recipName)} is on the ${onWaitingList(w)?'Waiting List':'Pre-Intake list'}. Saving books that entry and takes them off the list.</div>` : '';
+}
 function renderRecipientHistory(){
   const name = $('#recipName').value.trim();
   renderIntakeMatchPanel(name);
+  renderWaitingMatchNote(name);
   const box = $('#historyPanel');
   if(!name){ box.innerHTML=''; historyAutoName=null; return; }
   const isFirstLookAtThisName = historyAutoName!==name.toLowerCase();
@@ -5929,13 +5954,24 @@ async function onSaveSession(){
     Priority: false,
     ...ministerFields
   };
+  // Book the person's existing Waiting entry instead of adding a second
+  // record (see waitingRecordToConvert). Keep its own notes and details
+  // when the form left them blank.
+  const convertWaiting = waitingRecordToConvert(recipName);
+  if(convertWaiting){
+    const wn = (convertWaiting.notes||'').trim();
+    if(wn && !notes.includes(wn)) fields.Notes = notes ? wn + '\n' + notes : wn;
+    if(!recipContact && convertWaiting.recipContact) fields.RecipientContact = convertWaiting.recipContact;
+    if(!fields.RecipientGender && convertWaiting.recipGender) fields.RecipientGender = convertWaiting.recipGender;
+  }
   try{
-    let sessionId = editingId;
+    const saveId = editingId || (convertWaiting ? convertWaiting.id : null);
+    let sessionId = saveId;
     // Graph's create response id is a string (see CLAUDE.md gotcha #1 -
     // list item ids come back as strings, not numbers). LinkedSessionId
     // below is a Number column, so this must be a real number before it's
     // ever written there.
-    if(editingId) await updateItem('sessions', editingId, fields);
+    if(saveId) await updateItem('sessions', saveId, fields);
     else sessionId = parseInt((await createItem('sessions', fields)).id, 10);
     // Belt-and-suspenders: AssignedMinisterIDs/LeadMinisterIDs have been
     // reported as unreliable when written bundled with the rest of the
@@ -5961,7 +5997,7 @@ async function onSaveSession(){
     // ministers on any other edit. Past dates never push. Drop-ins and
     // Training push too (2026-10-22, at the user's request).
     if(status==='Scheduled' && start>new Date()){
-      const prev = editingId ? sessions.find(x=>x.id===editingId) : null;
+      const prev = saveId ? sessions.find(x=>x.id===saveId) : null;
       if(!prev || prev.status==='Waiting'){
         pushNotifyMinisters(sessionId, null, 'booked', start);
       } else if(prev.status==='Scheduled'){
@@ -10414,6 +10450,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 23, 2026', version: '2026-12-23.1', items: [
+    'Fixed: booking a session with + New Session (or + Add > One session) for someone already on the Waiting List or Pre-Intake list left their Waiting entry behind, so they showed twice (Session #1 still waiting, Session #2 booked). Saving now books their existing entry and takes them off the list; the form says so in green when it will happen. Their waiting-list notes, contact and gender carry over if the form left them blank.'
+  ]},
   { date: 'Dec 22, 2026', version: '2026-12-22.2', items: [
     'New (Statistics): a "Prayer asked for and received" section, with its own tick in Sections to include. For everyone with a completed Freedom Session in the chosen dates, it compares what they asked for on the intake call (inner healing, physical healing, deliverance) with what their session notes say they received, counting people, not sessions. It shows how many sessions have notes, and how many people have no intake call recorded. "Last month" shows counts only; "Year to date" (or any longer range) also shows what combinations people asked for. Deliverance outcomes appear in the leader\'s copy only. It is in both Word files and the chart downloads. It starts on January 1, 2027, so it will be empty until then.'
   ]},
@@ -10428,16 +10467,16 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.5', items: [
     'Fixed (New look only): the heading "Slots to book or mark Completed" showed on Schedule > Upcoming and on the Recipients lists, where it did not belong. It now shows only on Schedule > To book.'
-  ]},
-  { date: 'Dec 13, 2026', version: '2026-12-13.4', items: [
-    'Changed (New look only): Schedule > To book now shows everyone who still needs booking in one place: the Waiting List first (people with an intake form who have no slot yet), then the slots held for someone that need "Book This Session" or marking Completed. The count on the tab includes both. Recipients > Waiting is unchanged.'
-  ]},
+  ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 13, 2026', version: '2026-12-13.4', items: [
+    'Changed (New look only): Schedule > To book now shows everyone who still needs booking in one place: the Waiting List first (people with an intake form who have no slot yet), then the slots held for someone that need "Book This Session" or marking Completed. The count on the tab includes both. Recipients > Waiting is unchanged.'
+  ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.3', items: [
     'Changed (New look only): the words inside each screen now match the new tab names: "To link" forms, "+ Add time off", and the Booked list says it is the Prayer List. Statistics, and Settings on phones, now show a page title.',
     'Changed (New look only): Schedule has one "+ Add" button. "One session" is first, every choice has a short hint, and "Remove unused slots" is in the same menu (on Upcoming).',
