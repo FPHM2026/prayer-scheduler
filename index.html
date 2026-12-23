@@ -1843,7 +1843,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-23.1";
+const APP_VERSION = "2026-12-23.2";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -4155,6 +4155,13 @@ let openHistoryFor = null;
 // closes, or a claim goes through, same lifecycle as openHistoryFor itself.
 let manualTeam = [];
 let customAddOpenFor = null; // dateIso of the day whose "+ Add custom slot" form is open
+// Booked sessions with no slot behind them (renderUnlinkedSessionCard) open
+// and close like slot cards (2026-12-23.2: they used to be always open).
+let expandedSessCards = new Set();
+window.toggleSessCardOpen = function(id){
+  if(expandedSessCards.has(id)) expandedSessCards.delete(id); else expandedSessCards.add(id);
+  renderSlotWeeks();
+};
 window.toggleSlotOpen = function(id){
   if(expandedSlots.has(id)) expandedSlots.delete(id); else expandedSlots.add(id);
   renderSlotWeeks();
@@ -4406,8 +4413,9 @@ window.addToCalendar = function(sessionId){
   downloadSessionIcs(s, sessionLocationDisplay(s));
 };
 function renderUnlinkedSessionCard(s){
-  return `<div class="slot booked expanded">
-    <div class="slot-header" style="cursor:default;">
+  const isOpen = expandedSessCards.has(s.id);
+  return `<div class="slot booked${isOpen?' expanded':''}">
+    <button type="button" class="slot-header" onclick="toggleSessCardOpen(${s.id})" aria-expanded="${isOpen}">
       <span class="slot-header-top">
         <span class="slot-time">${s.time?`${fmt12(s.time)}–${fmt12(s.endTime)}`:''}</span>
         <span class="slot-status booked">Booked</span>
@@ -4417,8 +4425,9 @@ function renderUnlinkedSessionCard(s){
         ${!isGroupAppt(s.apptType) ? `<span class="tag ${sessionNumberOf(s)===1?'first':''}">Session #${sessionNumberOf(s)}</span>` : ''}
         ${ministerNamesOf(s) ? `<span class="slot-header-team">${escapeHtml(ministerNamesOf(s))}</span>` : ''}
       </span>
-    </div>
-    <div class="slot-body">
+      <span class="slot-chevron">${ICONS.chevron}</span>
+    </button>
+    ${isOpen ? `<div class="slot-body">
       ${s.recipContact?`<div class="slot-detail-row helptext">${escapeHtml(s.recipContact)}</div>`:''}
       ${ministerNamesOf(s) ? '' : '<div class="slot-detail-row">Team: <span class="helptext">None assigned</span></div>'}
       ${s.location?`<div class="slot-detail-row">${escapeHtml(sessionLocationDisplay(s))}</div>`:''}
@@ -4433,7 +4442,7 @@ function renderUnlinkedSessionCard(s){
         <button class="icon-btn" onclick="editSession(${s.id})" title="Edit" aria-label="Edit session for ${escapeHtml(s.recipName)}">${ICONS.pencil}<span class="btn-label">Edit</span></button>
         <button class="icon-btn danger" onclick="deleteUnlinkedSession(${s.id})" title="Delete" aria-label="Delete session for ${escapeHtml(s.recipName)}">${ICONS.trash}<span class="btn-label">Delete</span></button>
       </div>
-    </div>
+    </div>` : ''}
   </div>`;
 }
 // Same reasoning as deleteBookedSession - this card's session is a real
@@ -10443,6 +10452,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 23, 2026', version: '2026-12-23.2', items: [
+    'Fixed (Schedule & Planning): a booked session that is not on a slot (for example one added with + New Session) was always shown open and could not be closed. It now opens and closes like the other cards, and starts closed.'
+  ]},
   { date: 'Dec 23, 2026', version: '2026-12-23.1', items: [
     'Fixed: booking a session with + New Session (or + Add > One session) for someone already on the Waiting List or Pre-Intake list left their Waiting entry behind, so they showed twice (Session #1 still waiting, Session #2 booked). Saving now books their existing entry and takes them off the list; the form says so in green when it will happen. Their waiting-list notes, contact and gender carry over if the form left them blank.'
   ]},
@@ -10457,9 +10469,6 @@ const CHANGE_LOG = [
     'Changed (New look): "Remove unused slots" is no longer in the + Add menu. It is a red link above the slots on Schedule > Upcoming, and only shows when there are open slots nobody has claimed (in Classic, the Remove Unused Slots button also only shows then).',
     'Changed (New look): every tab keeps its Add button in the same place, next to the sub-tabs: + Add minister, + Add time off, and an "Intake form link" button on Intake Forms (open the form or copy its link). There is no Add button on Past, Booked or History. On phones the Add buttons are smaller, outlined buttons on the right.',
     'Changed: buttons that only showed a pencil, bin or arrow now say what they do (Edit, Remove, Delete, Up, Down): Time off, Days and times, Locations, and the form editors. "Remove Priority" is easier to read, and slot cards and sub-tabs have slightly larger text in the New look.'
-  ]},
-  { date: 'Dec 13, 2026', version: '2026-12-13.5', items: [
-    'Fixed (New look only): the heading "Slots to book or mark Completed" showed on Schedule > Upcoming and on the Recipients lists, where it did not belong. It now shows only on Schedule > To book.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10467,6 +10476,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 13, 2026', version: '2026-12-13.5', items: [
+    'Fixed (New look only): the heading "Slots to book or mark Completed" showed on Schedule > Upcoming and on the Recipients lists, where it did not belong. It now shows only on Schedule > To book.'
+  ]},
   { date: 'Dec 13, 2026', version: '2026-12-13.4', items: [
     'Changed (New look only): Schedule > To book now shows everyone who still needs booking in one place: the Waiting List first (people with an intake form who have no slot yet), then the slots held for someone that need "Book This Session" or marking Completed. The count on the tab includes both. Recipients > Waiting is unchanged.'
   ]},
