@@ -1850,7 +1850,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-23.2";
+const APP_VERSION = "2026-12-31.1";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7665,8 +7665,11 @@ function editorGroupRow(key, avatarText, name, countLabel, summaryHtml, bodyHtml
 // A question with locked:true can't be deleted, given another answer type,
 // or have its choices (or grid rows/columns) changed in the editor; its text
 // can still be edited and it can be moved. reportKey says which report data
-// it is: 'request' = the intake call's "what prayer was asked for" ticks.
+// it is: 'request' = the intake call's "what prayer was asked for" ticks;
+// 'church' = the intake questionnaire's "Which church do you attend?"
+// (monthly summary spec, 2026-12-31).
 const REPORT_REQUEST_KEY = 'request';
+const REPORT_CHURCH_KEY = 'church';
 const UNSURE_OPTION = 'Unsure / not discussed';
 function isLockedQ(q){ return !!(q && q.locked); }
 function lockedAt(sIdx, qIdx){ const q = D().SECTIONS[sIdx].questions[qIdx]; return isLockedQ(q) ? q : null; }
@@ -7674,7 +7677,7 @@ function lockedRefuse(){ notifyError("This question is used by reports, so it ca
 function reportsTagHtml(q){ return isLockedQ(q) ? ' <span class="tag reports">Used by reports</span>' : ''; }
 // Locked questions in the last saved copy that the draft removed or changed.
 function lockedProblems(draft){
-  const saved = activeEditor==='call' ? callSchema : activeEditor==='notes' ? notesSchema : null;
+  const saved = activeEditor==='call' ? callSchema : activeEditor==='notes' ? notesSchema : (window.FPHM_INTAKE_CONFIG || null);
   if(!saved || !Array.isArray(saved.SECTIONS)) return [];
   // The step-by-step form replaces the old report questions (2026-12-09.6).
   if(activeEditor==='notes' && window.FPHMSteps && FPHMSteps.hasSteps(draft)) return [];
@@ -7767,6 +7770,7 @@ function renderFormEditorReports(){
   const box = $('#formEditorReports');
   if(!box) return;
   const hide = () => { box.hidden = true; box.innerHTML = ''; };
+  if(activeEditor==='intake' && D()) return renderChurchReportsCard(box, hide);
   if(activeEditor!=='call' || !D()) return hide();
   const all = []; D().SECTIONS.forEach(s=>(s.questions||[]).forEach(q=>all.push(q)));
   if(all.some(q=>q.reportKey===REPORT_REQUEST_KEY)) return hide();
@@ -7793,6 +7797,40 @@ window.useForReports = function(){
   if(!q[list].some(o=>String(o).trim().toLowerCase()===UNSURE_OPTION.toLowerCase())) q[list].push(UNSURE_OPTION);
   if(q.type==='choicegrid') delete q.limitPerColumn;   // one column limited to one tick would allow only one
   q.locked = true; q.reportKey = REPORT_REQUEST_KEY; q.required = true;
+  markSchemaDirty();
+  renderFormEditor();
+};
+// Intake questionnaire: "Reports: church attended" card (2026-12-31), shown
+// until one question has reportKey 'church'. Offers one-choice questions,
+// guessing the one whose choices mention Creekside.
+function churchReportCandidates(){
+  const out = [];
+  D().SECTIONS.forEach((sec,si)=>(sec.questions||[]).forEach((q,qi)=>{
+    if((q.type==='radio' || q.type==='select') && Array.isArray(q.options) && q.options.length) out.push({ si, qi, q });
+  }));
+  return out;
+}
+function renderChurchReportsCard(box, hide){
+  const all = []; D().SECTIONS.forEach(s=>(s.questions||[]).forEach(q=>all.push(q)));
+  if(all.some(q=>q.reportKey===REPORT_CHURCH_KEY)) return hide();
+  const cands = churchReportCandidates();
+  const guess = cands.find(c=>(c.q.options||[]).join(' ').toLowerCase().includes('creekside'));
+  box.hidden = false;
+  box.innerHTML = `<div class="card report-setup">
+    <h3>Reports: church attended</h3>
+    <p class="helptext">Choose the question that asks which church the person attends. Reports will use it, so it gets locked: it can't be deleted, its answer type is fixed and its choices can't be changed by accident. It also becomes required. Then press Save changes.</p>
+    ${guess ? `<div class="field"><label for="reportChurchPick">Question</label>
+      <select id="reportChurchPick">${cands.map(c=>`<option value="${c.si}:${c.qi}" ${c===guess?'selected':''}>${escapeHtml(c.q.label||c.q.id)} (${escapeHtml(c.q.options.join(', '))})</option>`).join('')}</select></div>
+      <div class="toolbar"><button type="button" class="btn" onclick="useChurchForReports()">Use for reports</button></div>`
+    : `<p class="helptext"><strong>There's no church question with the Creekside campuses yet.</strong> Add a question "Which church do you attend?" with the answer type "radio" and these choices, one per line: Creekside – Waterloo, Creekside – Kitchener East, Creekside – Kitchener South, Creekside – Chatham, Creekside – Online, Another church, I don't currently attend a church. Then come back here.</p>`}
+  </div>`;
+}
+window.useChurchForReports = function(){
+  const pick = $('#reportChurchPick');
+  if(!pick || !pick.value) return;
+  const [si, qi] = pick.value.split(':').map(Number);
+  const q = D().SECTIONS[si].questions[qi];
+  q.locked = true; q.reportKey = REPORT_CHURCH_KEY; q.required = true;
   markSchemaDirty();
   renderFormEditor();
 };
@@ -8550,7 +8588,9 @@ async function saveFormSchema(){
       await updateItem('formSchema', schemaItemId, { SchemaJSON: JSON.stringify(schemaDraft), SchemaVersion: schemaVersion+1 });
       schemaVersion += 1;
       edSetDirty(false);
-      FPHM.applyLiveSchema(schemaDraft);
+      // A copy, so later edits to the draft don't change the saved schema
+      // (lockedProblems() compares the two).
+      FPHM.applyLiveSchema(JSON.parse(JSON.stringify(schemaDraft)));
       renderIntake();
     }
     msg.hidden = false;
@@ -9747,6 +9787,14 @@ function stPtCatOf(label){
   if(/deliver/.test(t)) return 'deliverance';
   return null;
 }
+// The intake questionnaire's church question (reportKey 'church', marked
+// with the "Reports: church attended" card). Used by Part 2 of the monthly
+// summary; for now only its setup warning.
+function stFindChurchQ(schema){
+  let f = null;
+  ((schema && schema.SECTIONS) || []).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(!f && q.reportKey===REPORT_CHURCH_KEY) f = q; }));
+  return f;
+}
 function stPtFindRequestQ(schema){
   let f = null;
   ((schema && schema.SECTIONS) || []).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(!f && q.reportKey===REPORT_REQUEST_KEY) f = q; }));
@@ -9779,6 +9827,7 @@ function stPrayerModel(rep){
   // Setup problems, shown on screen only.
   R.warn = [];
   if(!stPtFindRequestQ(callSchema)) R.warn.push('The intake call form has no question marked for reports yet, so nothing counts as "asked for". In Settings > Session Notes > Intake call, use the "Reports: the prayer asked for" card, then press Save changes.');
+  if(!stFindChurchQ(window.FPHM_INTAKE_CONFIG)) R.warn.push("The intake form has no church question marked for reports yet. In Edit Intake Questions, replace the church questions and use the 'Reports: church attended' card.");
   if(window.FPHMSteps && notesSchema && !FPHMSteps.hasSteps(notesSchema)) R.warn.push('The Session Notes form is not the step-by-step form, so session notes don\'t record what prayer was received.');
   const leftover = [];
   ((notesSchema && notesSchema.SECTIONS) || []).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(/request/i.test(q.label||'') && /deliver/i.test(q.label||'')) leftover.push(q.label); }));
@@ -10459,6 +10508,10 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 31, 2026', version: '2026-12-31.1', items: [
+    'New (Intake Forms > Edit Questions): questions can be used by reports, like on the intake call form. A "Reports: church attended" card picks the "Which church do you attend?" question; after Save changes it is locked (it can\'t be deleted, its answer type is fixed and its choices can\'t be changed) and required. It shows a "Used by reports" tag.',
+    'New (Statistics): until that is done, the "Prayer asked for and received" section shows a note that the intake form has no church question marked for reports yet.'
+  ]},
   { date: 'Dec 23, 2026', version: '2026-12-23.2', items: [
     'Fixed (Schedule & Planning): a booked session that is not on a slot (for example one added with + New Session) was always shown open and could not be closed. It now opens and closes like the other cards, and starts closed.'
   ]},
@@ -10483,6 +10536,13 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 14, 2026', version: '2026-12-14.1', items: [
+    'New: a Text size control (A\u2212 / A+) makes everything in the Scheduler bigger or smaller, remembered on this device. It is at the top of the screen, and on phones in the New look it is under More.',
+    'Changed (New look): "Remove unused slots" is no longer in the + Add menu. It is a red link above the slots on Schedule > Upcoming, and only shows when there are open slots nobody has claimed (in Classic, the Remove Unused Slots button also only shows then).',
+    'Changed (New look): every tab keeps its Add button in the same place, next to the sub-tabs: + Add minister, + Add time off, and an "Intake form link" button on Intake Forms (open the form or copy its link). There is no Add button on Past, Booked or History. On phones the Add buttons are smaller, outlined buttons on the right.',
+    'Changed: buttons that only showed a pencil, bin or arrow now say what they do (Edit, Remove, Delete, Up, Down): Time off, Days and times, Locations, and the form editors. "Remove Priority" is easier to read, and slot cards and sub-tabs have slightly larger text in the New look.'
+  ]}
+,
   { date: 'Dec 13, 2026', version: '2026-12-13.5', items: [
     'Fixed (New look only): the heading "Slots to book or mark Completed" showed on Schedule > Upcoming and on the Recipients lists, where it did not belong. It now shows only on Schedule > To book.'
   ]},
