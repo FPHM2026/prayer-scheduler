@@ -226,18 +226,15 @@ const SECTIONS = [
       { id: "prayingDifficultExplain", type: "textarea", label: "Please explain", required: true,
         visibleIf: { id: "prayingDifficult", equals: "Yes" } },
       { id: "readBibleFrequency", type: "radio", label: "How often do you read the Bible? (Remember, this is not about feeling guilty.)", required: true, options: ["Daily", "Weekly", "Monthly", "Never"] },
-      // Church attended (monthly summary spec, 2026-12-31): replaces "Do you
-      // presently attend a church?" + "What church?". Locked and marked for
-      // reports (reportKey "church"); older responses keep their own answers.
-      { id: "churchAttended", type: "radio", label: "Which church do you attend?", required: true,
+      // Church attended (monthly summary spec, 2026-12-31): the live form
+      // reworded the old two questions and kept their ids, so answers on new
+      // and old forms are stored under attendsChurch / whatChurch. Older
+      // responses hold "Yes" / "No" here (see CLAUDE.md for how reports map them).
+      { id: "attendsChurch", type: "radio", label: "Which church do you attend?", required: true,
         locked: true, reportKey: "church",
         options: ["Creekside – Waterloo", "Creekside – Kitchener East", "Creekside – Kitchener South", "Creekside – Chatham", "Creekside – Online", "Another church", "I don’t currently attend a church"] },
-      // Kept only so answers on older forms still show (retired: never asked).
-      { id: "attendsChurch", type: "radio", label: "Do you presently attend a church?", retired: true, options: YES_NO },
-      { id: "whatChurch", type: "text", label: "What church?", retired: true,
-        visibleIf: { id: "attendsChurch", equals: "Yes" } },
-      { id: "churchAttendedOther", type: "text", label: "Which church?", required: true,
-        visibleIf: { id: "churchAttended", equals: "Another church" } },
+      { id: "whatChurch", type: "text", label: "Which church?", required: true,
+        visibleIf: { id: "attendsChurch", equals: "Another church" } },
       { id: "childhoodChurch", type: "radio", label: "Did you attend church in childhood?", required: true, options: YES_NO },
       { id: "childhoodChurchDenomination", type: "text", label: "What church (denomination)?", required: true,
         visibleIf: { id: "childhoodChurch", equals: "Yes" } },
