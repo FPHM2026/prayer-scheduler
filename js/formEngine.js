@@ -42,7 +42,10 @@ const FPHM = (function () {
     return true;
   }
 
+  // retired: an old question kept only so answers on older forms still show
+  // (renderResponsesHtml ignores visibility). Never asked on the form.
   function isQuestionVisible(q, answers) {
+    if (q.retired) return false;
     return evalCond(q.visibleIf, answers);
   }
 

@@ -1850,7 +1850,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2026-12-31.1";
+const APP_VERSION = "2026-12-31.2";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -7806,7 +7806,7 @@ window.useForReports = function(){
 function churchReportCandidates(){
   const out = [];
   D().SECTIONS.forEach((sec,si)=>(sec.questions||[]).forEach((q,qi)=>{
-    if((q.type==='radio' || q.type==='select') && Array.isArray(q.options) && q.options.length) out.push({ si, qi, q });
+    if((q.type==='radio' || q.type==='select') && !q.retired && Array.isArray(q.options) && q.options.length) out.push({ si, qi, q });
   }));
   return out;
 }
@@ -7822,7 +7822,7 @@ function renderChurchReportsCard(box, hide){
     ${guess ? `<div class="field"><label for="reportChurchPick">Question</label>
       <select id="reportChurchPick">${cands.map(c=>`<option value="${c.si}:${c.qi}" ${c===guess?'selected':''}>${escapeHtml(c.q.label||c.q.id)} (${escapeHtml(c.q.options.join(', '))})</option>`).join('')}</select></div>
       <div class="toolbar"><button type="button" class="btn" onclick="useChurchForReports()">Use for reports</button></div>`
-    : `<p class="helptext"><strong>There's no church question with the Creekside campuses yet.</strong> Add a question "Which church do you attend?" with the answer type "radio" and these choices, one per line: Creekside – Waterloo, Creekside – Kitchener East, Creekside – Kitchener South, Creekside – Chatham, Creekside – Online, Another church, I don't currently attend a church. Then come back here.</p>`}
+    : `<p class="helptext"><strong>There's no church question with the Creekside campuses yet.</strong> Tick "Don't ask this any more" on the old church question and on "What church?" (don't delete them, or their answers on older forms stop showing), then add a question "Which church do you attend?" with the answer type "radio" and these choices, one per line: Creekside – Waterloo, Creekside – Kitchener East, Creekside – Kitchener South, Creekside – Chatham, Creekside – Online, Another church, I don't currently attend a church. Then come back here.</p>`}
   </div>`;
 }
 window.useChurchForReports = function(){
@@ -7831,6 +7831,23 @@ window.useChurchForReports = function(){
   const [si, qi] = pick.value.split(':').map(Number);
   const q = D().SECTIONS[si].questions[qi];
   q.locked = true; q.reportKey = REPORT_CHURCH_KEY; q.required = true;
+  markSchemaDirty();
+  renderFormEditor();
+};
+// Intake questionnaire only (2026-12-31): "Don't ask this any more" keeps an
+// old question in the schema (retired:true) so answers on older forms still
+// show in the staff and minister views, but the public form never asks it
+// (js/formEngine.js isQuestionVisible). Deleting it would hide those answers.
+function retiredToggleHtml(sIdx, qIdx, q){
+  if(activeEditor!=='intake' || isLockedQ(q)) return '';
+  return `<div class="field"><label style="display:flex;align-items:center;gap:8px;font-weight:400;">
+      <input type="checkbox" ${q.retired?'checked':''} onchange="setRetired(${sIdx},${qIdx},this.checked)"> Don't ask this any more (keep answers on older forms)
+    </label>
+    <p class="helptext" style="margin:4px 0 0;">Use this instead of Delete for a question people have already answered: the form stops asking it, and the answers on forms already filled in still show.</p></div>`;
+}
+window.setRetired = function(sIdx, qIdx, on){
+  const q = D().SECTIONS[sIdx].questions[qIdx];
+  if(on) q.retired = true; else delete q.retired;
   markSchemaDirty();
   renderFormEditor();
 };
@@ -8113,7 +8130,7 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
   const hasOptions = TYPES_WITH_OPTIONS.includes(q.type);
   const wasOpen = opened.has(q.id) ? opened.get(q.id) : false;
   const visSummary = describeVisibleIf(q.visibleIf);
-  const summaryHtml = escapeHtml([q.required ? 'Required' : 'Optional', visSummary || 'Always shown', q.firstSessionOnly ? 'First session only' : null].filter(Boolean).join(' · '))
+  const summaryHtml = escapeHtml(q.retired ? 'Not asked any more · answers on older forms still show' : [q.required ? 'Required' : 'Optional', visSummary || 'Always shown', q.firstSessionOnly ? 'First session only' : null].filter(Boolean).join(' · '))
     + (activeEditor==='call' ? ' ' + pmVisTagHtml(q) : '') + reportsTagHtml(q);
   const locked = isLockedQ(q);
   const lockedList = arr => `<ul class="locked-list">${(arr||[]).map(o=>`<li>${escapeHtml(o)}</li>`).join('')}</ul>`;
@@ -8165,7 +8182,8 @@ function renderQuestionEditor(q, sIdx, qIdx, sec, opened){
     </div>` : ''}
     ${visibleIfPickerHtml('question', sIdx, qIdx, q.visibleIf, candidateQuestions)}
     ${firstSessionToggleHtml('question', sIdx, qIdx, q)}
-    ${pmVisibleToggleHtml(sIdx, qIdx, q)}`;
+    ${pmVisibleToggleHtml(sIdx, qIdx, q)}
+    ${retiredToggleHtml(sIdx, qIdx, q)}`;
   return editorGroupRow(q.id, avatar, q.label||'(untitled question)', q.type, summaryHtml, body, wasOpen, actions);
 }
 
@@ -10508,6 +10526,10 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Dec 31, 2026', version: '2026-12-31.2', items: [
+    'New (Intake Forms > Edit Questions): a "Don\'t ask this any more" tick on each question. The public form stops asking it, but answers on forms already filled in still show. Use it instead of Delete for a question people have already answered, such as the old church questions.',
+    'Changed: the built-in backup copy of the intake questions (used only if the saved questions can\'t be loaded) now asks "Which church do you attend?" with the Creekside campuses, and "Which church?" for another church.'
+  ]},
   { date: 'Dec 31, 2026', version: '2026-12-31.1', items: [
     'New (Intake Forms > Edit Questions): questions can be used by reports, like on the intake call form. A "Reports: church attended" card picks the "Which church do you attend?" question; after Save changes it is locked (it can\'t be deleted, its answer type is fixed and its choices can\'t be changed) and required. It shows a "Used by reports" tag.',
     'New (Statistics): until that is done, the "Prayer asked for and received" section shows a note that the intake form has no church question marked for reports yet.'
@@ -10536,6 +10558,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 22, 2026', version: '2026-12-22.1', items: [
+    'Fixed (My FPHM): ministers on a follow-up session could not see the recipient\'s intake form, because the form is linked to their first session. Now "View intake form" shows for any minister who has a session with that person, whichever session the form is linked to. A form staff archived after it was submitted also still shows.'
+  ]},
   { date: 'Dec 14, 2026', version: '2026-12-14.1', items: [
     'New: a Text size control (A\u2212 / A+) makes everything in the Scheduler bigger or smaller, remembered on this device. It is at the top of the screen, and on phones in the New look it is under More.',
     'Changed (New look): "Remove unused slots" is no longer in the + Add menu. It is a red link above the slots on Schedule > Upcoming, and only shows when there are open slots nobody has claimed (in Classic, the Remove Unused Slots button also only shows then).',
