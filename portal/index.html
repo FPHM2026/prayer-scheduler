@@ -1040,7 +1040,7 @@ function writeNotesButtonHtml(s){
 let notesCtx = null; // { session, schema, answers, existing, formVersion }
 // Session Notes form with the prototype's structure and logic (2026-12-09.5,
 // Andrew: replace the form, don't open a separate screen). js/prayerSteps.js
-// fills #notesBody with Chief prayer need + steps; the form keeps its own
+// fills #notesBody with Main prayer need + steps; the form keeps its own
 // title, Cancel and Save. Saves the same SessionNotes record as before.
 function openStepsNotesForm(s, existing){
   const rec = existing ? existing.record : null;

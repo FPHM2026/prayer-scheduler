@@ -259,7 +259,7 @@ function render(){
       <div class="sess-meta">Jane Sample · Session #2 · Tue, Dec 9, 2026, 7:00 PM<br>Team: Peter B. (Lead), Mary S.</div>
     </div>
     <div class="card">
-      <label class="q" for="need">Chief prayer need</label>
+      <label class="q" for="need">Main prayer need</label>
       <textarea id="need" placeholder="What did they come for prayer about?">${esc(state.need)}</textarea>
     </div>
     <div class="section-title"><h2>Steps</h2><span class="count">${state.steps.length ? state.steps.length + (state.steps.length===1?' step':' steps') : ''}</span></div>
@@ -469,7 +469,7 @@ function renderSaved(){
   $('#app').innerHTML = `
     <div class="sess-head saved"><h1>Notes saved</h1>
       <div class="sess-meta">This is roughly how the notes would read later (earlier notes, My FPHM).</div></div>
-    <div class="card"><label class="q">Chief prayer need</label><div class="need">${esc(state.need) || '<i>Not entered</i>'}</div></div>
+    <div class="card"><label class="q">Main prayer need</label><div class="need">${esc(state.need) || '<i>Not entered</i>'}</div></div>
     <div class="card"><label class="q">Ministry used</label>${CATEGORIES.filter(c=>totals[c.id]).map(c=>`<span class="step-detail"><span class="tag">${c.name}: ${totals[c.id]}</span></span>`).join(' ') || '<i>No steps</i>'}</div>
     ${state.steps.map((s,i)=>stepCard(s,i,true)).join('')}
     <details class="card"><summary>Technical: the saved record</summary><pre>${esc(JSON.stringify({ type:'FPHMSessionNotes', formVersion:2, need:state.need, steps:state.steps, received:notesReceived(state.steps) }, null, 2))}</pre></details>

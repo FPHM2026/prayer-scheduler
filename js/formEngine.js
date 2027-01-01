@@ -172,6 +172,9 @@ const FPHM = (function () {
     const a = (record && record.answers) || {};
     const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
     const line = (label, val) => `<div>${label ? `<strong>${escapeHtml(label)}:</strong> ` : ""}${escapeHtml(val)}</div>`;
+    // "Chief prayer need" was renamed "Main prayer need" (2027-01-01, Andrew);
+    // notes saved before then still carry the old label in their own schema.
+    const qLabel = (q) => /^\s*chief prayer need\s*$/i.test(q.label || "") ? "Main prayer need" : (q.label || "");
     let html = "";
     for (const section of sections) {
       const rows = (section.questions || []).map((q) => {
@@ -210,7 +213,7 @@ const FPHM = (function () {
           if (has(a[q.id + "__text"])) body += (body ? "\n" : "") + escapeHtml(a[q.id + "__text"]);
         }
         if (!body) return "";
-        return `<div class="ans-row"><div class="ans-q">${escapeHtml(q.label || "")}</div><div class="ans-a">${body}</div></div>`;
+        return `<div class="ans-row"><div class="ans-q">${escapeHtml(qLabel(q))}</div><div class="ans-a">${body}</div></div>`;
       }).join("");
       if (!rows) continue;
       html += `<section class="ans-section"><h3>${escapeHtml(section.title || "")}</h3>${rows}</section>`;

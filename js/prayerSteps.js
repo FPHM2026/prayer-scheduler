@@ -957,7 +957,7 @@
       <div class="sess-meta">${esc(opt.meta||'')}${opt.team ? `<br>Team: ${esc(opt.team)}` : ''}</div>
     </div>`) + `
     <div class="card">
-      <label class="q" for="need">Chief prayer need</label>
+      <label class="q" for="need">Main prayer need</label>
       <textarea id="need" placeholder="What did they come for prayer about?">${esc(page.need)}</textarea>
     </div>
     <div class="section-title"><h2>Steps</h2><span class="count">${st.length ? st.length + (st.length===1?' step':' steps') : ''}</span></div>
@@ -1185,7 +1185,7 @@
     const err = $('#pageErr');
     err.textContent = '';
     const schema = { SECTIONS:[{ title:'Session notes', questions:[
-      { id:'need', label:'Chief prayer need', type:'textarea' },
+      { id:'need', label:'Main prayer need', type:'textarea' },
       { id:'steps', label:'Steps', type:'steps' } ] }], PRAYER_TYPES: clone(T) };
     saving = true; render();
     try{
@@ -1198,13 +1198,13 @@
       host.scrollTop = host.scrollHeight;
     }
   }
-  // Pull the Chief prayer need and the steps out of a saved note.
+  // Pull the Main (formerly Chief) prayer need and the steps out of a saved note.
   function fromRecord(rec, types){
     if (!rec) return { need:'', steps:[] };
     const a = rec.answers || {};
     let need = a.need, stepsId = null;
     ((rec.schema && rec.schema.SECTIONS)||[]).forEach(sec => (sec.questions||[]).forEach(x => {
-      if (need===undefined && /chief prayer need/i.test(x.label||'')) need = a[x.id];
+      if (need===undefined && /(chief|main) prayer need/i.test(x.label||'')) need = a[x.id];
       if (x.type==='steps' && !stepsId) stepsId = x.id;
     }));
     const steps = Array.isArray(rec.steps) ? rec.steps : (stepsId && Array.isArray(a[stepsId]) ? a[stepsId] : []);
@@ -1233,9 +1233,9 @@
   }
 
   const pageSchema = () => ({ SECTIONS:[{ title:'Session notes', questions:[
-      { id:'need', label:'Chief prayer need', type:'textarea' },
+      { id:'need', label:'Main prayer need', type:'textarea' },
       { id:'steps', label:'Steps', type:'steps' } ] }], PRAYER_TYPES: clone(T) });
-  // Put the prototype's Chief prayer need + steps inside an element of the
+  // Put the prototype's Main prayer need + steps inside an element of the
   // app's own Session Notes form. The app keeps its title, Cancel and Save.
   function mountForm(el, o){
     unmountForm();

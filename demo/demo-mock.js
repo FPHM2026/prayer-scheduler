@@ -164,7 +164,7 @@
   // call, "unsure", no session notes, and all three deliverance outcomes.
   // Most sessions have Grace Hamilton (the My FPHM demo minister) on them.
   const notesSchemaDemo = { SECTIONS: [ { id:'sessionnotes', title:'Session notes', questions: [
-    { id:'need', type:'textarea', label:'Chief prayer need', required:false },
+    { id:'need', type:'textarea', label:'Main prayer need', required:false },
     { id:'steps', type:'steps', label:'Prayer steps', required:false } ] } ] };
   const REQUEST_OPTS = ['Inner healing','Physical healing','Deliverance','Unsure / not discussed'];
   const callSchemaDemo = { SECTIONS: [ { id:'call', title:'Intake call', questions: [
