@@ -227,14 +227,16 @@ const SECTIONS = [
         visibleIf: { id: "prayingDifficult", equals: "Yes" } },
       { id: "readBibleFrequency", type: "radio", label: "How often do you read the Bible? (Remember, this is not about feeling guilty.)", required: true, options: ["Daily", "Weekly", "Monthly", "Never"] },
       // Church attended (monthly summary spec, 2026-12-31): the live form
-      // reworded the old two questions and kept their ids, so answers on new
-      // and old forms are stored under attendsChurch / whatChurch. Older
-      // responses hold "Yes" / "No" here (see CLAUDE.md for how reports map them).
-      { id: "attendsChurch", type: "radio", label: "Which church do you attend?", required: true,
+      // reworded the old two questions and kept their ids, with the roles
+      // swapped: whatChurch (was "What church?", free text) is now the campus
+      // choice, attendsChurch (was "Do you presently attend a church?", Yes/No)
+      // is now the "Which church?" name. Older responses hold attendsChurch =
+      // "Yes"/"No" and whatChurch = a church name (see CLAUDE.md).
+      { id: "whatChurch", type: "radio", label: "Which church do you attend?", required: true,
         locked: true, reportKey: "church",
         options: ["Creekside – Waterloo", "Creekside – Kitchener East", "Creekside – Kitchener South", "Creekside – Chatham", "Creekside – Online", "Another church", "I don’t currently attend a church"] },
-      { id: "whatChurch", type: "text", label: "Which church?", required: true,
-        visibleIf: { id: "attendsChurch", equals: "Another church" } },
+      { id: "attendsChurch", type: "text", label: "Which church?", required: true,
+        visibleIf: { id: "whatChurch", equals: "Another church" } },
       { id: "childhoodChurch", type: "radio", label: "Did you attend church in childhood?", required: true, options: YES_NO },
       { id: "childhoodChurchDenomination", type: "text", label: "What church (denomination)?", required: true,
         visibleIf: { id: "childhoodChurch", equals: "Yes" } },
