@@ -1079,16 +1079,15 @@ window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s || !canWriteNotes(s)) return;
   const existing = sessionNotesFor(sessionId);
-  // Step-by-step notes (the prototype's structure) for every new note;
-  // older question-form notes keep the form below.
-  if(window.FPHMSteps && FPHMSteps.mountForm && (!existing || FPHMSteps.isStepsRecord(existing.record))){
+  // Step-by-step is the only form for new notes (2027-01-01, Andrew).
+  if(!existing || FPHMSteps.isStepsRecord(existing.record)){
     openStepsNotesForm(s, existing);
     return;
   }
   notesCtx = {
     session: s, existing,
-    // An existing note reopens with the form it was written with.
-    schema: JSON.parse(JSON.stringify(existing ? existing.record.schema : notesSchema)),
+    // An older question-form note reopens with the form it was written with.
+    schema: JSON.parse(JSON.stringify(existing.record.schema)),
     formVersion: existing ? existing.record.formVersion : notesSchemaVersion,
     answers: existing ? JSON.parse(JSON.stringify(existing.record.answers||{})) : {},
     // Questions/sections marked "first session only" show just on the

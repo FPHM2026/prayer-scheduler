@@ -1837,7 +1837,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.4";
+const APP_VERSION = "2027-01-01.5";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -2592,7 +2592,7 @@ async function loadAll(){
         notesSchemaItemId = ns.id; notesSchemaVersion = ns.SchemaVersion || 0;
         try{ notesSchema = JSON.parse(ns.SchemaJSON); }catch(e){ console.warn('Session notes schema is not valid JSON:', e.message); }
       }
-      if(!notesSchema || !Array.isArray(notesSchema.SECTIONS)) notesSchema = defaultNotesSchema();
+      notesSchema = stepsSessionSchema(notesSchema && Array.isArray(notesSchema.SECTIONS) ? notesSchema : null);
       if(!notesDirty || !notesDraft) notesDraft = JSON.parse(JSON.stringify(notesSchema));
       const allNotes = rawNotes.map(n=>{
         let rec = null;
@@ -7398,9 +7398,9 @@ function showEditor(which){
   $('#formEditorHelp').textContent = which==='call'
     ? 'Edit the questions an admin answers after the intake call with someone on the Pre-Intake list (the "Intake call notes" button on their card). Tick "Visible to prayer ministers" on any question whose answer the recipient\'s ministers should see with their session notes in My FPHM; the rest stay with admins. Each saved call keeps its own copy of the form.'
     : notes
-    ? 'Edit the questions prayer ministers answer in Session Notes (opened from a session card): sections, questions, answer types and "show only if" branching. Each saved note keeps its own copy of the form it was filled in with, so changing questions later never alters notes already written.'
+    ? 'Session Notes (opened from a session card) are always step-by-step: Chief prayer need, then the steps of the session. Set up the prayer types each step uses below, then press Save changes.'
     : "Edit the intake questionnaire's sections, questions and wording. Changes take effect for anyone opening the public form as soon as you save.";
-  if(which==='notes' && prayerTypesMode) $('#formEditorHelp').textContent = 'Set up what each prayer type asks when a step is added in Session Notes: the sequences to pick from, the follow-up questions for each sequence, and the questions asked for every sequence. Deliverance has its testing questions and the questions asked for each spirit. Questions marked "Used by reports" can be reworded but not removed or changed. Notes already written keep the prayer types they were filled in with. Save here saves the Session form too.';
+  if(false) $('#formEditorHelp').textContent = 'Set up what each prayer type asks when a step is added in Session Notes: the sequences to pick from, the follow-up questions for each sequence, and the questions asked for every sequence. Deliverance has its testing questions and the questions asked for each spirit. Questions marked "Used by reports" can be reworded but not removed or changed. Notes already written keep the prayer types they were filled in with. Save here saves the Session form too.';
   $('#formEditorIntro').hidden = notes;
   $('#btnFormEditorPreview').hidden = !notes;
   $('#formEditorLiability').hidden = notes;
@@ -7568,24 +7568,19 @@ window.updateLiabilityBody = function(html){
 function renderFormEditor(){
   const box = $('#formEditorSections');
   if(!box) return;
-  const types = activeEditor==='notes' && prayerTypesMode;
+  // The Session form is always the step-by-step form (2027-01-01, Andrew:
+  // "that should be the only option"): Chief prayer need + steps, so only
+  // the prayer types are edited here, never sections or questions.
+  const types = activeEditor==='notes';
   $('#formEditorAddSectionBar').style.display = types ? 'none' : '';
-  if(types){ $('#formEditorReports').hidden = true; $('#formEditorSteps').hidden = true; renderPrayerTypesEditor(box); return; }
+  if(types){ $('#formEditorReports').hidden = true; renderFormEditorSteps(); renderPrayerTypesEditor(box); return; }
   if(activeEditor==='intake') renderFormEditorIntro();
   renderFormEditorReports();
-  renderFormEditorSteps();
+  $('#formEditorSteps').hidden = true;
   if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
   const opened = openState(box);
   box.innerHTML = D().SECTIONS.map((sec,sIdx)=>`<div class="ed-section">${renderSectionEditor(sec,sIdx,opened)}</div>`).join('');
   if(activeEditor==='intake') renderFormEditorLiability();
-  // Prayer types sit under the Session form once it is the step-by-step form.
-  if(activeEditor==='notes' && window.FPHMSteps && FPHMSteps.hasSteps(D())){
-    const wrap = document.createElement('div');
-    wrap.className = 'pt-under-session';
-    wrap.innerHTML = `<h2 class="pt-under-title">Prayer types</h2><p class="helptext">What each step asks when a minister taps "+ Add step": the sequences to pick from, the questions for each sequence, and for Deliverance the testing questions and the questions for each spirit. Questions marked "Used by reports" can be reworded but not removed. Save changes saves these with the Session form. Notes already written keep the prayer types they were filled in with.</p><div class="pt-under-body"></div>`;
-    box.appendChild(wrap);
-    renderPrayerTypesEditor(wrap.querySelector('.pt-under-body'));
-  }
 }
 
 function visibleIfPickerHtml(kind, sIdx, qIdx, cond, candidateQuestions){
@@ -7702,72 +7697,24 @@ function reportRequestCandidates(){
   }));
   return out;
 }
-// Session form: switch to step-by-step notes (prototype layout: Chief
-// prayer need, then Steps). Adds the Prayer steps question and offers to
-// remove the old sequence / effect / deliverance questions it replaces.
-// Nothing is saved until Save changes.
-function stepsOldQuestions(){
-  const out = [];
-  const re = /sequence|effect|deliver|spirit|manifest|underling/i;
-  D().SECTIONS.forEach((sec,si)=>(sec.questions||[]).forEach((q,qi)=>{
-    if(q.type==='steps' || isLockedQ(q)) return;
-    if(re.test(q.label||'') || re.test(sec.title||'')) out.push({ si, qi, q, sec });
-  }));
-  return out;
-}
-// Session form = the prototype's structure (2026-12-09.6, Andrew sent a
-// screenshot of the old sections still here): Chief prayer need + Steps.
-// The steps themselves are edited on the Prayer types tab.
-function stepsFormCurrent(sc){
-  const qs = []; (sc.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>qs.push(q)));
-  return qs.some(q=>q.type==='steps') && qs.every(q=>q.type==='steps' || /chief prayer need/i.test(q.label||''));
+// The Session Notes form is always Chief prayer need + steps (2027-01-01,
+// Andrew: step-by-step should be the only option, nothing to switch on).
+// Only PRAYER_TYPES comes from the saved form; an old question form saved
+// before the switch is replaced here, keeping its prayer types if any.
+function stepsSessionSchema(sc){
+  const types = window.FPHMSteps ? FPHMSteps.typesOf(sc) : ((sc && sc.PRAYER_TYPES) || []);
+  return { SECTIONS: [ { id:'general', title:'Session notes', questions: [
+      { id:'need', type:'textarea', label:'Chief prayer need', required:false },
+      { id:'steps', type:'steps', label:'Steps', required:false } ] } ],
+    PRAYER_TYPES: JSON.parse(JSON.stringify(types)) };
 }
 function renderFormEditorSteps(){
   const box = $('#formEditorSteps');
   if(!box) return;
-  if(activeEditor!=='notes' || !D() || !window.FPHMSteps){ box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
-  box.innerHTML = stepsFormCurrent(D())
-    ? `<div class="card report-setup"><h3>Step-by-step session notes</h3>
-        <p class="helptext">Ministers fill in <strong>Chief prayer need</strong>, then tap "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Change the sequences and questions for each step under <strong>Prayer types</strong> further down this page.</p></div>`
-    : `<div class="card report-setup"><h3>Replace these sections with the step-by-step form</h3>
-        <p class="helptext">Session notes now use the prototype's structure: Chief prayer need, then steps. The sections below are the old form. Tap the button to swap them for the new structure, then press <strong>Save changes</strong>. Notes already written keep their own copy of the old form, so nothing in them changes.</p>
-        <div class="toolbar"><button class="btn" onclick="stepsReplaceForm()">Replace with the step-by-step form</button></div></div>`;
+  box.innerHTML = `<div class="card report-setup"><h3>Step-by-step session notes</h3>
+    <p class="helptext">Every session note has <strong>Chief prayer need</strong>, then "+ Add step" for Inner healing, Physical healing, Deliverance or Other. Below, change what each step asks: the sequences to pick from, the questions for each sequence, and for Deliverance the testing questions and the questions for each spirit. Questions marked "Used by reports" can be reworded but not removed. Notes already written keep the prayer types they were filled in with.</p></div>`;
 }
-window.stepsReplaceForm = function(){
-  const d = D();
-  let need = null;
-  (d.SECTIONS||[]).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(!need && /chief prayer need/i.test(q.label||'')) need = q; }));
-  need = need ? Object.assign({}, need, { type:'textarea', label:'Chief prayer need' }) : { id:'need', type:'textarea', label:'Chief prayer need', required:false };
-  delete need.visibleIf; delete need.firstSessionOnly;
-  d.SECTIONS = [{ id:'general', title:'Session notes', questions:[ need, { id: need.id==='steps' ? 'steps_1' : 'steps', type:'steps', label:'Steps', required:false } ] }];
-  if(!d.PRAYER_TYPES) d.PRAYER_TYPES = FPHMSteps.typesOf(d);
-  markSchemaDirty(); renderFormEditor();
-};
-window.stepsTurnOn = function(){
-  if(FPHMSteps.hasSteps(D())) return;
-  const q = { id: 'steps', label: 'Steps', type: 'steps', required: false };
-  const all = []; D().SECTIONS.forEach(s=>(s.questions||[]).forEach(x=>all.push(x.id)));
-  if(all.includes(q.id)) q.id = 'steps_' + Math.random().toString(36).slice(2,7);
-  let placed = false;
-  D().SECTIONS.forEach(sec=>{
-    if(placed) return;
-    const i = (sec.questions||[]).findIndex(x=>/chief prayer need/i.test(x.label||''));
-    if(i>=0){ sec.questions.splice(i+1, 0, q); placed = true; }
-  });
-  if(!placed){ if(!D().SECTIONS.length) D().SECTIONS.push({ title:'Session Notes', questions:[] }); D().SECTIONS[0].questions.push(q); }
-  markSchemaDirty(); renderFormEditor();
-};
-window.stepsRemoveOld = function(){
-  const old = stepsOldQuestions();
-  // remove from the end so indexes stay right
-  old.sort((a,b)=> b.si-a.si || b.qi-a.qi).forEach(o=>D().SECTIONS[o.si].questions.splice(o.qi,1));
-  // drop sections left empty, and visibleIf pointing at removed questions
-  const gone = new Set(old.map(o=>o.q.id));
-  D().SECTIONS = D().SECTIONS.filter(s=>(s.questions||[]).length);
-  D().SECTIONS.forEach(s=>{ if(s.visibleIf && gone.has(s.visibleIf.id)) delete s.visibleIf; (s.questions||[]).forEach(x=>{ if(x.visibleIf && gone.has(x.visibleIf.id)) delete x.visibleIf; if(x.rowsFrom && gone.has(x.rowsFrom.id)) delete x.rowsFrom; }); });
-  markSchemaDirty(); renderFormEditor();
-};
 function renderFormEditorReports(){
   const box = $('#formEditorReports');
   if(!box) return;
@@ -8474,9 +8421,7 @@ function renderPrayerTypesEditor(box){
   if(!window.FPHMSteps){ box.innerHTML = '<p class="errbox">The prayer steps code did not load. Reload the page.</p>'; return; }
   if(!D()){ box.innerHTML = '<p class="helptext">Loading…</p>'; return; }
   const types = ptRoot();
-  const hasQ = FPHMSteps.hasSteps(D());
-  box.innerHTML = (hasQ ? '' : `<p class="errbox" style="margin-bottom:16px;">The Session form has no <strong>Prayer steps</strong> question yet, so these prayer types aren't used. On the Session tab, add a question with the answer type "Prayer steps (add steps through the session)", then Save.</p>`)
-    + types.map((t, ti)=>{
+  box.innerHTML = types.map((t, ti)=>{
       const p = String(ti);
       const ground = types.find(x=>x.id===(t.groundType||'inner'));
       const body = t.kind==='deliverance'
@@ -8618,7 +8563,7 @@ async function saveFormSchema(){
     msg.textContent = call
       ? 'Saved — new intake call notes will use these questions. Calls already written keep the questions they were filled in with.'
       : notes
-      ? 'Saved — new session notes will use these questions. Notes already written keep the questions they were filled in with.'
+      ? 'Saved — new session notes will use these prayer types. Notes already written keep the ones they were filled in with.'
       : 'Saved — the public form will use these changes immediately.';
     setTimeout(()=>{ msg.hidden = true; msg.className='errbox'; }, 4000);
   }catch(e){
@@ -8652,11 +8597,7 @@ async function discardFormSchemaChanges(){
    The admin app only for now; restricting it to the session's lead is a
    portal-side concern for when this moves there (see CLAUDE.md).
 ========================================================================= */
-function defaultNotesSchema(){
-  return { SECTIONS: [ { id:'general', title:'Session Notes', questions: [
-    { id:'summary', type:'textarea', label:'What happened during this session?', required:false }
-  ] } ] };
-}
+function defaultNotesSchema(){ return stepsSessionSchema(null); }
 function defaultCallSchema(){
   return { SECTIONS: [ { id:'call', title:'Intake call', questions: [
     { id:'call_summary', type:'textarea', label:'Notes from the intake call', required:false }
@@ -8876,17 +8817,16 @@ window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s) return;
   const existing = sessionNotesFor(sessionId);
-  // Step-by-step notes (the prototype's structure) for every new note;
-  // older question-form notes keep the form below.
-  if(window.FPHMSteps && FPHMSteps.mountForm && (!existing || FPHMSteps.isStepsRecord(existing.record))){
+  // Step-by-step notes for every new note (the only Session form since
+  // 2027-01-01); older question-form notes keep the form below.
+  if(!existing || FPHMSteps.isStepsRecord(existing.record)){
     openStepsNotesForm(s, existing);
     return;
   }
   notesCtx = {
     session: s, existing,
-    // An existing note reopens with the form it was written with; a new one
-    // uses the current saved form.
-    schema: JSON.parse(JSON.stringify(existing ? existing.record.schema : notesSchema)),
+    // An older question-form note reopens with the form it was written with.
+    schema: JSON.parse(JSON.stringify(existing.record.schema)),
     formVersion: existing ? existing.record.formVersion : notesSchemaVersion,
     answers: existing ? JSON.parse(JSON.stringify(existing.record.answers||{})) : {},
     // Questions/sections marked "first session only" show just on the
@@ -9311,6 +9251,19 @@ function notesRecord(answers){
 // session, nothing is saved, answers are throwaway.
 window.openNotesPreview = function(){
   const call = activeEditor==='call';
+  if(!call){
+    notesCtx = { preview: true, stepsForm: true, kind: 'session', session: null, existing: null, formVersion: 'draft', answers: {} };
+    $('#notesTitle').textContent = 'Preview: Session Notes';
+    $('#notesSub').textContent = 'This is how the form looks right now, including unsaved changes. Nothing you enter here is saved.';
+    $('#notesMsg').hidden = true;
+    $('#btnNotesDownload').hidden = true;
+    $('#btnNotesSave').hidden = true;
+    $('#notesEarlier').hidden = true;
+    FPHMSteps.mountForm($('#notesBody'), { types: FPHMSteps.typesOf(D()), record: null });
+    $('#notesModal').classList.add('open');
+    $('#notesModal .modal').scrollTop = 0;
+    return;
+  }
   notesCtx = { preview: true, kind: call ? 'call' : 'session', session: null, existing: null, formVersion: 'draft',
     schema: JSON.parse(JSON.stringify(D())), answers: {}, firstSession: true };
   $('#notesTitle').textContent = call ? 'Preview: Intake Call Notes' : 'Preview: Session Notes';
@@ -9323,8 +9276,8 @@ window.openNotesPreview = function(){
   $('#notesModal').classList.add('open');
 };
 window.saveSessionNotes = async function(){
-  if(notesCtx && notesCtx.stepsForm) return saveStepsNotesForm();
   if(notesCtx && notesCtx.preview) return;
+  if(notesCtx && notesCtx.stepsForm) return saveStepsNotesForm();
   const msg = $('#notesMsg');
   if((notesCtx.stepsInst||[]).some(x=>x.isEditing())){
     msg.hidden = false; msg.className = 'errbox';
@@ -9940,10 +9893,6 @@ function stPrayerModel(rep){
   R.warn = [];
   if(!stPtFindRequestQ(callSchema)) R.warn.push('The intake call form has no question marked for reports yet, so nothing counts as "asked for". In Settings > Session Notes > Intake call, use the "Reports: the prayer asked for" card, then press Save changes.');
   if(!stFindChurchQ(window.FPHM_INTAKE_CONFIG)) R.warn.push("The intake form has no church question marked for reports yet. In Edit Intake Questions, replace the church questions and use the 'Reports: church attended' card.");
-  if(window.FPHMSteps && notesSchema && !FPHMSteps.hasSteps(notesSchema)) R.warn.push('The Session Notes form is not the step-by-step form, so session notes don\'t record what prayer was received.');
-  const leftover = [];
-  ((notesSchema && notesSchema.SECTIONS) || []).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(/request/i.test(q.label||'') && /deliver/i.test(q.label||'')) leftover.push(q.label); }));
-  if(leftover.length) R.warn.push(`The Session Notes form still has "${leftover[0]}". Requests belong on the intake call only: delete it in Settings > Session Notes > Session.`);
   if(R.empty) return Object.assign(R, { people:0, sessions:0, withNotes:0 });
   const links = stPtLinks();
   const cur = stPtPeopleIn(from, to, links), people = cur.people;
@@ -10644,6 +10593,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.5', items: [
+    'Changed: step-by-step session notes (Chief prayer need, then steps) are now the only Session Notes form, in the Scheduler and My FPHM. Settings > Session Notes > Session no longer has a "Replace with the step-by-step form" button or the old sections: it shows the prayer types to set up, and Preview form shows the step-by-step form. Notes written with the old form still open as they were saved.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.4', items: [
     'New (Statistics > Prayer asked for and received): people by sex, people by church (each Creekside campus, campus unknown for older intake forms, another church, no church, no intake form), and how many sessions used deliverance, inner healing and physical healing prayer.',
     'New: what people asked for now also shows for a single month, with the year to date beside each line. Longer ranges list the other churches by name.',
@@ -10659,9 +10611,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.1', items: [
     'Fixed: the built-in backup copy of the intake questions had the two church questions the wrong way round compared with the live form. They now match, so a form filled in from the backup stores its answers in the same place as one from the live form.'
-  ]},
-  { date: 'Dec 31, 2026', version: '2026-12-31.3', items: [
-    'Changed: the built-in backup copy of the intake questions now matches the live form. The church questions keep their old places ("Which church do you attend?" and "Which church?"), so a form filled in from the backup stores its answers in the same place as one from the live form.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10669,6 +10618,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 31, 2026', version: '2026-12-31.3', items: [
+    'Changed: the built-in backup copy of the intake questions now matches the live form. The church questions keep their old places ("Which church do you attend?" and "Which church?"), so a form filled in from the backup stores its answers in the same place as one from the live form.'
+  ]},
   { date: 'Dec 31, 2026', version: '2026-12-31.2', items: [
     'New (Intake Forms > Edit Questions): a "Don\'t ask this any more" tick on each question. The public form stops asking it, but answers on forms already filled in still show. Use it instead of Delete for a question people have already answered, such as the old church questions.',
     'Changed: the built-in backup copy of the intake questions (used only if the saved questions can\'t be loaded) now asks "Which church do you attend?" with the Creekside campuses, and "Which church?" for another church.'
