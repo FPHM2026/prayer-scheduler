@@ -1291,6 +1291,7 @@ existing session history.
   link — reopening "Change" on a session that already has one just won't
   offer to re-link the same form to itself, which was never a meaningful
   action anyway.
+- **Linking for people past the Waiting List** (2027-01-01.9, Andrew: 4 unlinked forms belonged to completed sessions): Completed Sessions By recipient (New look: Recipients > History) cards show `renderIntakeLinkBlock()` on `personAnchorSession(name)` (their Waiting entry if any, else Session #1), and Intake Forms > To link cards have "Link to a person" (`intakePersonPickerHtml()`, `intakePersonResultsHtml()`, `linkIntakeToPerson()`, confirms, warns when names differ). Both pickers put likely matches first via `nameMatchScore()` (same name, same last name, same first name, email in contact). `toggleIntakeLinkPicker()` now re-renders Completed too.
 - **Preventing accidental duplicate in-progress forms (added
   2026-09-26)** — the two-device case (someone starts the form, doesn't
   save/use their resume link, then opens it fresh on another device) used
