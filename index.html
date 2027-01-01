@@ -17,9 +17,9 @@
      question schema + rendering logic live in ONE place (../js/) so
      editing a question never needs touching more than that file. See
      CLAUDE.md "Intake Forms" section. -->
-<script src="js/formConfig.js"></script>
-<script src="js/formEngine.js"></script>
-<script src="js/prayerSteps.js"></script>
+<script src="js/formConfig.js?v=2027-01-01.8"></script>
+<script src="js/formEngine.js?v=2027-01-01.8"></script>
+<script src="js/prayerSteps.js?v=2027-01-01.8"></script>
 <style>
   /* Palette sampled from creeksidechurch.ca and the Freedom Prayer Healing Ministry
      page/logo (creeksidechurch.ca/freedom-prayer): --gold is the ministry's terracotta
@@ -1841,7 +1841,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.8";
+const APP_VERSION = "2027-01-01.9";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -10705,8 +10705,11 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
-  { date: 'Jan 1, 2027', version: '2027-01-01.8', items: [
+  { date: 'Jan 1, 2027', version: '2027-01-01.9', items: [
     'New: you can link an intake form to someone who has already had sessions. On Past > By recipient (Completed Sessions), each person\'s card shows their intake form, or a likely match to link, or Search & link. On Intake Forms > To link, each form has "Link to a person", which lists people with the same or a similar name first. The linked form then shows as View intake form in My FPHM and counts in Statistics (church and so on).'
+  ]},
+  { date: 'Jan 1, 2027', version: '2027-01-01.8', items: [
+    'Fixed: after an update, the Scheduler and My FPHM now always load the newest shared form code, so a change such as "Main prayer need" shows straight away instead of an older saved copy ("Chief prayer need") for a few minutes.'
   ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.7', items: [
     'Changed: notes written with the old Session Notes form also say "Main prayer need" when you open them to edit.'
@@ -10717,18 +10720,18 @@ const CHANGE_LOG = [
   { date: 'Jan 1, 2027', version: '2027-01-01.5', items: [
     'Changed: step-by-step session notes (Chief prayer need, then steps) are now the only Session Notes form, in the Scheduler and My FPHM. Settings > Session Notes > Session no longer has a "Replace with the step-by-step form" button or the old sections: it shows the prayer types to set up, and Preview form shows the step-by-step form. Notes written with the old form still open as they were saved.'
   ]},
-  { date: 'Jan 1, 2027', version: '2027-01-01.4', items: [
-    'New (Statistics > Prayer asked for and received): people by sex, people by church (each Creekside campus, campus unknown for older intake forms, another church, no church, no intake form), and how many sessions used deliverance, inner healing and physical healing prayer.',
-    'New: what people asked for now also shows for a single month, with the year to date beside each line. Longer ranges list the other churches by name.',
-    'New: an "Asked for, not received so far" column, and notes explaining physical healing and deliverance during inner healing. All of this is in the Word files too.',
-    'Fixed: editing a session no longer drops its link to the session before it, and a session booked from the Waiting List or typed without picking the name is linked to the person\'s last session. The report also links older sessions saved without one.'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.4', items: [
+    'New (Statistics > Prayer asked for and received): people by sex, people by church (each Creekside campus, campus unknown for older intake forms, another church, no church, no intake form), and how many sessions used deliverance, inner healing and physical healing prayer.',
+    'New: what people asked for now also shows for a single month, with the year to date beside each line. Longer ranges list the other churches by name.',
+    'New: an "Asked for, not received so far" column, and notes explaining physical healing and deliverance during inner healing. All of this is in the Word files too.',
+    'Fixed: editing a session no longer drops its link to the session before it, and a session booked from the Waiting List or typed without picking the name is linked to the person\'s last session. The report also links older sessions saved without one.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
     'Changed: the New look is now the only look. The New look / Classic switch is gone from the top of the screen and from More on phones.',
     'Changed (My FPHM): prayer ministers get the New look too: plain tabs (a bar along the bottom on phones), Completed Sessions is now Schedule > Past, and Blackout Dates is called Time off.'
