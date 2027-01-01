@@ -114,18 +114,42 @@ const FPHM = (function () {
   // opts.autoNames (added 2026-10-27): with a redact mode, also hide the
   // recipient's own name and the names typed into the spouse/partner
   // questions, everywhere they appear, without staff having to pick them.
+  // Church questions (2027-01-01.2): the live form reworded the two old
+  // church questions and swapped their roles. Forms answered before that
+  // hold attendsChurch = "Yes"/"No" and whatChurch = a church name, so they
+  // are shown with their original wording and order.
+  const OLD_CHURCH_LABELS = {
+    attendsChurch: "Do you presently attend a church?",
+    whatChurch: "What church?",
+  };
+  function oldChurchFormat(responses) {
+    const v = responses && responses.attendsChurch;
+    return v === "Yes" || v === "No";
+  }
+  function churchOrder(questions, oldChurch) {
+    if (!oldChurch) return questions;
+    const a = questions.findIndex((q) => q.id === "attendsChurch");
+    const w = questions.findIndex((q) => q.id === "whatChurch");
+    if (a < 0 || w < 0 || a < w) return questions;
+    const out = questions.slice();
+    out[w] = questions[a];
+    out[a] = questions[w];
+    return out;
+  }
+
   function renderResponsesHtml(responses, opts) {
     const mode = (opts && opts.redact) || "";
     const redactions = (responses && responses._redactions) || {};
     const autoRe = mode && opts.autoNames ? autoNameRegex(responses) : null;
+    const oldChurch = oldChurchFormat(responses);
     let html = "";
     for (const section of currentSections()) {
-      const rows = section.questions
+      const rows = churchOrder(section.questions, oldChurch)
         .filter((q) => responses[q.id] !== undefined && responses[q.id] !== null && responses[q.id] !== "" &&
           !(Array.isArray(responses[q.id]) && responses[q.id].length === 0))
         .map(
           (q) =>
-            `<div class="ans-row" data-qid="${escapeHtml(q.id)}"><div class="ans-q">${escapeHtml(q.label)}</div><div class="ans-a">${answerTextHtml(
+            `<div class="ans-row" data-qid="${escapeHtml(q.id)}"><div class="ans-q">${escapeHtml((oldChurch && OLD_CHURCH_LABELS[q.id]) || q.label)}</div><div class="ans-a">${answerTextHtml(
               formatAnswer(q, responses[q.id]), mode ? redactions[q.id] : null, mode, autoRe
             )}</div></div>`
         )
