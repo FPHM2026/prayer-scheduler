@@ -1222,6 +1222,7 @@ existing session history.
   delegated Graph session as every other tab (`Sites.ReadWrite.All`,
   already consented) — no Worker involved for reads, staff already have
   real permissions.
+  - **Archive REMOVED 2027-01-01.11** (Andrew: linking forms to people with completed sessions made it unnecessary). No Archive/Unarchive buttons, no Archived sub-tab; `archiveIntakeForm()`/`unarchiveIntakeForm()` are gone. Forms already "Archived" in SharePoint are mapped on load to Submitted (if `SubmittedAt`) else InProgress, so they show as if never archived; SharePoint isn't rewritten. Delete stays. The Worker and My FPHM still accept "Archived" harmlessly. The note below is history.
   - **Archive and permanently delete any intake form** (added 2026-09-28,
     at the user's request — "I want a way to archive and delete intake
     forms"): a third "Archived" sub-tab sits alongside Submitted/In

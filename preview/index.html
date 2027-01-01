@@ -1375,13 +1375,12 @@
       <button class="link-btn" type="button" id="btnCopyIntakeLink">Copy Link to Intake Form</button>
       <span class="helptext" id="intakeLinkCopiedMsg" style="display:none;">Link copied!</span>
     </div>
-    <p class="helptext nl-only">Intake forms people have filled in. "To link" forms still need attaching to the person's session. Archive puts a form away without deleting it; Delete is permanent.</p>
-    <p class="helptext classic-only" id="intakeHelptext">Recipients' completed (and in-progress) intake questionnaires. Unlinked/Linked splits submitted forms by whether they're attached to a session yet. Archive a form to get it out of the way without deleting it - Delete is permanent.</p>
+    <p class="helptext nl-only">Intake forms people have filled in. "To link" forms still need attaching to the person's session. Delete is permanent.</p>
+    <p class="helptext classic-only" id="intakeHelptext">Recipients' completed (and in-progress) intake questionnaires. Unlinked/Linked splits submitted forms by whether they're attached to a session yet. Delete is permanent.</p>
     <nav class="subtabs" aria-label="Intake status" id="intakeSubtabs">
       <button class="active" data-intakestatus="Unlinked">Unlinked</button>
       <button data-intakestatus="Linked">Linked</button>
       <button data-intakestatus="InProgress">In progress</button>
-      <button data-intakestatus="Archived">Archived</button>
       <button data-intakestatus="Questions">Edit Questions</button>
     </nav>
     <div class="search-wrap" id="intakeSearchWrap" style="margin:12px 0;"><input id="intakeSearch" placeholder="Search by name or email" aria-label="Search intake forms"><button type="button" class="search-clear" aria-label="Clear search" hidden>&times;</button></div>
@@ -1849,7 +1848,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.10";
+const APP_VERSION = "2027-01-01.11";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -2640,7 +2639,11 @@ async function loadAll(){
     try { responses = JSON.parse(i.ResponsesJSON || '{}'); } catch(e) {}
     return {
       id: i.id, token: i.Token||'', recipName: i.RecipientName||'', recipEmail: i.RecipientEmail||'',
-      status: i.Status||'InProgress', submittedAt: i.SubmittedAt||null, created: i._created||null,
+      // Archive was removed 2027-01-01.11 (Andrew: linking to completed
+      // sessions made it unnecessary). Forms archived before that are
+      // treated as never archived: Submitted if they were submitted, else
+      // InProgress. SharePoint still says "Archived"; nothing rewrites it.
+      status: (i.Status==='Archived' ? (i.SubmittedAt ? 'Submitted' : 'InProgress') : (i.Status||'InProgress')), submittedAt: i.SubmittedAt||null, created: i._created||null,
       signatureDataUrl: i.SignatureDataUrl||'', responses
     };
   });
@@ -6747,36 +6750,25 @@ function renderIntake(){
     noResults.hidden = false;
     noResults.textContent = intakeSubStatus==='Unlinked' ? (isNewLook() ? 'No forms to link right now.' : 'No unlinked submitted intake forms right now.')
       : intakeSubStatus==='Linked' ? 'No intake forms linked to a session yet.'
-      : intakeSubStatus==='InProgress' ? 'No in-progress intake forms right now.'
-      : 'No archived intake forms.';
+      : 'No in-progress intake forms right now.';
     return;
   }
   noResults.hidden = true;
   box.innerHTML = filtered.map(i=>{
     const wasOpen = opened.get(String(i.id)) || false;
     const initials = (i.recipName||'?').trim().split(/\s+/).map(p=>p[0]).slice(0,2).join('').toUpperCase() || '?';
-    const countLabel = i.status==='Submitted' ? (linkedIds.has(i.id) ? 'Linked' : (isNewLook() ? 'To link' : 'Unlinked')) : i.status==='InProgress' ? 'In progress' : 'Archived';
+    const countLabel = i.status==='Submitted' ? (linkedIds.has(i.id) ? 'Linked' : (isNewLook() ? 'To link' : 'Unlinked')) : 'In progress';
     let summary;
     if(i.status==='Submitted' && linkedIds.has(i.id)){
       const linkedSession = sessions.find(s=>s.intakeResponseId===i.id);
       summary = 'Linked to ' + (linkedSession ? escapeHtml(linkedSession.recipName) + '’s session' : 'a session');
     } else if(i.status==='Submitted'){
       summary = 'Submitted ' + fmtShort((i.submittedAt||'').split('T')[0]);
-    } else if(i.status==='InProgress'){
-      summary = 'Last saved ' + fmtShort((i.created||'').split('T')[0]);
     } else {
-      summary = 'Archived';
+      summary = 'Last saved ' + fmtShort((i.created||'').split('T')[0]);
     }
-    // Archive is the reversible, softer action (Unarchive puts it right
-    // back); Delete is permanent and offered everywhere now, not just
-    // InProgress - Archive existing as the safer default path is what
-    // makes broadening Delete to Submitted/Archived forms reasonable.
-    const archiveBtn = i.status!=='Archived'
-      ? `<button type="button" class="btn secondary" onclick="archiveIntakeForm(${i.id})">Archive</button>`
-      : `<button type="button" class="btn secondary" onclick="unarchiveIntakeForm(${i.id})">Unarchive</button>`;
     const body = `<p class="helptext">${escapeHtml(i.recipEmail||'No email given yet')}</p>
       <button type="button" class="btn" onclick="openIntakeDetail(${i.id})">View full intake form</button>
-      ${archiveBtn}
       <button type="button" class="btn danger" onclick="deleteIntakeForm(${i.id})">Delete</button>
       ${i.status==='Submitted' && !linkedIds.has(i.id) ? intakePersonPickerHtml(i) : ''}`;
     // New look: Messages is folded in here, so an unread "new intake form"
@@ -6785,28 +6777,6 @@ function renderIntake(){
     return groupRow(String(i.id), initials, i.recipName||'(name not yet entered)', countLabel, summary, body, wasOpen);
   }).join('');
 }
-// Archive is reversible - moves Status to 'Archived', out of the
-// Submitted/In-progress lists and into its own tab, without losing the
-// record. Not a SharePoint schema change: Status is a Choice column
-// (InProgress/Submitted) - Graph writes 'Archived' as plain text
-// regardless, but add it as a real Choice option too so it shows properly
-// in SharePoint's own UI (see CLAUDE.md).
-window.archiveIntakeForm = async function(id){
-  const i = intakeResponses.find(x=>x.id===id);
-  if(!i) return;
-  if(!(await askConfirm(`Archive this intake form${i.recipName ? ' for '+i.recipName : ''}? You can still view it later under the Archived tab, or unarchive it.`, {confirmLabel:'Archive', danger:false}))) return;
-  await updateItem('intake', id, { Status: 'Archived' });
-  await loadAll();
-};
-// Puts an archived form back where it came from - Submitted if it was
-// ever submitted (submittedAt is set), InProgress otherwise. Doesn't ask
-// for confirmation - unlike Delete, this has no destructive consequence.
-window.unarchiveIntakeForm = async function(id){
-  const i = intakeResponses.find(x=>x.id===id);
-  if(!i) return;
-  await updateItem('intake', id, { Status: i.submittedAt ? 'Submitted' : 'InProgress' });
-  await loadAll();
-};
 // Permanently removes an intake form's record. Originally only offered
 // for InProgress forms (cleaning up an abandoned/duplicate one - e.g. one
 // half of a pair created when the same recipient started the form on two
@@ -6967,7 +6937,7 @@ window.openIntakeDetail = function(id){
         <button type="button" class="icon-btn icon-btn-lg" onclick="changeIntakeTextSize(1)" title="Larger text" aria-label="Make text larger"><span class="a-lg" aria-hidden="true">A</span><span aria-hidden="true">+</span></button>
       </div>
     </div>
-    <p class="helptext">${escapeHtml(i.recipEmail||'')} — ${i.status==='Submitted' ? 'Submitted '+fmtShort((i.submittedAt||'').split('T')[0]) : i.status==='InProgress' ? 'In progress' : 'Archived'}</p>
+    <p class="helptext">${escapeHtml(i.recipEmail||'')} — ${i.status==='Submitted' ? 'Submitted '+fmtShort((i.submittedAt||'').split('T')[0]) : 'In progress'}</p>
     ${redactPanelOpen && i.status !== 'InProgress' ? `<div id="redactPanel" class="redact-panel no-print">${redactPanelHtml(i)}</div>
       <div id="redactPickBar" class="redact-pickbar no-print" hidden>
         <button type="button" class="btn" id="btnRedactPicked" onclick="redactPickedWords(${i.id})">Redact chosen words</button>
@@ -7303,7 +7273,7 @@ function intakeLinkPickerResultsHtml(sessionId, query){
     .slice(0, 8);
   if(!matches.length) return '<p class="helptext">No matching intake forms.</p>';
   return matches.map(i=>`<div class="intake-link-result">
-    <span>${!q && score(i)>0 ? '<span class="tag">Likely match</span> ' : ''}${escapeHtml(i.recipName||'(name not yet entered)')} <span class="helptext">${i.status==='Submitted'?'Submitted'+(i.submittedAt?' '+fmtShort(i.submittedAt.split('T')[0]):''):i.status==='InProgress'?'In progress':'Archived'}${i.recipEmail?' · '+escapeHtml(i.recipEmail):''}</span></span>
+    <span>${!q && score(i)>0 ? '<span class="tag">Likely match</span> ' : ''}${escapeHtml(i.recipName||'(name not yet entered)')} <span class="helptext">${i.status==='Submitted'?'Submitted'+(i.submittedAt?' '+fmtShort(i.submittedAt.split('T')[0]):''):'In progress'}${i.recipEmail?' · '+escapeHtml(i.recipEmail):''}</span></span>
     <button type="button" class="btn secondary" onclick="linkIntakeForm(${sessionId},${i.id})">Link</button>
   </div>`).join('');
 }
@@ -10670,6 +10640,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.11', items: [
+    'Removed: the Archive / Unarchive buttons and the Archived tab on Intake Forms. Now that a form can be linked to someone with completed sessions, archiving isn\'t needed. Forms you archived before show up again under To link, Linked or In progress, the same as if they had never been archived. Links, "View intake form" in My FPHM and Statistics are unchanged. Delete still works.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.10', items: [
     'Changed: Statistics > "Prayer asked for and received" has a simpler layout. One opening paragraph gives the people (women and men), sessions and how often each kind of prayer was used. The main table has Asked for, Received and Received, not asked for. The chart is gone. "What people asked for" shows only people (and year to date for one month), with rows for Unsure / not discussed and No intake call recorded, so it adds up to everyone. One Notes block replaces the separate captions. The leader\'s copy adds "No session notes yet" and "Inner healing within deliverance" under Deliverance outcomes. The numbers themselves are the same.'
   ]},
@@ -10682,15 +10655,15 @@ const CHANGE_LOG = [
   { date: 'Jan 1, 2027', version: '2027-01-01.7', items: [
     'Changed: notes written with the old Session Notes form also say "Main prayer need" when you open them to edit.'
   ]},
-  { date: 'Jan 1, 2027', version: '2027-01-01.6', items: [
-    'Changed: "Chief prayer need" is now "Main prayer need" on the Session Notes form, in the Scheduler and My FPHM. Notes saved earlier show the new name too; nothing in them changes.'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.6', items: [
+    'Changed: "Chief prayer need" is now "Main prayer need" on the Session Notes form, in the Scheduler and My FPHM. Notes saved earlier show the new name too; nothing in them changes.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.5', items: [
     'Changed: step-by-step session notes (Chief prayer need, then steps) are now the only Session Notes form, in the Scheduler and My FPHM. Settings > Session Notes > Session no longer has a "Replace with the step-by-step form" button or the old sections: it shows the prayer types to set up, and Preview form shows the step-by-step form. Notes written with the old form still open as they were saved.'
   ]},
@@ -11343,7 +11316,7 @@ const NL_ICONS = {
 const NL_SECS = [
   { k:'schedule', label:'Schedule', icon:'cal', subs:[['upcoming','Upcoming'],['tobook','To book'],['past','Past']] },
   { k:'recipients', label:'Recipients', short:'People', icon:'ppl', subs:[['preintake','Pre-Intake'],['waiting','Waiting'],['booked','Booked'],['history','History']] },
-  { k:'intake', label:'Intake Forms', short:'Forms', icon:'doc', subs:[['Unlinked','To link'],['Linked','Linked'],['InProgress','In progress'],['Archived','Archived']] },
+  { k:'intake', label:'Intake Forms', short:'Forms', icon:'doc', subs:[['Unlinked','To link'],['Linked','Linked'],['InProgress','In progress']] },
   { k:'team', label:'Team', icon:'team', subs:[['ministers','Ministers'],['timeoff','Time off']] },
   { k:'statistics', label:'Statistics', icon:'chart', subs:[] }
 ];
