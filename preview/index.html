@@ -542,6 +542,7 @@
   .st-pt-warn{background:#FFF7E6;border:1px solid #E8C98A;border-radius:8px;padding:8px 16px;margin:0 0 16px;font-size:var(--fs-sm);}
   .st-pt-warn p{margin:4px 0;}
   .st-pt-list{margin:8px 0 16px;padding-left:24px;line-height:1.6;}
+  .st-table.st-pt,.st-table.st-pt-church,.st-table.st-pt-combo,.st-table.st-pt-out{min-width:0;}
   .st-table.st-pt-out,.st-table.st-pt-church{min-width:0;}
   @media (max-width:640px){ .st-pt-range{padding:8px;} .st-pt-range .field{flex:1 1 9em;} .st-pt-range input[type=date]{width:100%;min-width:0;box-sizing:border-box;} }
   .st-prov{background:#FFF3A3;padding:0 4px;border-radius:4px;}
@@ -1848,7 +1849,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.9";
+const APP_VERSION = "2027-01-01.10";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -9520,11 +9521,9 @@ function stFirstOn(keys){ return stOrder().find(k=>keys.includes(k) && stOn(k)) 
 // Figure numbers follow the included sections in their chosen order, so they
 // never skip. The leadership Word file has no Ministry Team, so it passes false.
 function stFigNumbers(withLeaderOnly = true){
-  const FIG = { summary:'card', monthly:'monthly', running:'running', team:'led', prayerType:'prayer' };
+  const FIG = { summary:'card', monthly:'monthly', running:'running', team:'led' };
   const fn = {}; let n = 0;
-  // The prayer chart only exists once the chosen range has people in it.
-  const ptChart = !!(statModel && statModel.pt && !statModel.pt.empty && statModel.pt.people);
-  stOrder().forEach(k=>{ if(FIG[k] && stOn(k) && (withLeaderOnly || !ST_LEADER_ONLY.includes(k)) && (k!=='prayerType' || ptChart)) fn[FIG[k]] = ++n; });
+  stOrder().forEach(k=>{ if(FIG[k] && stOn(k) && (withLeaderOnly || !ST_LEADER_ONLY.includes(k))) fn[FIG[k]] = ++n; });
   return fn;
 }
 function renderStatSections(focusKey, focusDir){
@@ -9990,13 +9989,16 @@ function stPtPeopleIn(from, to, links){
   });
   return { people, sessions: inRange.length, sess };
 }
+// Request groups (2027-01-01.10): mask 0 = unsure / not discussed,
+// -1 = no intake call recorded, so the rows add up to the people.
+const ST_PT_NO_CALL = 'No intake call recorded';
+function stPtComboRow(mask){ return { mask, label: mask===-1 ? ST_PT_NO_CALL : mask===0 ? UNSURE_OPTION : stPtComboLabel(ST_PT_CATS.reduce((a,c,i)=>(a[c.k]=!!(mask & (1<<i)), a), {})), people:0 }; }
 function stPtCombos(people){
-  const combos = new Map();
-  people.filter(p=>p.asked).forEach(p=>{
-    const mask = ST_PT_CATS.reduce((m,c,i)=>m | (p.asked[c.k] ? 1<<i : 0), 0);
-    if(!combos.has(mask)) combos.set(mask, { mask, label: stPtComboLabel(p.asked), people:0, withNotes:0, rec:{ inner:0, physical:0, deliverance:0 } });
-    const c = combos.get(mask); c.people++;
-    if(p.got){ c.withNotes++; ST_PT_CATS.forEach(k=>{ if(p.got[k.k]) c.rec[k.k]++; }); }
+  const combos = new Map([[0, stPtComboRow(0)], [-1, stPtComboRow(-1)]]);
+  people.forEach(p=>{
+    const mask = p.asked ? ST_PT_CATS.reduce((m,c,i)=>m | (p.asked[c.k] ? 1<<i : 0), 0) : -1;
+    if(!combos.has(mask)) combos.set(mask, stPtComboRow(mask));
+    combos.get(mask).people++;
   });
   return combos;
 }
@@ -10029,12 +10031,12 @@ function stPrayerModel(rep){
     const yFrom = to.slice(0,4)+'-01-01' < ST_PT_START ? ST_PT_START : to.slice(0,4)+'-01-01';
     if(yFrom < from){
       ytd = stPtCombos(stPtPeopleIn(yFrom, to, links).people);
-      ytd.forEach((v,m)=>{ if(!combos.has(m)) combos.set(m, { mask:m, label:v.label, people:0, withNotes:0, rec:{ inner:0, physical:0, deliverance:0 } }); });
+      ytd.forEach((v,m)=>{ if(!combos.has(m)) combos.set(m, stPtComboRow(m)); });
       R.ytdFrom = yFrom;
     }
   }
   const bits = m => (m&1)+((m>>1)&1)+((m>>2)&1);
-  const order = m => m===0 ? 99 : bits(m)*10 + [0,1,2].findIndex(i=>m & (1<<i));
+  const order = m => m===-1 ? 100 : m===0 ? 99 : bits(m)*10 + [0,1,2].findIndex(i=>m & (1<<i));
   const comboRows = [...combos.values()].sort((a,b)=>order(a.mask)-order(b.mask) || a.mask-b.mask)
     .map(c=>Object.assign(c, { ytd: ytd ? ((ytd.get(c.mask)||{}).people||0) : null }));
   const delivPeople = people.filter(p=>p.got && p.got.deliverance);
@@ -10049,36 +10051,35 @@ function stPrayerModel(rep){
   });
 }
 function stPtPeople(n){ return `${n} ${n===1?'person':'people'}`; }
-// The opening sentence, shared by screen and Word.
+// The opening paragraph, shared by screen and Word (2027-01-01.10).
 function stPtSentence(R){
   const range = stPtRangeLabel(R.from, R.to);
   if(!R.people) return `No one had a completed Freedom Session in ${range}.`;
   const lead = /^[A-Z][a-z]+ \d{4}$/.test(range) ? `In ${range}` : `From ${range}`;
-  return `${lead}, ${stPtPeople(R.people)} had a completed Freedom Session (${R.sessions} session${R.sessions===1?'':'s'}). Based on ${R.withNotes} of ${R.sessions} session${R.sessions===1?'':'s'} with notes.`;
+  const sex = [R.women ? `${R.women} ${R.women===1?'woman':'women'}` : '', R.men ? `${R.men} ${R.men===1?'man':'men'}` : '', R.noGender ? `${R.noGender} not recorded` : ''].filter(Boolean).join(', ');
+  const first = `${lead}, ${stPtPeople(R.people)} (${sex}) had ${R.sessions} Freedom Session${R.sessions===1?'':'s'}.`;
+  if(!R.withNotes) return `${first} None of these sessions has notes yet.`;
+  const b = R.sessBy || {}, n = k => b[k]||0;
+  const basis = R.withNotes < R.sessions ? ` (based on ${R.withNotes} of ${R.sessions} sessions with notes)` : '';
+  return `${first} Inner healing prayer was part of ${n('inner')} session${n('inner')===1?'':'s'}, physical healing ${n('physical')} and deliverance ${n('deliverance')}${basis}.`;
 }
-function stPtExtraLines(R){
+// One Notes block at the end of the leadership part.
+function stPtNotes(R){
+  const n = [
+    'Requests reflect the admin\'s understanding from the intake call. Each person is counted once, however many sessions they had.',
+    'Physical healing includes brief prayers for needs that arose during the session. Deliverance prayer sometimes becomes appropriate during inner healing, even when it wasn\'t asked for.'
+  ];
+  if(!R.multiMonth) n.push('Monthly numbers are small and vary from month to month; year-to-date figures show the pattern.');
+  return n;
+}
+// Leader's copy lines, under the deliverance outcomes.
+function stPtLeaderLines(R){
   return [
-    `No intake call recorded: ${stPtPeople(R.noCall)}.`,
-    `${UNSURE_OPTION} on the intake call: ${stPtPeople(R.unsure)}.`,
     `No session notes yet: ${stPtPeople(R.noNotes)}.`,
-    `Inner healing for the ground during deliverance: ${stPtPeople(R.ground)} (also counted under Inner healing).`
+    `Inner healing within deliverance: ${stPtPeople(R.ground)} (also counted under inner healing).`
   ];
 }
-function stPtGenderLine(R){
-  return `By sex: ${R.women} ${R.women===1?'woman':'women'}, ${R.men} ${R.men===1?'man':'men'}${R.noGender ? `, ${R.noGender} not recorded` : ''}.`;
-}
-function stPtSessionLines(R){
-  const M = R.withNotes, b = R.sessBy || {};
-  return [['deliverance','Deliverance'],['inner','Inner healing'],['physical','Physical healing']]
-    .map(([k,l])=>`${l} prayer was used in ${b[k]||0} of ${M} session${M===1?'':'s'} with notes.`);
-}
-const ST_PT_SESS_CAP = 'Physical healing includes brief prayers for needs that arose during the session.';
-const ST_PT_TABLE_CAP2 = 'Deliverance prayer sometimes becomes appropriate during inner healing, even when it wasn\'t asked for.';
-const ST_PT_MONTH_CAP = 'Monthly numbers are small and vary from month to month; year-to-date figures show the pattern.';
-const ST_PT_CH_CAP = 'From the intake form linked to each person\'s sessions. Forms filled in before the church question changed only say whether the person attends a Creekside church, not which campus.';
-const ST_PT_HEADS = ['Prayer','Asked for on the intake call','Received in sessions','Asked for and received','Asked for, not received so far','Received, not asked for'];
-const ST_PT_CAP = '"Asked for" counts people with an intake call recorded; "Received" counts people with session notes. Each person is counted once, however many sessions or prayer sequences they had.';
-const ST_PT_COMBO_CAP = 'What each person asked for on their intake call, and how many of them received each kind of prayer. "With notes" is how many of them have session notes in this period.';
+const ST_PT_HEADS = ['Prayer','Asked for','Received','Received, not asked for'];
 const ST_PT_OUT_CAP = 'People who received deliverance, by what was observed in their most recent deliverance session in this period.';
 
 function buildStatModel(rep){
@@ -10250,37 +10251,9 @@ function stDrawLed(M){
   stText(x, `Both years: Jan 1 – ${stMd(P.rep)}.`, 10, H-8, { size:9.5, italic:true, color:ST.muted });
   return c.toDataURL('image/png');
 }
-function stDrawPrayer(M){
-  const R = M.pt, W = 640, rowH = 62, top = 64, H = top + ST_PT_CATS.length*rowH + 44;
-  const { c, x } = stCanvas(W, H);
-  stText(x, 'Prayer asked for and received', 32, 30, { size:14, weight:700 });
-  [['Asked for', ST.ly],['Received', ST.cy]].forEach(([lab,col],i)=>{
-    const px = W - 200 + i*96;
-    x.fillStyle = col; x.fillRect(px, 18, 12, 12);
-    stText(x, lab, px+18, 29, { size:11.5 });
-  });
-  const x0 = 150, x1 = W-50;
-  const max = Math.max(1, ...R.cats.map(k=>Math.max(k.asked, k.received))), step = stNiceStep(max), topV = Math.ceil(max/step)*step;
-  const xOf = v => x0 + (v/topV)*(x1-x0), yEnd = top + R.cats.length*rowH;
-  for(let v=0; v<=topV+1e-9; v+=step){
-    x.strokeStyle = v===0 ? ST.axis : ST.grid; x.lineWidth = 1; x.beginPath(); x.moveTo(xOf(v), top-6); x.lineTo(xOf(v), yEnd+4); x.stroke();
-    stText(x, String(v), xOf(v), yEnd+20, { size:10.5, color:ST.muted, align:'center' });
-  }
-  R.cats.forEach((k,i)=>{
-    const y = top + i*rowH;
-    stText(x, k.label, x0-10, y+32, { size:12.5, weight:600, align:'right' });
-    [[k.asked, ST.ly, y+10, false],[k.received, ST.cy, y+30, true]].forEach(([v,colr,by,bold])=>{
-      x.fillStyle = colr; x.fillRect(x0, by, Math.max(0, xOf(v)-x0), 16);
-      stText(x, String(v), xOf(v)+6, by+13, { size: bold?12:11, weight: bold?700:400, color: bold?ST.text:ST.muted });
-    });
-  });
-  stText(x, `People, ${stPtRangeLabel(R.from, R.to)}. Based on ${R.withNotes} of ${R.sessions} sessions with notes.`, 10, H-8, { size:9.5, italic:true, color:ST.muted });
-  return c.toDataURL('image/png');
-}
 async function stDrawAll(M){
   try{ if(document.fonts && document.fonts.load) await Promise.all(['400','600','700'].map(w=>document.fonts.load(`${w} 12px "Jost"`))); }catch(e){}
-  return { card: stDrawCard(M), monthly: stDrawMonthly(M), running: stDrawRunning(M), led: stDrawLed(M),
-    prayer: (M.pt && !M.pt.empty && M.pt.people) ? stDrawPrayer(M) : null };
+  return { card: stDrawCard(M), monthly: stDrawMonthly(M), running: stDrawRunning(M), led: stDrawLed(M) };
 }
 
 /* ---- On-screen report ---- */
@@ -10402,7 +10375,7 @@ function renderStatistics(){
     if(statModel!==M) return;
     statFigs = figs;
     const set = (id,k)=>{ const im = document.getElementById(id); if(im) im.src = figs[k]; };
-    set('stFigMonthly','monthly'); set('stFigRunning','running'); set('stFigLed','led'); set('stFigPrayer','prayer');
+    set('stFigMonthly','monthly'); set('stFigRunning','running'); set('stFigLed','led');
   });
 }
 function stPrayerHtml(M, fn){
@@ -10418,36 +10391,28 @@ function stPrayerHtml(M, fn){
   if(R.empty) return head + `<p class="st-nyr">This section starts on January 1, 2027. Choose dates from then on${R.clamped ? ' (last month is before that)' : ''}.</p>`;
   if(!R.people) return head + `<p>${escapeHtml(stPtSentence(R))}</p>`;
   let h = head + `<p>${escapeHtml(stPtSentence(R))}</p>
-    <p>${escapeHtml(stPtGenderLine(R))}</p>
-    <ul class="st-pt-list">${stPtSessionLines(R).map(l=>`<li>${escapeHtml(l)}</li>`).join('')}</ul>
-    <p class="st-cap">${escapeHtml(ST_PT_SESS_CAP)}</p>
     <div class="table-scroll"><table class="st-table st-pt">
       <thead><tr>${ST_PT_HEADS.map(t=>`<th>${t}</th>`).join('')}</tr></thead>
-      <tbody>${R.cats.map(k=>`<tr><th scope="row">${k.label}</th><td>${k.asked}</td><td>${k.received}</td><td>${k.both}</td><td>${k.notYet}</td><td>${k.unasked}</td></tr>`).join('')}</tbody></table></div>
-    <p class="st-cap">${escapeHtml(ST_PT_CAP)}</p>
-    <p class="st-cap">${escapeHtml(ST_PT_TABLE_CAP2)}</p>
-    <ul class="st-pt-list">${stPtExtraLines(R).map(l=>`<li>${escapeHtml(l)}</li>`).join('')}</ul>
-    <div class="st-fig"><img id="stFigPrayer" alt="Figure ${fn.prayer}: people who asked for and received each kind of prayer"></div>
-    <p class="st-cap">Figure ${fn.prayer}. Prayer asked for and received, ${escapeHtml(stPtRangeLabel(R.from, R.to))}. <a href="#" class="st-dl" data-fig="prayer">Download PNG</a></p>`;
+      <tbody>${R.cats.map(k=>`<tr><th scope="row">${k.label}</th><td>${k.asked}</td><td>${k.received}</td><td>${k.unasked}</td></tr>`).join('')}</tbody></table></div>`;
   h += `<h3>Church attended</h3>
     <div class="table-scroll"><table class="st-table st-pt-church">
       <thead><tr><th>Church</th><th>People</th></tr></thead>
-      <tbody>${R.church.map(r=>`<tr><th scope="row">${escapeHtml(r.label)}</th><td>${r.n}</td></tr>`).join('')}</tbody></table></div>
-    <p class="st-cap">${escapeHtml(ST_PT_CH_CAP)}</p>`;
+      <tbody>${R.church.map(r=>`<tr><th scope="row">${escapeHtml(r.label)}</th><td>${r.n}</td></tr>`).join('')}</tbody></table></div>`;
   if(R.multiMonth && R.otherChurches.length) h += `<h4>Other churches named</h4>
     <ul class="st-pt-list">${R.otherChurches.map(o=>`<li>${escapeHtml(o.label)}: ${stPtPeople(o.n)}</li>`).join('')}</ul>`;
-  const cols = 6 + (R.hasYtd ? 1 : 0);
   h += `<h3>What people asked for</h3>
     <div class="table-scroll"><table class="st-table st-pt-combo">
-      <thead><tr><th>Asked for</th><th>People</th>${R.hasYtd ? '<th>Year to date</th>' : ''}<th>With notes</th>${ST_PT_CATS.map(c=>`<th>Received ${c.label.toLowerCase()}</th>`).join('')}</tr></thead>
-      <tbody>${R.combos.length ? R.combos.map(c=>`<tr><th scope="row">${escapeHtml(c.label)}</th><td>${c.people}</td>${R.hasYtd ? `<td>${c.ytd}</td>` : ''}<td>${c.withNotes}</td>${ST_PT_CATS.map(k=>`<td>${c.rec[k.k]}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${cols}" class="st-nyr">No intake calls recorded for these people.</td></tr>`}</tbody></table></div>
-    <p class="st-cap">${escapeHtml(ST_PT_COMBO_CAP)}${R.hasYtd ? ' '+escapeHtml(ST_PT_MONTH_CAP) : ''}</p>`;
+      <thead><tr><th>Asked for</th><th>People</th>${R.hasYtd ? '<th>Year to date</th>' : ''}</tr></thead>
+      <tbody>${R.combos.map(c=>`<tr><th scope="row">${escapeHtml(c.label)}</th><td>${c.people}</td>${R.hasYtd ? `<td>${c.ytd}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+  h += `<h4>Notes</h4>
+    <ul class="st-pt-list st-pt-notes">${stPtNotes(R).map(l=>`<li>${escapeHtml(l)}</li>`).join('')}</ul>`;
   h += `<div class="st-label" style="margin-top:24px;">Ministry leader's copy</div>
     <h3 style="margin-top:0;">Deliverance outcomes</h3>
     ${R.deliv ? `<div class="table-scroll"><table class="st-table st-pt-out">
       <thead><tr><th>What was observed</th><th>People</th></tr></thead>
       <tbody>${R.outcomes.map(o=>`<tr><th scope="row">${escapeHtml(o.label)}</th><td>${o.n}</td></tr>`).join('')}</tbody></table></div>
-    <p class="st-cap">${escapeHtml(ST_PT_OUT_CAP)}</p>` : `<p class="st-nyr">No one received deliverance in this period.</p>`}`;
+    <p class="st-cap">${escapeHtml(ST_PT_OUT_CAP)}</p>` : `<p class="st-nyr">No one received deliverance in this period.</p>`}
+    <ul class="st-pt-list">${stPtLeaderLines(R).map(l=>`<li>${escapeHtml(l)}</li>`).join('')}</ul>`;
   return h;
 }
 function stWirePrayerRange(){
@@ -10530,7 +10495,7 @@ async function stSaveBlob(blob, name){
   setTimeout(()=>URL.revokeObjectURL(url), 4000);
 }
 function stDataUrlBytes(u){ const b = atob(u.split(',')[1]); const a = new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; }
-const ST_FIG_NAMES = { card:'Freedom_Sessions', monthly:'Sessions_by_month', running:'Running_total', led:'Sessions_led', prayer:'Prayer_asked_and_received' };
+const ST_FIG_NAMES = { card:'Freedom_Sessions', monthly:'Sessions_by_month', running:'Running_total', led:'Sessions_led' };
 async function downloadStatFig(k){
   if(!statFigs[k]) statFigs = await stDrawAll(statModel);
   if(!statFigs[k]) return;
@@ -10571,7 +10536,6 @@ async function downloadStatDocx(leaders){
   const pctTxt = p => p===null || p===0 ? '' : (p>0?'▲ ':'▼ ')+Math.abs(p)+'%';
   const on = stOn, fn = stFigNumbers(leaders);
   const fig1H = await figH('card', 5.4), fig2H = await figH('monthly', 6.4), fig3H = await figH('running', 6.4), fig4H = await figH('led', 6.4);
-  const fig5H = statFigs.prayer ? await figH('prayer', 6.4) : 0;
 
   const kids = [
     para([run('Freedom Prayer Healing Ministry', { font:'Georgia', size:20, b:true, color:ST.brown })], { after:0 }),
@@ -10629,31 +10593,24 @@ async function downloadStatDocx(leaders){
       if(R.empty){ kids.push(body([{ t:'This section starts on January 1, 2027.' }])); return; }
       kids.push(body([{ t: stPtSentence(R) }]));
       if(!R.people) return;
-      kids.push(body([{ t: stPtGenderLine(R) }]));
-      stPtSessionLines(R).forEach(l=>kids.push(body([{ t:l }])));
-      kids.push(caption(ST_PT_SESS_CAP));
       kids.push(table([
         ST_PT_HEADS.map(t=>headCell(t)),
-        ...R.cats.map(k=>[cell(k.label, { b:true, left:true }), cell(k.asked), cell(k.received), cell(k.both), cell(k.notYet), cell(k.unasked)])
-      ], [2000, 1600, 1600, 1600, 1600, 1600]));
-      kids.push(caption(ST_PT_CAP + ' ' + ST_PT_TABLE_CAP2));
-      stPtExtraLines(R).forEach(l=>kids.push(body([{ t:l }])));
-      if(statFigs.prayer) kids.push(img('prayer', 6.4, fig5H), caption(`Figure ${fn.prayer}. Prayer asked for and received, ${stPtRangeLabel(R.from, R.to)}.`));
+        ...R.cats.map(k=>[cell(k.label, { b:true, left:true }), cell(k.asked), cell(k.received), cell(k.unasked)])
+      ], [3400, 2100, 2100, 2200]));
       kids.push(heading('Church attended'));
       kids.push(table([ ['Church','People'].map(t=>headCell(t)), ...R.church.map(r=>[cell(r.label, { b:true, left:true }), cell(r.n)]) ], [7000, 2800]));
-      kids.push(caption(ST_PT_CH_CAP));
       if(R.multiMonth && R.otherChurches.length){
         kids.push(body([{ t:'Other churches named:', b:true }]));
         R.otherChurches.forEach(o=>kids.push(body([{ t:`${o.label}: ${stPtPeople(o.n)}` }])));
       }
       kids.push(heading('What people asked for'));
-      const ch = ['Asked for','People', ...(R.hasYtd ? ['Year to date'] : []), 'With notes', ...ST_PT_CATS.map(c=>'Received '+c.label.toLowerCase())];
+      const ch = ['Asked for','People', ...(R.hasYtd ? ['Year to date'] : [])];
       kids.push(table([
         ch.map(t=>headCell(t)),
-        ...(R.combos.length ? R.combos.map(c=>[cell(c.label, { b:true, left:true }), cell(c.people), ...(R.hasYtd ? [cell(c.ytd)] : []), cell(c.withNotes), ...ST_PT_CATS.map(k=>cell(c.rec[k.k]))])
-          : [[cell('No intake calls recorded for these people.', { i:true, left:true, color:ST.muted }), ...ch.slice(1).map(()=>cell(''))]])
-      ], R.hasYtd ? [2400, 1000, 1100, 1100, 1400, 1400, 1400] : [2800, 1100, 1300, 1500, 1500, 1500]));
-      kids.push(caption(ST_PT_COMBO_CAP + (R.hasYtd ? ' ' + ST_PT_MONTH_CAP : '')));
+        ...R.combos.map(c=>[cell(c.label, { b:true, left:true }), cell(c.people), ...(R.hasYtd ? [cell(c.ytd)] : [])])
+      ], R.hasYtd ? [5000, 2400, 2400] : [6400, 3400]));
+      kids.push(para([run('Notes', { b:true, size:10 })], { before:8, after:2, keepNext:true }));
+      stPtNotes(R).forEach(l=>kids.push(caption(l)));
       if(leaders){
         kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { before:12, after:2 }));
         kids.push(heading('Deliverance outcomes'));
@@ -10661,6 +10618,7 @@ async function downloadStatDocx(leaders){
           kids.push(table([ ['What was observed','People'].map(t=>headCell(t)), ...R.outcomes.map(o=>[cell(o.label, { b:true, left:true }), cell(o.n)]) ], [7000, 2800]));
           kids.push(caption(ST_PT_OUT_CAP));
         } else kids.push(body([{ t:'No one received deliverance in this period.' }]));
+        stPtLeaderLines(R).forEach(l=>kids.push(body([{ t:l }])));
       }
     },
     journeyMin: brk=>{
@@ -10712,6 +10670,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.10', items: [
+    'Changed: Statistics > "Prayer asked for and received" has a simpler layout. One opening paragraph gives the people (women and men), sessions and how often each kind of prayer was used. The main table has Asked for, Received and Received, not asked for. The chart is gone. "What people asked for" shows only people (and year to date for one month), with rows for Unsure / not discussed and No intake call recorded, so it adds up to everyone. One Notes block replaces the separate captions. The leader\'s copy adds "No session notes yet" and "Inner healing within deliverance" under Deliverance outcomes. The numbers themselves are the same.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.9', items: [
     'New: you can link an intake form to someone who has already had sessions. On Past > By recipient (Completed Sessions), each person\'s card shows their intake form, or a likely match to link, or Search & link. On Intake Forms > To link, each form has "Link to a person", which lists people with the same or a similar name first. The linked form then shows as View intake form in My FPHM and counts in Statistics (church and so on).'
   ]},
@@ -10724,15 +10685,15 @@ const CHANGE_LOG = [
   { date: 'Jan 1, 2027', version: '2027-01-01.6', items: [
     'Changed: "Chief prayer need" is now "Main prayer need" on the Session Notes form, in the Scheduler and My FPHM. Notes saved earlier show the new name too; nothing in them changes.'
   ]},
-  { date: 'Jan 1, 2027', version: '2027-01-01.5', items: [
-    'Changed: step-by-step session notes (Chief prayer need, then steps) are now the only Session Notes form, in the Scheduler and My FPHM. Settings > Session Notes > Session no longer has a "Replace with the step-by-step form" button or the old sections: it shows the prayer types to set up, and Preview form shows the step-by-step form. Notes written with the old form still open as they were saved.'
-  ]},
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.5', items: [
+    'Changed: step-by-step session notes (Chief prayer need, then steps) are now the only Session Notes form, in the Scheduler and My FPHM. Settings > Session Notes > Session no longer has a "Replace with the step-by-step form" button or the old sections: it shows the prayer types to set up, and Preview form shows the step-by-step form. Notes written with the old form still open as they were saved.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.4', items: [
     'New (Statistics > Prayer asked for and received): people by sex, people by church (each Creekside campus, campus unknown for older intake forms, another church, no church, no intake form), and how many sessions used deliverance, inner healing and physical healing prayer.',
     'New: what people asked for now also shows for a single month, with the year to date beside each line. Longer ranges list the other churches by name.',
