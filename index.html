@@ -538,7 +538,7 @@
   .st-pt-warn{background:#FFF7E6;border:1px solid #E8C98A;border-radius:8px;padding:8px 16px;margin:0 0 16px;font-size:var(--fs-sm);}
   .st-pt-warn p{margin:4px 0;}
   .st-pt-list{margin:8px 0 16px;padding-left:24px;line-height:1.6;}
-  .st-table.st-pt-out{min-width:0;}
+  .st-table.st-pt-out,.st-table.st-pt-church{min-width:0;}
   @media (max-width:640px){ .st-pt-range{padding:8px;} .st-pt-range .field{flex:1 1 9em;} .st-pt-range input[type=date]{width:100%;min-width:0;box-sizing:border-box;} }
   .st-prov{background:#FFF3A3;padding:0 4px;border-radius:4px;}
   .st-rec-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 0;border-top:1px solid var(--border);}
@@ -1843,7 +1843,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.2";
+const APP_VERSION = "2027-01-01.3";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -5050,7 +5050,8 @@ function populateLocationSelect(){
 function openModal(existing, followFrom, opts){
   opts = opts || {};
   editingId = existing ? existing.id : null;
-  prevId = followFrom ? followFrom.id : null;
+  // Editing keeps the session's existing link to the one before it.
+  prevId = followFrom ? followFrom.id : ((existing && existing.prevId) || null);
   pendingBookSlotId = null;
   const kind = opts.forceKind || (existing && existing.status==='Waiting' ? 'waiting' : 'session');
   setSessKind(kind);
@@ -5289,6 +5290,20 @@ function renderIntakeMatchPanel(name){
 // Tatum). Saving now books that Waiting entry itself, the same as booking
 // it from a slot. Only unplaced entries (not held on a slot) and only for a
 // genuinely new, non-group session (historyAutoApplyOk).
+// A session with no link to the one before it (booked from the Waiting
+// List, an edited older session, a name typed without picking) is linked to
+// the person's most recent earlier session by name, the same match the
+// autocomplete uses. Reports follow these links (2027-01-01.3).
+function earlierSessionIdFor(name, apptType, start, selfId){
+  if(isGroupAppt(apptType)) return null;
+  const n = (name||'').trim().toLowerCase();
+  if(!n || !(start instanceof Date) || isNaN(start)) return null;
+  const t = start.getTime();
+  const prior = sessions.filter(s=> s.id!==selfId && s.status!=='Waiting' && !isGroupAppt(s.apptType) && s.date &&
+    (s.recipName||'').trim().toLowerCase()===n && new Date(s.date+'T'+(s.time||'00:00')).getTime() < t)
+    .sort((a,b)=> (b.date+(b.time||'')).localeCompare(a.date+(a.time||'')));
+  return prior.length ? prior[0].id : null;
+}
 function waitingRecordToConvert(name){
   if(!historyAutoApplyOk || editingId) return null;
   const apptType = $('#apptType') ? $('#apptType').value : '';
@@ -5951,7 +5966,7 @@ async function onSaveSession(){
     Notes: notes, ApptType: apptType, Status: status,
     ...plPrivateField(),
     ...attendeesFields(apptType),
-    PreviousSessionId: prevId || null,
+    PreviousSessionId: prevId || earlierSessionIdFor(recipName, apptType, start, editingId) || null,
     WaCreated: $('#waCreated').checked, WaLink: $('#waLink').value.trim(),
     Priority: false,
     ...ministerFields
@@ -9827,6 +9842,98 @@ function stPtComboLabel(a){
   const parts = ST_PT_CATS.filter(c=>a[c.k]).map(c=>c.label);
   return parts.length ? parts.join(' + ') : UNSURE_OPTION;
 }
+// Each session's link to the one before it: PreviousSessionId, or (for
+// older records saved without one) the person's most recent earlier
+// session by name, the same rule a save now applies (2027-01-01.3).
+function stPtLinks(){
+  const byId = new Map(sessions.map(s=>[s.id, s]));
+  const real = sessions.filter(s=>s.status!=='Waiting' && s.date && !isGroupAppt(s.apptType))
+    .sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const lastByName = new Map(), parent = new Map();
+  real.forEach(s=>{
+    const n = (s.recipName||'').trim().toLowerCase();
+    if(s.prevId && byId.has(s.prevId)) parent.set(s.id, s.prevId);
+    else if(lastByName.has(n)) parent.set(s.id, lastByName.get(n));
+    lastByName.set(n, s.id);
+  });
+  const rootOf = s => { let cur = s.id; const seen = new Set(); while(parent.has(cur) && !seen.has(cur)){ seen.add(cur); cur = parent.get(cur); } return cur; };
+  const chain = new Map();
+  sessions.forEach(s=>{ const r = rootOf(s); if(!chain.has(r)) chain.set(r, new Set()); chain.get(r).add(s.id); });
+  return { byId, rootOf, chain };
+}
+// Church attended, from the intake form linked to any session in the
+// person's chain. New forms answer the question marked reportKey 'church';
+// forms from before the rewording have attendsChurch "Yes"/"No" and the
+// church name in whatChurch.
+const ST_CH_UNKNOWN = 'Creekside, campus unknown', ST_CH_OTHER = 'Another church', ST_CH_NONE = 'No church', ST_CH_NOFORM = 'No intake form', ST_CH_NOANS = 'Church not answered';
+function stPtChurchOf(ids, links){
+  const q = stFindChurchQ(window.FPHM_INTAKE_CONFIG);
+  let form = null;
+  ids.forEach(id=>{ const s = links.byId.get(id); if(s && s.intakeResponseId){ const i = intakeResponses.find(x=>x.id===s.intakeResponseId); if(i && (!form || (i.submittedAt && !form.submittedAt))) form = i; } });
+  if(!form) return { k: ST_CH_NOFORM };
+  const a = form.responses || {};
+  const opts = (q && q.options) || [];
+  const v = q ? a[q.id] : undefined;
+  if(v && opts.includes(v)){
+    if(/don.?t|do not/i.test(v) && /attend/i.test(v)) return { k: ST_CH_NONE };
+    if(/creekside/i.test(v)) return { k: v };
+    const other = ((window.FPHM_INTAKE_CONFIG.SECTIONS)||[]).flatMap(sec=>sec.questions||[]).find(x=>x.visibleIf && x.visibleIf.id===q.id && x.visibleIf.equals===v);
+    const name = other ? String(a[other.id]||'').trim() : '';
+    return { k: ST_CH_OTHER, name };
+  }
+  if(a.attendsChurch==='No') return { k: ST_CH_NONE };
+  if(a.attendsChurch==='Yes'){
+    const name = String(a.whatChurch||'').trim();
+    return /creekside/i.test(name) ? { k: ST_CH_UNKNOWN } : { k: ST_CH_OTHER, name };
+  }
+  return { k: ST_CH_NOANS };
+}
+function stPtChurchRows(people){
+  const q = stFindChurchQ(window.FPHM_INTAKE_CONFIG);
+  const campuses = ((q && q.options) || []).filter(o=>/creekside/i.test(o));
+  const keys = [...campuses, ST_CH_UNKNOWN, ST_CH_OTHER, ST_CH_NONE, ST_CH_NOANS, ST_CH_NOFORM];
+  people.forEach(p=>{ if(!keys.includes(p.church.k)) keys.splice(keys.indexOf(ST_CH_UNKNOWN), 0, p.church.k); });
+  const rows = keys.map(k=>({ label:k, n: people.filter(p=>p.church.k===k).length }))
+    .filter(r=>r.n>0 || campuses.includes(r.label) || [ST_CH_OTHER, ST_CH_NONE, ST_CH_NOFORM].includes(r.label));
+  const names = new Map();
+  people.filter(p=>p.church.k===ST_CH_OTHER).forEach(p=>{
+    const nm = p.church.name || 'Name not given', key = nm.toLowerCase().replace(/\s+/g,' ');
+    if(!names.has(key)) names.set(key, { label: nm, n:0 });
+    names.get(key).n++;
+  });
+  const others = [...names.values()].sort((a,b)=>b.n-a.n || a.label.localeCompare(b.label));
+  return { rows, others };
+}
+// Everyone with a completed Freedom Session from `from` to `to`.
+function stPtPeopleIn(from, to, links){
+  const inRange = sessions.filter(s=>isFreedomCompleted(s) && s.date>=from && s.date<=to);
+  const groups = new Map();
+  inRange.forEach(s=>{ const r = links.rootOf(s); if(!groups.has(r)) groups.set(r, []); groups.get(r).push(s); });
+  const sess = { withNotes:0, inner:0, physical:0, deliverance:0 };
+  const people = [...groups.entries()].map(([root, list])=>{
+    const ids = links.chain.get(root) || new Set([root]);
+    const calls = callNotes.filter(n=>ids.has(n.sessionId)).sort((a,b)=>String(b.record.savedAt||'').localeCompare(String(a.record.savedAt||'')));
+    const asked = calls.length ? stPtAskedOf(calls[0].record) : null;
+    const recs = list.map(s=>{ const n = sessionNotesFor(s.id); return n && n.record && n.record.received ? { s, r: n.record.received } : null; }).filter(Boolean);
+    sess.withNotes += recs.length;
+    recs.forEach(x=>ST_PT_CATS.forEach(c=>{ if(x.r[c.k]) sess[c.k]++; }));
+    const got = recs.length ? { inner: recs.some(x=>x.r.inner), physical: recs.some(x=>x.r.physical), deliverance: recs.some(x=>x.r.deliverance), ground: recs.some(x=>x.r.innerWithinDeliverance) } : null;
+    const lastD = recs.filter(x=>x.r.deliveranceOutcome).sort((a,b)=>b.s.date.localeCompare(a.s.date))[0];
+    const g = [...ids].map(id=>links.byId.get(id)).filter(s=>s && s.recipGender).sort((a,b)=>String(b.date||'9').localeCompare(String(a.date||'9')))[0];
+    return { asked, got, outcome: lastD ? lastD.r.deliveranceOutcome : null, gender: g ? g.recipGender : '', church: stPtChurchOf(ids, links) };
+  });
+  return { people, sessions: inRange.length, sess };
+}
+function stPtCombos(people){
+  const combos = new Map();
+  people.filter(p=>p.asked).forEach(p=>{
+    const mask = ST_PT_CATS.reduce((m,c,i)=>m | (p.asked[c.k] ? 1<<i : 0), 0);
+    if(!combos.has(mask)) combos.set(mask, { mask, label: stPtComboLabel(p.asked), people:0, withNotes:0, rec:{ inner:0, physical:0, deliverance:0 } });
+    const c = combos.get(mask); c.people++;
+    if(p.got){ c.withNotes++; ST_PT_CATS.forEach(k=>{ if(p.got[k.k]) c.rec[k.k]++; }); }
+  });
+  return combos;
+}
 function stPrayerModel(rep){
   const lm = stPtLastMonth(rep);
   let from = statPtFrom || lm.from, to = statPtTo || lm.to;
@@ -9844,44 +9951,36 @@ function stPrayerModel(rep){
   ((notesSchema && notesSchema.SECTIONS) || []).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(/request/i.test(q.label||'') && /deliver/i.test(q.label||'')) leftover.push(q.label); }));
   if(leftover.length) R.warn.push(`The Session Notes form still has "${leftover[0]}". Requests belong on the intake call only: delete it in Settings > Session Notes > Session.`);
   if(R.empty) return Object.assign(R, { people:0, sessions:0, withNotes:0 });
-  const byId = new Map(sessions.map(s=>[s.id, s]));
-  const rootOf = s => { let cur = s; const seen = new Set(); while(cur.prevId && byId.has(cur.prevId) && !seen.has(cur.id)){ seen.add(cur.id); cur = byId.get(cur.prevId); } return cur.id; };
-  const chain = new Map();
-  sessions.forEach(s=>{ const r = rootOf(s); if(!chain.has(r)) chain.set(r, new Set()); chain.get(r).add(s.id); });
-  const inRange = sessions.filter(s=>isFreedomCompleted(s) && s.date>=from && s.date<=to);
-  const groups = new Map();
-  inRange.forEach(s=>{ const r = rootOf(s); if(!groups.has(r)) groups.set(r, []); groups.get(r).push(s); });
-  let withNotes = 0;
-  const people = [...groups.entries()].map(([root, list])=>{
-    const ids = chain.get(root) || new Set([root]);
-    const calls = callNotes.filter(n=>ids.has(n.sessionId)).sort((a,b)=>String(b.record.savedAt||'').localeCompare(String(a.record.savedAt||'')));
-    const asked = calls.length ? stPtAskedOf(calls[0].record) : null;
-    const recs = list.map(s=>{ const n = sessionNotesFor(s.id); return n && n.record && n.record.received ? { s, r: n.record.received } : null; }).filter(Boolean);
-    withNotes += recs.length;
-    const got = recs.length ? { inner: recs.some(x=>x.r.inner), physical: recs.some(x=>x.r.physical), deliverance: recs.some(x=>x.r.deliverance), ground: recs.some(x=>x.r.innerWithinDeliverance) } : null;
-    const lastD = recs.filter(x=>x.r.deliveranceOutcome).sort((a,b)=>b.s.date.localeCompare(a.s.date))[0];
-    return { asked, got, outcome: lastD ? lastD.r.deliveranceOutcome : null };
-  });
+  const links = stPtLinks();
+  const cur = stPtPeopleIn(from, to, links), people = cur.people;
   const cnt = f => people.filter(f).length;
-  const cats = ST_PT_CATS.map(c=>({ k:c.k, label:c.label,
-    asked: cnt(p=>p.asked && p.asked[c.k]),
-    received: cnt(p=>p.got && p.got[c.k]),
-    both: cnt(p=>p.asked && p.got && p.asked[c.k] && p.got[c.k]),
-    unasked: cnt(p=>p.asked && p.got && !p.asked[c.k] && p.got[c.k]) }));
-  // Request combinations (year to date / ranges longer than a month).
-  const combos = new Map();
-  people.filter(p=>p.asked).forEach(p=>{
-    const mask = ST_PT_CATS.reduce((m,c,i)=>m | (p.asked[c.k] ? 1<<i : 0), 0);
-    if(!combos.has(mask)) combos.set(mask, { mask, label: stPtComboLabel(p.asked), people:0, withNotes:0, rec:{ inner:0, physical:0, deliverance:0 } });
-    const c = combos.get(mask); c.people++;
-    if(p.got){ c.withNotes++; ST_PT_CATS.forEach(k=>{ if(p.got[k.k]) c.rec[k.k]++; }); }
+  const cats = ST_PT_CATS.map(c=>{
+    const asked = cnt(p=>p.asked && p.asked[c.k]), both = cnt(p=>p.asked && p.got && p.asked[c.k] && p.got[c.k]);
+    return { k:c.k, label:c.label, asked, received: cnt(p=>p.got && p.got[c.k]), both, notYet: asked - both,
+      unasked: cnt(p=>p.asked && p.got && !p.asked[c.k] && p.got[c.k]) };
   });
+  // Request combinations. A single month also shows the year to date
+  // beside each one (Jan 1 of that year, never before ST_PT_START).
+  const combos = stPtCombos(people);
+  let ytd = null;
+  if(!R.multiMonth){
+    const yFrom = to.slice(0,4)+'-01-01' < ST_PT_START ? ST_PT_START : to.slice(0,4)+'-01-01';
+    if(yFrom < from){
+      ytd = stPtCombos(stPtPeopleIn(yFrom, to, links).people);
+      ytd.forEach((v,m)=>{ if(!combos.has(m)) combos.set(m, { mask:m, label:v.label, people:0, withNotes:0, rec:{ inner:0, physical:0, deliverance:0 } }); });
+      R.ytdFrom = yFrom;
+    }
+  }
   const bits = m => (m&1)+((m>>1)&1)+((m>>2)&1);
   const order = m => m===0 ? 99 : bits(m)*10 + [0,1,2].findIndex(i=>m & (1<<i));
-  const comboRows = [...combos.values()].sort((a,b)=>order(a.mask)-order(b.mask) || a.mask-b.mask);
+  const comboRows = [...combos.values()].sort((a,b)=>order(a.mask)-order(b.mask) || a.mask-b.mask)
+    .map(c=>Object.assign(c, { ytd: ytd ? ((ytd.get(c.mask)||{}).people||0) : null }));
   const delivPeople = people.filter(p=>p.got && p.got.deliverance);
+  const church = stPtChurchRows(people);
   return Object.assign(R, {
-    people: people.length, sessions: inRange.length, withNotes, cats, combos: comboRows,
+    people: people.length, sessions: cur.sessions, withNotes: cur.sess.withNotes, sessBy: cur.sess, cats, combos: comboRows, hasYtd: !!ytd,
+    women: cnt(p=>p.gender==='Female'), men: cnt(p=>p.gender==='Male'), noGender: cnt(p=>p.gender!=='Female' && p.gender!=='Male'),
+    church: church.rows, otherChurches: church.others,
     withCall: cnt(p=>p.asked), noCall: cnt(p=>!p.asked), unsure: cnt(p=>p.asked && p.asked.unsure),
     withGot: cnt(p=>p.got), noNotes: cnt(p=>!p.got), ground: cnt(p=>p.got && p.got.ground),
     deliv: delivPeople.length, outcomes: ST_PT_OUTCOMES.map(o=>({ k:o.k, label:o.label, n: delivPeople.filter(p=>p.outcome===o.k).length }))
@@ -9903,6 +10002,19 @@ function stPtExtraLines(R){
     `Inner healing for the ground during deliverance: ${stPtPeople(R.ground)} (also counted under Inner healing).`
   ];
 }
+function stPtGenderLine(R){
+  return `By sex: ${R.women} ${R.women===1?'woman':'women'}, ${R.men} ${R.men===1?'man':'men'}${R.noGender ? `, ${R.noGender} not recorded` : ''}.`;
+}
+function stPtSessionLines(R){
+  const M = R.withNotes, b = R.sessBy || {};
+  return [['deliverance','Deliverance'],['inner','Inner healing'],['physical','Physical healing']]
+    .map(([k,l])=>`${l} prayer was used in ${b[k]||0} of ${M} session${M===1?'':'s'} with notes.`);
+}
+const ST_PT_SESS_CAP = 'Physical healing includes brief prayers for needs that arose during the session.';
+const ST_PT_TABLE_CAP2 = 'Deliverance prayer sometimes becomes appropriate during inner healing, even when it wasn\'t asked for.';
+const ST_PT_MONTH_CAP = 'Monthly numbers are small and vary from month to month; year-to-date figures show the pattern.';
+const ST_PT_CH_CAP = 'From the intake form linked to each person\'s sessions. Forms filled in before the church question changed only say whether the person attends a Creekside church, not which campus.';
+const ST_PT_HEADS = ['Prayer','Asked for on the intake call','Received in sessions','Asked for and received','Asked for, not received so far','Received, not asked for'];
 const ST_PT_CAP = '"Asked for" counts people with an intake call recorded; "Received" counts people with session notes. Each person is counted once, however many sessions or prayer sequences they had.';
 const ST_PT_COMBO_CAP = 'What each person asked for on their intake call, and how many of them received each kind of prayer. "With notes" is how many of them have session notes in this period.';
 const ST_PT_OUT_CAP = 'People who received deliverance, by what was observed in their most recent deliverance session in this period.';
@@ -10237,27 +10349,37 @@ function stPrayerHtml(M, fn){
       <div class="field"><label for="stPtFrom">From</label><input type="date" id="stPtFrom" min="${ST_PT_START}" value="${R.from}"></div>
       <div class="field"><label for="stPtTo">To</label><input type="date" id="stPtTo" min="${ST_PT_START}" value="${R.to}"></div>
       <div class="st-pt-presets"><button type="button" class="btn secondary" data-ptpreset="month" aria-pressed="${R.preset==='month'}">Last month</button><button type="button" class="btn secondary" data-ptpreset="ytd" aria-pressed="${R.preset==='ytd'}">Year to date</button></div>
-      <p class="helptext">Only this section uses these dates. A single month shows counts only; a longer range adds what people asked for. Starts January 1, 2027.</p>
+      <p class="helptext">Only this section uses these dates. A single month also shows the year to date for what people asked for; a longer range lists the other churches by name. Starts January 1, 2027.</p>
     </div>`;
   const warn = R.warn.length ? `<div class="st-pt-warn" role="note">${R.warn.map(w=>`<p>${escapeHtml(w)}</p>`).join('')}</div>` : '';
   const head = `<h2>Prayer asked for and received</h2>${range}${warn}`;
   if(R.empty) return head + `<p class="st-nyr">This section starts on January 1, 2027. Choose dates from then on${R.clamped ? ' (last month is before that)' : ''}.</p>`;
   if(!R.people) return head + `<p>${escapeHtml(stPtSentence(R))}</p>`;
   let h = head + `<p>${escapeHtml(stPtSentence(R))}</p>
+    <p>${escapeHtml(stPtGenderLine(R))}</p>
+    <ul class="st-pt-list">${stPtSessionLines(R).map(l=>`<li>${escapeHtml(l)}</li>`).join('')}</ul>
+    <p class="st-cap">${escapeHtml(ST_PT_SESS_CAP)}</p>
     <div class="table-scroll"><table class="st-table st-pt">
-      <thead><tr><th>Prayer</th><th>Asked for on the intake call</th><th>Received in sessions</th><th>Asked for and received</th><th>Received, not asked for</th></tr></thead>
-      <tbody>${R.cats.map(k=>`<tr><th scope="row">${k.label}</th><td>${k.asked}</td><td>${k.received}</td><td>${k.both}</td><td>${k.unasked}</td></tr>`).join('')}</tbody></table></div>
+      <thead><tr>${ST_PT_HEADS.map(t=>`<th>${t}</th>`).join('')}</tr></thead>
+      <tbody>${R.cats.map(k=>`<tr><th scope="row">${k.label}</th><td>${k.asked}</td><td>${k.received}</td><td>${k.both}</td><td>${k.notYet}</td><td>${k.unasked}</td></tr>`).join('')}</tbody></table></div>
     <p class="st-cap">${escapeHtml(ST_PT_CAP)}</p>
+    <p class="st-cap">${escapeHtml(ST_PT_TABLE_CAP2)}</p>
     <ul class="st-pt-list">${stPtExtraLines(R).map(l=>`<li>${escapeHtml(l)}</li>`).join('')}</ul>
     <div class="st-fig"><img id="stFigPrayer" alt="Figure ${fn.prayer}: people who asked for and received each kind of prayer"></div>
     <p class="st-cap">Figure ${fn.prayer}. Prayer asked for and received, ${escapeHtml(stPtRangeLabel(R.from, R.to))}. <a href="#" class="st-dl" data-fig="prayer">Download PNG</a></p>`;
-  if(R.multiMonth){
-    h += `<h3>What people asked for</h3>
-      <div class="table-scroll"><table class="st-table st-pt-combo">
-        <thead><tr><th>Asked for</th><th>People</th><th>With notes</th>${ST_PT_CATS.map(c=>`<th>Received ${c.label.toLowerCase()}</th>`).join('')}</tr></thead>
-        <tbody>${R.combos.length ? R.combos.map(c=>`<tr><th scope="row">${escapeHtml(c.label)}</th><td>${c.people}</td><td>${c.withNotes}</td>${ST_PT_CATS.map(k=>`<td>${c.rec[k.k]}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="6" class="st-nyr">No intake calls recorded for these people.</td></tr>`}</tbody></table></div>
-      <p class="st-cap">${escapeHtml(ST_PT_COMBO_CAP)}</p>`;
-  }
+  h += `<h3>Church attended</h3>
+    <div class="table-scroll"><table class="st-table st-pt-church">
+      <thead><tr><th>Church</th><th>People</th></tr></thead>
+      <tbody>${R.church.map(r=>`<tr><th scope="row">${escapeHtml(r.label)}</th><td>${r.n}</td></tr>`).join('')}</tbody></table></div>
+    <p class="st-cap">${escapeHtml(ST_PT_CH_CAP)}</p>`;
+  if(R.multiMonth && R.otherChurches.length) h += `<h4>Other churches named</h4>
+    <ul class="st-pt-list">${R.otherChurches.map(o=>`<li>${escapeHtml(o.label)}: ${stPtPeople(o.n)}</li>`).join('')}</ul>`;
+  const cols = 6 + (R.hasYtd ? 1 : 0);
+  h += `<h3>What people asked for</h3>
+    <div class="table-scroll"><table class="st-table st-pt-combo">
+      <thead><tr><th>Asked for</th><th>People</th>${R.hasYtd ? '<th>Year to date</th>' : ''}<th>With notes</th>${ST_PT_CATS.map(c=>`<th>Received ${c.label.toLowerCase()}</th>`).join('')}</tr></thead>
+      <tbody>${R.combos.length ? R.combos.map(c=>`<tr><th scope="row">${escapeHtml(c.label)}</th><td>${c.people}</td>${R.hasYtd ? `<td>${c.ytd}</td>` : ''}<td>${c.withNotes}</td>${ST_PT_CATS.map(k=>`<td>${c.rec[k.k]}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${cols}" class="st-nyr">No intake calls recorded for these people.</td></tr>`}</tbody></table></div>
+    <p class="st-cap">${escapeHtml(ST_PT_COMBO_CAP)}${R.hasYtd ? ' '+escapeHtml(ST_PT_MONTH_CAP) : ''}</p>`;
   h += `<div class="st-label" style="margin-top:24px;">Ministry leader's copy</div>
     <h3 style="margin-top:0;">Deliverance outcomes</h3>
     ${R.deliv ? `<div class="table-scroll"><table class="st-table st-pt-out">
@@ -10445,22 +10567,31 @@ async function downloadStatDocx(leaders){
       if(R.empty){ kids.push(body([{ t:'This section starts on January 1, 2027.' }])); return; }
       kids.push(body([{ t: stPtSentence(R) }]));
       if(!R.people) return;
+      kids.push(body([{ t: stPtGenderLine(R) }]));
+      stPtSessionLines(R).forEach(l=>kids.push(body([{ t:l }])));
+      kids.push(caption(ST_PT_SESS_CAP));
       kids.push(table([
-        ['Prayer','Asked for on the intake call','Received in sessions','Asked for and received','Received, not asked for'].map(t=>headCell(t)),
-        ...R.cats.map(k=>[cell(k.label, { b:true, left:true }), cell(k.asked), cell(k.received), cell(k.both), cell(k.unasked)])
-      ], [2400, 1900, 1900, 1900, 1900]));
-      kids.push(caption(ST_PT_CAP));
+        ST_PT_HEADS.map(t=>headCell(t)),
+        ...R.cats.map(k=>[cell(k.label, { b:true, left:true }), cell(k.asked), cell(k.received), cell(k.both), cell(k.notYet), cell(k.unasked)])
+      ], [2000, 1600, 1600, 1600, 1600, 1600]));
+      kids.push(caption(ST_PT_CAP + ' ' + ST_PT_TABLE_CAP2));
       stPtExtraLines(R).forEach(l=>kids.push(body([{ t:l }])));
       if(statFigs.prayer) kids.push(img('prayer', 6.4, fig5H), caption(`Figure ${fn.prayer}. Prayer asked for and received, ${stPtRangeLabel(R.from, R.to)}.`));
-      if(R.multiMonth){
-        kids.push(heading('What people asked for'));
-        kids.push(table([
-          ['Asked for','People','With notes', ...ST_PT_CATS.map(c=>'Received '+c.label.toLowerCase())].map(t=>headCell(t)),
-          ...(R.combos.length ? R.combos.map(c=>[cell(c.label, { b:true, left:true }), cell(c.people), cell(c.withNotes), ...ST_PT_CATS.map(k=>cell(c.rec[k.k]))])
-            : [[cell('No intake calls recorded for these people.', { i:true, left:true, color:ST.muted }), cell(''), cell(''), cell(''), cell(''), cell('')]])
-        ], [2800, 1100, 1300, 1500, 1500, 1500]));
-        kids.push(caption(ST_PT_COMBO_CAP));
+      kids.push(heading('Church attended'));
+      kids.push(table([ ['Church','People'].map(t=>headCell(t)), ...R.church.map(r=>[cell(r.label, { b:true, left:true }), cell(r.n)]) ], [7000, 2800]));
+      kids.push(caption(ST_PT_CH_CAP));
+      if(R.multiMonth && R.otherChurches.length){
+        kids.push(body([{ t:'Other churches named:', b:true }]));
+        R.otherChurches.forEach(o=>kids.push(body([{ t:`${o.label}: ${stPtPeople(o.n)}` }])));
       }
+      kids.push(heading('What people asked for'));
+      const ch = ['Asked for','People', ...(R.hasYtd ? ['Year to date'] : []), 'With notes', ...ST_PT_CATS.map(c=>'Received '+c.label.toLowerCase())];
+      kids.push(table([
+        ch.map(t=>headCell(t)),
+        ...(R.combos.length ? R.combos.map(c=>[cell(c.label, { b:true, left:true }), cell(c.people), ...(R.hasYtd ? [cell(c.ytd)] : []), cell(c.withNotes), ...ST_PT_CATS.map(k=>cell(c.rec[k.k]))])
+          : [[cell('No intake calls recorded for these people.', { i:true, left:true, color:ST.muted }), ...ch.slice(1).map(()=>cell(''))]])
+      ], R.hasYtd ? [2400, 1000, 1100, 1100, 1400, 1400, 1400] : [2800, 1100, 1300, 1500, 1500, 1500]));
+      kids.push(caption(ST_PT_COMBO_CAP + (R.hasYtd ? ' ' + ST_PT_MONTH_CAP : '')));
       if(leaders){
         kids.push(para([run("MINISTRY LEADER'S COPY", { b:true, size:9, color:ST.brown })], { before:12, after:2 }));
         kids.push(heading('Deliverance outcomes'));
@@ -10519,6 +10650,12 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
+    'New (Statistics > Prayer asked for and received): people by sex, people by church (each Creekside campus, campus unknown for older intake forms, another church, no church, no intake form), and how many sessions used deliverance, inner healing and physical healing prayer.',
+    'New: what people asked for now also shows for a single month, with the year to date beside each line. Longer ranges list the other churches by name.',
+    'New: an "Asked for, not received so far" column, and notes explaining physical healing and deliverance during inner healing. All of this is in the Word files too.',
+    'Fixed: editing a session no longer drops its link to the session before it, and a session booked from the Waiting List or typed without picking the name is linked to the person\'s last session. The report also links older sessions saved without one.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.2', items: [
     'Fixed: intake forms filled in before the church questions were reworded now show those two answers with their original questions ("Do you presently attend a church?" then "What church?"), so an old "Yes" no longer appears under "Which church?". Newer forms are unchanged.'
   ]},
@@ -10531,10 +10668,6 @@ const CHANGE_LOG = [
   { date: 'Dec 31, 2026', version: '2026-12-31.2', items: [
     'New (Intake Forms > Edit Questions): a "Don\'t ask this any more" tick on each question. The public form stops asking it, but answers on forms already filled in still show. Use it instead of Delete for a question people have already answered, such as the old church questions.',
     'Changed: the built-in backup copy of the intake questions (used only if the saved questions can\'t be loaded) now asks "Which church do you attend?" with the Creekside campuses, and "Which church?" for another church.'
-  ]},
-  { date: 'Dec 31, 2026', version: '2026-12-31.1', items: [
-    'New (Intake Forms > Edit Questions): questions can be used by reports, like on the intake call form. A "Reports: church attended" card picks the "Which church do you attend?" question; after Save changes it is locked (it can\'t be deleted, its answer type is fixed and its choices can\'t be changed) and required. It shows a "Used by reports" tag.',
-    'New (Statistics): until that is done, the "Prayer asked for and received" section shows a note that the intake form has no church question marked for reports yet.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10542,6 +10675,10 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 31, 2026', version: '2026-12-31.1', items: [
+    'New (Intake Forms > Edit Questions): questions can be used by reports, like on the intake call form. A "Reports: church attended" card picks the "Which church do you attend?" question; after Save changes it is locked (it can\'t be deleted, its answer type is fixed and its choices can\'t be changed) and required. It shows a "Used by reports" tag.',
+    'New (Statistics): until that is done, the "Prayer asked for and received" section shows a note that the intake form has no church question marked for reports yet.'
+  ]},
   { date: 'Dec 23, 2026', version: '2026-12-23.2', items: [
     'Fixed (Schedule & Planning): a booked session that is not on a slot (for example one added with + New Session) was always shown open and could not be closed. It now opens and closes like the other cards, and starts closed.'
   ]},
