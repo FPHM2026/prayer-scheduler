@@ -1071,6 +1071,10 @@ async function saveStepsNotesForm(){
       : "Couldn't save: " + e.message);
   }
 }
+function mainPrayerNeedLabel(sc){
+  ((sc && sc.SECTIONS) || []).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(/^\s*chief prayer need\s*$/i.test(q.label||'')) q.label = 'Main prayer need'; }));
+  return sc;
+}
 window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s || !canWriteNotes(s)) return;
@@ -1083,7 +1087,8 @@ window.openSessionNotes = function(sessionId){
   notesCtx = {
     session: s, existing,
     // An older question-form note reopens with the form it was written with.
-    schema: JSON.parse(JSON.stringify(existing.record.schema)),
+    // "Chief prayer need" shows as "Main prayer need" (2027-01-01, Andrew).
+    schema: mainPrayerNeedLabel(JSON.parse(JSON.stringify(existing.record.schema))),
     formVersion: existing ? existing.record.formVersion : notesSchemaVersion,
     answers: existing ? JSON.parse(JSON.stringify(existing.record.answers||{})) : {},
     // Questions/sections marked "first session only" show just on the

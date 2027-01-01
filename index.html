@@ -1837,7 +1837,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.6";
+const APP_VERSION = "2027-01-01.7";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -8813,6 +8813,10 @@ async function saveStepsNotesForm(){
     fail('Save failed: ' + e.message);
   }
 }
+function mainPrayerNeedLabel(sc){
+  ((sc && sc.SECTIONS) || []).forEach(sec=>(sec.questions||[]).forEach(q=>{ if(/^\s*chief prayer need\s*$/i.test(q.label||'')) q.label = 'Main prayer need'; }));
+  return sc;
+}
 window.openSessionNotes = function(sessionId){
   const s = sessions.find(x=>x.id===sessionId);
   if(!s) return;
@@ -8826,7 +8830,8 @@ window.openSessionNotes = function(sessionId){
   notesCtx = {
     session: s, existing,
     // An older question-form note reopens with the form it was written with.
-    schema: JSON.parse(JSON.stringify(existing.record.schema)),
+    // "Chief prayer need" shows as "Main prayer need" (2027-01-01, Andrew).
+    schema: mainPrayerNeedLabel(JSON.parse(JSON.stringify(existing.record.schema))),
     formVersion: existing ? existing.record.formVersion : notesSchemaVersion,
     answers: existing ? JSON.parse(JSON.stringify(existing.record.answers||{})) : {},
     // Questions/sections marked "first session only" show just on the
@@ -10593,6 +10598,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.7', items: [
+    'Changed: notes written with the old Session Notes form also say "Main prayer need" when you open them to edit.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.6', items: [
     'Changed: "Chief prayer need" is now "Main prayer need" on the Session Notes form, in the Scheduler and My FPHM. Notes saved earlier show the new name too; nothing in them changes.'
   ]},
@@ -10608,9 +10616,6 @@ const CHANGE_LOG = [
   { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
     'Changed: the New look is now the only look. The New look / Classic switch is gone from the top of the screen and from More on phones.',
     'Changed (My FPHM): prayer ministers get the New look too: plain tabs (a bar along the bottom on phones), Completed Sessions is now Schedule > Past, and Blackout Dates is called Time off.'
-  ]},
-  { date: 'Jan 1, 2027', version: '2027-01-01.2', items: [
-    'Fixed: intake forms filled in before the church questions were reworded now show those two answers with their original questions ("Do you presently attend a church?" then "What church?"), so an old "Yes" no longer appears under "Which church?". Newer forms are unchanged.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10618,6 +10623,9 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.2', items: [
+    'Fixed: intake forms filled in before the church questions were reworded now show those two answers with their original questions ("Do you presently attend a church?" then "What church?"), so an old "Yes" no longer appears under "Which church?". Newer forms are unchanged.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.1', items: [
     'Fixed: the built-in backup copy of the intake questions had the two church questions the wrong way round compared with the live form. They now match, so a form filled in from the backup stores its answers in the same place as one from the live form.'
   ]},
