@@ -1109,7 +1109,7 @@
 <body class="newlook">
 
 <div id="previewModeBanner" role="status">
-  🎬 <strong>DEMO</strong> — sample data only. Every name here is invented; nothing is saved or sent, and a reload resets it.
+  🎬 <strong>DEMO</strong> — sample data only. Every name here is invented; nothing is saved or sent, and a reload resets it. The demo pretends today is April 15, 2027. <a class="btn" href="my-fphm.html">Open the My FPHM demo &rarr;</a>
 </div>
 
 <div id="signinScreen">
@@ -2261,7 +2261,7 @@ let listIds = {};
 // same as the minister portal.
 const IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 // Lets Chrome offer "Install app" (sw.js does nothing else).
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e=>console.warn('Service worker not registered:', e.message));
+if('serviceWorker' in navigator) Promise.reject(new Error('not in the demo')).catch(e=>console.warn('Service worker not registered:', e.message));
 async function init(){
   await msalReady;
   // Finishes a redirect sign-in. Skipped inside a sign-in popup so it can't

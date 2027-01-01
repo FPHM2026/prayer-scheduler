@@ -591,12 +591,28 @@ ranges) includes the year, via the shared `fmtDate`/`fmtShort` helpers.
   saved or sent (other hosts, e.g. the WhatsApp Worker, are stubbed to a
   fake "ok", and the Open Intake Form link is disabled so nobody posts to
   the real intake Worker). **To refresh the demo after changing the app:
-  `pwsh demo/build-demo.ps1`, then commit `demo/index.html`** — the script
+  `node demo/build-demo.mjs`, then commit `demo/index.html` and
+  `demo/my-fphm.html`** — the script
   makes exactly four edits to the copy (swap MSAL tag, DEMO banner,
   disable intake link, title) and throws if the MSAL tag moves. `demo/` is
   one folder deep like `preview/`, so the `../js/` paths work unchanged.
   If a new SharePoint column/list is added to the app, add it to
-  `demo-mock.js`'s `lists` too or the demo will show it empty. The
+  `demo-mock.js`'s `lists` too or the demo will show it empty.
+  **2027-01-01 (Andrew, to test monthly summary Part 2):** the build is now
+  `node demo/build-demo.mjs` (the .ps1 just calls it) and also writes
+  `demo/my-fphm.html`, a copy of `portal/index.html` signed in as the
+  invented minister Grace Hamilton (`<script src="demo-mock.js"
+  data-as="minister">`; redirect goes to the demo Scheduler, no manifest/
+  service worker). The mock fixes the clock at **April 15, 2027**
+  (`DemoDate` replaces `window.Date`) so 2027 has Jan–Mar data; the generic
+  random Freedom Sessions are now last year, and a hand-made 2027 set
+  (`person({...})`) covers every Part 2 case: each campus, old-format
+  Yes/No church answers, another church, no church, church not answered,
+  no intake form, sex not recorded, intake linked on Session #2, a follow-up
+  without PreviousSessionId (Milo Brandt, found by name), a 2026 first
+  session (Harvey Lyle), no intake call, unsure, no notes, all three
+  deliverance outcomes. Intake call + step-by-step Session Notes schemas
+  and notes (with `received`) are seeded; My FPHM gets fake messages. The
   `demo-static` entry in `.claude/launch.json` serves the repo root on
   port 8814 for local checks.
 - **Reports: monthly Unique Recipients are a first-session cohort**

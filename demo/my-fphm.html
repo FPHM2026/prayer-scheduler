@@ -1,0 +1,3066 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My FPHM (Demo)</title>
+<!-- Installable app + push notifications (added 2026-10-21) - see sw.js
+     and the PUSH section of the script below. -->
+
+
+<meta name="theme-color" content="#aa5a3c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My FPHM">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<script src="demo-mock.js" data-as="minister"></script>
+<!-- Shared with ../index.html, ../preview/index.html and ../intake/index.html
+     - the intake question schema + rendering logic live in ONE place
+     (../js/) so editing a question never needs touching more than that
+     file. See CLAUDE.md "Intake Forms" section. -->
+<script src="../js/formConfig.js"></script>
+<script src="../js/formEngine.js"></script>
+<script src="../js/prayerSteps.js"></script>
+<style>
+  /* Same design tokens and components as the main scheduler app - this is
+     deliberately the SAME look, just fewer tabs and no admin actions on
+     sessions (a minister can view, not manage, their own schedule). */
+  :root{
+    --navy:#474747; --navy-dark:#333; --gold:#aa5a3c; --gold-dark:#8a4a30;
+    --primary:#f28a00; --primary-dark:#ce7500; --on-primary:#1a1a1a;
+    --cream:#e7e2cf; --bg:#faf8f4; --card:#fff; --border:#9d8b67;
+    --text:#565656; --muted:#636363; --muted-bar:#cdc4ac; --danger:#c0392b; --danger-bg:#fdecea;
+    --ok:#2e7d32; --ok-bg:#e9f7ec;
+    --shadow-sm:0 1px 2px rgba(35,28,20,.07),0 1px 1px rgba(35,28,20,.05);
+    --shadow-md:0 6px 18px rgba(35,28,20,.10);
+    --shadow-lg:0 18px 50px rgba(35,28,20,.22);
+    --fs-2xs:12px; --fs-xs:13px; --fs-sm:14px; --fs-base:16px;
+    --fs-md:17px; --fs-lg:19px; --fs-xl:22px; --fs-2xl:26px;
+  }
+  @media (min-width:640px){
+    :root{ --fs-2xs:12.5px; --fs-xs:13.5px; --fs-sm:15px; --fs-base:17px;
+           --fs-md:18px; --fs-lg:20px; --fs-xl:24px; --fs-2xl:30px; }
+  }
+  @media (min-width:1024px){
+    :root{ --fs-2xs:13px; --fs-xs:14px; --fs-sm:15.5px; --fs-base:18px;
+           --fs-md:19.5px; --fs-lg:22px; --fs-xl:28px; --fs-2xl:36px; }
+  }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}
+  }
+  *{box-sizing:border-box;}
+  a{color:var(--gold);}
+  a:hover{color:var(--navy);}
+  :focus-visible{outline:3px solid var(--navy);outline-offset:2px;}
+  button{font-family:inherit;}
+  button,input,select,textarea,.group,.sess-row{transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .15s ease,color .15s ease;}
+  body{margin:0;font-family:'Jost','Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:var(--fs-base);line-height:1.55;}
+
+  header{max-width:1100px;margin:0 auto;background:var(--cream);color:var(--navy);padding:10px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid rgba(0,0,0,.06);}
+  header h1,#signinScreen h1{margin:0;font-size:17px;font-family:'Playfair Display',Georgia,serif;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--gold-dark);}
+  #signinScreen h1{font-size:var(--fs-xl);letter-spacing:.03em;}
+  /* Header buttons with a caption under each - same layout as the admin
+     Scheduler's header (see its .hdr-actions comment). */
+  .hdr-actions{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto;}
+  .hdr-action{display:inline-flex;flex-direction:column;align-items:stretch;gap:4px;}
+  .hdr-caption{font-size:var(--fs-2xs);color:var(--muted);white-space:nowrap;text-align:center;min-height:1.2em;}
+  #btnSignOut{background:var(--navy);color:#fff;border-color:var(--navy);}
+  #btnSignOut:hover:not(:disabled){background:var(--navy-dark);border-color:var(--navy-dark);}
+
+  nav[aria-label="Primary"]{position:sticky;top:0;z-index:20;max-width:1100px;margin:0 auto;display:flex;gap:4px;flex-wrap:wrap;padding:6px 10px 0;background:#fff;border-bottom:1px solid var(--border);box-shadow:var(--shadow-sm);}
+  nav[aria-label="Primary"] button{flex:0 0 auto;background:var(--gold);color:#fff;border:none;border-bottom:4px solid transparent;padding:9px 13px;border-radius:6px 6px 0 0;font-weight:700;cursor:pointer;margin-bottom:4px;font-size:var(--fs-xs);min-height:40px;white-space:nowrap;}
+  nav[aria-label="Primary"] button:hover{background:var(--gold-dark);}
+  nav[aria-label="Primary"] button.active{background:var(--navy);color:#fff;border-bottom-color:var(--primary);}
+  nav[aria-label="Primary"] button.active:hover{background:var(--navy-dark);}
+  @media (min-width:1024px){
+    header{padding:16px 24px;}
+    header h1{font-size:var(--fs-xl);letter-spacing:.03em;}
+    nav[aria-label="Primary"]{padding:8px 16px 0;}
+    nav[aria-label="Primary"] button{padding:12px 18px;font-size:var(--fs-sm);min-height:44px;}
+  }
+
+  main{max-width:1100px;margin:0 auto;padding:14px 12px 50px;}
+  @media (min-width:640px){ main{padding:20px 20px 60px;} }
+  .panel{display:none;} .panel.active{display:block;}
+
+  .nav-badge{display:inline-block;min-width:20px;height:20px;line-height:20px;padding:0 4px;margin-left:8px;border-radius:10px;background:var(--primary);color:var(--on-primary);font-size:12px;font-weight:800;text-align:center;vertical-align:middle;}
+  /* Messages: one accordion card per recipient, same shell as the session
+     cards (.group / .group-row), newest message in the summary row. */
+  .group.msg .group-row{-webkit-tap-highlight-color:transparent;}
+  .group.msg .group-row:hover{background:none;}
+  .group.msg.has-foot .group-row{padding-bottom:4px;}
+  .msg-tabs{display:flex;gap:24px;margin:0 0 16px;border-bottom:1px solid var(--border);}
+  .msg-tabs button{background:none;border:none;border-bottom:3px solid transparent;padding:8px 2px;font-family:inherit;font-weight:700;font-size:var(--fs-sm);color:var(--muted);cursor:pointer;min-height:44px;}
+  .msg-tabs button.active{color:var(--navy);border-bottom-color:var(--primary);}
+  .msg-head{display:flex;align-items:flex-start;}
+  .msg-head .group-row{flex:1;min-width:0;padding-right:8px;}
+  .msg-dismiss{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:8px 8px 0 0;background:none;border:none;border-radius:22px;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .msg-dismiss:hover{color:var(--text);}
+  .msg-older{display:flex;align-items:flex-start;gap:8px;}
+  .msg-older .msg-line{flex:1;min-width:0;}
+  .msg-older .msg-dismiss{margin:-8px -8px 0 0;}
+  .msg-foot{display:flex;flex-direction:column;gap:8px;padding:8px 16px 0;}
+  .msg-foot .btn{width:100%;}
+  .msg-foot .msg-received{margin-top:0;}
+  .msg-expand-row{padding:0 18px 8px;}
+  .group.msg.has-foot .msg-foot:last-child{padding-bottom:8px;}
+  .msg-older .link-btn{font-size:var(--fs-sm);padding:8px 0;min-height:0;}
+  /* A session opened from a message briefly glows so it's easy to spot. */
+  .sess-row.flash{animation:sessFlash 2.4s ease;}
+  @keyframes sessFlash{0%,40%{background:#f3e7e0;box-shadow:0 0 0 2px var(--gold-dark) inset;}100%{background:transparent;box-shadow:none;}}
+  .msg-expand{display:inline-flex;align-items:center;gap:4px;background:none;border:none;padding:8px 0;min-height:44px;font-family:inherit;font-size:var(--fs-sm);font-weight:700;color:var(--gold-dark);cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .msg-expand svg{width:16px;height:16px;transition:transform .2s ease;}
+  .group.open .msg-expand svg{transform:rotate(180deg);}
+  .msg-expand .when-open{display:none;}
+  .group.open .msg-expand .when-open{display:inline;}
+  .group.open .msg-expand .when-closed{display:none;}
+  .msg-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;}
+  .msg-chip{display:inline-block;border-radius:12px;padding:2px 10px;font-size:var(--fs-xs);font-weight:700;white-space:nowrap;}
+  .msg-chip.booked{background:#e3f1e6;color:#2f6b3f;}
+  .msg-chip.changed{background:#fdf0dc;color:#8a5a00;}
+  .msg-chip.canceled{background:#fbe4e1;color:#a3271a;}
+  .msg-detail{font-size:var(--fs-base);color:var(--text);}
+  .msg-received{font-size:var(--fs-xs);color:var(--muted);display:block;margin-top:2px;}
+  .msg-older{padding:12px 4px;border-bottom:1px solid #f1ede4;}
+  .msg-older:last-child{border-bottom:none;}
+  .push-row[hidden],.nav-badge[hidden]{display:none;}
+  .settings-section{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px;}
+  .settings-section h2{font-family:'Playfair Display',Georgia,serif;font-size:var(--fs-lg);color:var(--text);margin:0 0 8px;}
+  .settings-section .helptext{margin:0 0 8px;}
+  .push-row{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:var(--fs-sm);}
+  .push-toggle{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;min-height:44px;}
+  .push-toggle input{position:absolute;opacity:0;width:1px;height:1px;}
+  .push-toggle .track{position:relative;width:40px;height:24px;border-radius:12px;background:#c9c1b1;transition:background .15s;flex:0 0 auto;}
+  .push-toggle .track::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:10px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s;}
+  .push-toggle input:checked + .track{background:#4a7c59;}
+  .push-toggle input:checked + .track::after{left:18px;}
+  .push-toggle input:focus-visible + .track{outline:2px solid var(--primary);outline-offset:2px;}
+  .push-toggle input:disabled + .track{opacity:.5;}
+  .toolbar{display:flex;flex-direction:column;align-items:stretch;gap:10px;margin-bottom:14px;}
+  .toolbar > *{width:100%;}
+  .search-row{margin-bottom:10px;}
+  .search-row input{width:100%;}
+  .search-wrap{position:relative;}
+  .search-wrap input{width:100%;padding-right:36px;}
+  .search-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:26px;height:26px;display:flex;align-items:center;justify-content:center;background:none;border:none;border-radius:50%;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:0;min-height:0;}
+  .search-clear:hover{background:#f1ede4;color:var(--text);}
+  .search-clear[hidden]{display:none;}
+  input,select,textarea{font-family:inherit;font-size:var(--fs-base);line-height:1.3;padding:10px 12px;border:1px solid var(--border);border-radius:6px;min-height:44px;background:#fff;color:var(--text);}
+  input:hover,select:hover,textarea:hover{border-color:var(--gold);}
+  input:focus,select:focus,textarea:focus{border-color:var(--gold);}
+  textarea{min-height:60px;}
+  button.btn{background:var(--primary);color:var(--on-primary);border:none;padding:12px 18px;border-radius:6px;font-weight:700;cursor:pointer;font-size:var(--fs-md);min-height:44px;}
+  button.btn:hover:not(:disabled){background:var(--primary-dark);box-shadow:var(--shadow-sm);}
+  button.btn.secondary{background:#fff;border:1px solid var(--navy);color:var(--navy);}
+  button.btn.secondary:hover:not(:disabled){background:#faf7f1;}
+  button.btn.danger{background:var(--danger);color:#fff;}
+  button.btn.danger:hover:not(:disabled){background:#a5311f;}
+  button.btn:disabled{opacity:.5;cursor:not-allowed;}
+  button.icon-btn{background:none;border:none;cursor:pointer;padding:8px 10px;color:var(--navy);min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border-radius:6px;}
+  button.icon-btn:hover{background:#f1ede4;color:var(--gold);}
+  button.icon-btn.danger{color:var(--danger);}
+  button.icon-btn.danger:hover{background:var(--danger-bg);color:var(--danger);}
+
+  .tag{display:inline-block;background:#f2ece1;color:var(--navy);border-radius:10px;padding:2px 9px;font-size:var(--fs-2xs);font-weight:700;margin-right:6px;}
+  .tag.completed{background:var(--ok-bg);color:var(--ok);}
+  .tag.first{background:rgba(242,138,0,.16);color:#8a4a00;}
+  .tag.scheduled{background:#eef4fb;color:#2c5f8a;}
+
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:var(--fs-sm);font-weight:700;margin-bottom:5px;}
+  .field input,.field select,.field textarea{width:100%;}
+  .field-row{display:grid;grid-template-columns:1fr;gap:10px;}
+  @media (min-width:640px){ .field-row{grid-template-columns:1fr 1fr;} }
+  .toggle-pair{display:flex;gap:8px;margin-bottom:14px;}
+  .toggle-pair button{flex:1;background:#fff;border:1px solid var(--border);color:var(--text);border-radius:6px;padding:10px;font-weight:700;font-size:var(--fs-sm);cursor:pointer;}
+  .toggle-pair button:hover{border-color:var(--gold);}
+  .toggle-pair button.active{background:#fff;border-color:var(--gold);color:var(--gold);}
+  .errbox{background:var(--danger-bg);color:var(--danger);border-radius:6px;padding:10px 12px;font-size:var(--fs-sm);margin-bottom:10px;}
+  .helptext{font-size:var(--fs-xs);color:var(--muted);}
+  /* Shown when this device's notifications were turned off without the
+     minister doing it (iPhone drops the subscription after some updates). */
+  #pushLostBanner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;background:#fdf3e7;border:1px solid #e9c9a3;border-radius:8px;padding:12px 16px;margin:0 0 16px;}
+  #pushLostBanner[hidden]{display:none;}
+  #pushLostBanner p{margin:0;flex:1 1 240px;}
+
+  .modal-bg{display:none;position:fixed;inset:0;background:rgba(35,30,24,.55);align-items:center;justify-content:center;z-index:50;padding:12px;}
+  .modal-bg.open{display:flex;}
+  .modal-x{position:absolute;top:8px;right:8px;width:36px;height:36px;background:none;border:none;font-size:26px;line-height:1;color:var(--muted);cursor:pointer;border-radius:6px;}
+  .modal-x:hover{background:#f1ede4;color:var(--navy);}
+  .link-btn{background:none;border:none;padding:8px 12px;font-family:inherit;font-size:var(--fs-md);font-weight:600;color:var(--gold-dark);text-decoration:underline;cursor:pointer;min-height:44px;}
+  .link-btn:hover{color:var(--gold);}
+  .modal{background:#fff;border-radius:10px;max-width:560px;width:100%;max-height:96vh;overflow:auto;padding:14px;box-shadow:var(--shadow-lg);}
+  .modal.small{max-width:360px;}
+  .modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:4px;position:sticky;bottom:0;background:#fff;padding:10px 0 2px;box-shadow:0 -6px 10px -6px rgba(0,0,0,.12);}
+  .modal-actions .btn{flex-shrink:0;}
+  @media (min-width:640px){ .modal{padding:22px;max-height:92vh;} .modal.small{max-width:400px;} }
+  /* Session Notes form (Lead writes notes) - same rules as the admin app. */
+  #notesBody .nt-sec{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 18px 4px;margin-top:16px;}
+  #notesBody .nt-sec:first-child{margin-top:4px;}
+  #notesBody .nt-sec h3{font-family:'Playfair Display',Georgia,serif;font-size:1.15rem;color:#8a4a30;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+  #notesBody .section-intro{background:#f0ede4;border-left:3px solid #aa5a3c;padding:10px 14px;border-radius:6px;font-size:var(--fs-sm);color:var(--muted);margin:0 0 16px;white-space:pre-wrap;}
+  #notesBody .nt-q{margin-bottom:20px;}
+  #notesBody .qlabel{display:block;font-weight:600;margin-bottom:8px;}
+  #notesBody .required-mark{color:#c0392b;margin-left:3px;}
+  #notesBody .choice-group{display:flex;flex-direction:column;gap:8px;}
+  #notesBody .choice-option{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;background:#fff;font-weight:400;}
+  #notesBody .choice-option:has(input:checked){border-color:#aa5a3c;background:#f3e7e0;}
+  #notesBody .choice-option input[type=radio],#notesBody .choice-option input[type=checkbox]{width:18px;height:18px;flex-shrink:0;}
+  #notesBody .choice-option .other-text{flex:1 1 100%;width:auto;min-width:0;}
+  #notesBody .rt-wrap{display:flex;flex-direction:column;gap:12px;}
+  #notesBody .rt-row{border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:#fdfbf7;}
+  #notesBody .rt-row-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;}
+  #notesBody .rt-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;}
+  #notesBody .rt-field .qlabel{font-size:var(--fs-sm);margin-bottom:4px;}
+  #notesBody .grid-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:8px;}
+  #notesBody .nt-grid{width:100%;border-collapse:collapse;font-size:var(--fs-sm);}
+  #notesBody .nt-grid th,#notesBody .nt-grid td{padding:10px 12px;text-align:center;border-bottom:1px solid #e8e0d3;}
+  #notesBody .nt-grid thead th{font-weight:600;color:var(--muted);background:#faf6ee;}
+  #notesBody .nt-grid tbody th{text-align:left;font-weight:600;min-width:120px;}
+  #notesBody .nt-grid tbody tr:last-child th,#notesBody .nt-grid tbody tr:last-child td{border-bottom:none;}
+  #notesBody .nt-grid input{width:20px;height:20px;cursor:pointer;}
+  #notesBody .nt-grid tr.has-rownote th,#notesBody .nt-grid tr.has-rownote td{border-bottom:none;padding-bottom:4px;}
+  #notesBody .nt-grid td.nt-rownote{padding:0 12px 16px;text-align:left;}
+  #notesBody .nt-grid td.nt-rownote textarea{width:100%;min-height:64px;}
+  #notesBody .nt-grid tbody tr:last-child td.nt-rownote{padding-bottom:12px;}
+  #notesBody input[type=text],#notesBody input[type=email],#notesBody input[type=number],#notesBody textarea,#notesBody select{width:100%;padding:11px 12px;border:1px solid var(--border);border-radius:8px;font-size:1rem;font-family:inherit;background:#fff;box-sizing:border-box;}
+  #notesBody textarea{min-height:90px;resize:vertical;}
+  #notesBody .choice-option .other-text{flex:1 1 100%;width:auto;}
+  .modal-bg.sheet{align-items:flex-end;padding:0;}
+  .modal-bg.sheet .modal{max-width:none;width:100%;max-height:90vh;border-radius:16px 16px 0 0;animation:sheetSlideUp .25s ease;}
+  /* iPhone: the text cursor didn't show in the session notes boxes (2026-11-11).
+     Give the sheet its own compositing layer (the usual iOS cure for a missing
+     caret in a scrolling, rounded panel), size it to the visible screen, keep
+     the page behind it from scrolling, and give the caret a strong colour. */
+  #notesModal .modal{max-height:90dvh;-webkit-transform:translateZ(0);transform:translateZ(0);}
+  body:has(#notesModal.open){overflow:hidden;}
+  #notesBody input,#notesBody textarea{caret-color:#aa5a3c;}
+  @keyframes sheetSlideUp{from{transform:translateY(100%);}to{transform:translateY(0);}}
+
+  /* Intake form answers - produced by FPHM.renderResponsesHtml() in
+     js/formEngine.js, shared with the main app and the public form. */
+  .ans-section{margin-bottom:20px;}
+  .ans-section h3{font-family:'Playfair Display',Georgia,serif;color:var(--gold-dark);border-bottom:1px solid var(--border);padding-bottom:6px;margin:0 0 10px;}
+  .ans-row{display:flex;flex-direction:column;margin-bottom:10px;}
+  .ans-q{font-weight:700;font-size:calc(var(--fs-xs) * var(--ans-scale,1));color:var(--muted);}
+  .ans-a{font-size:calc(var(--fs-sm) * var(--ans-scale,1));white-space:pre-wrap;}
+  /* Words staff redacted as personal info (see FPHM.renderResponsesHtml). */
+  .ans-redacted{display:inline-block;background:var(--text);color:var(--text);border-radius:2px;letter-spacing:-1px;user-select:none;}
+  /* Intake view: fills the whole viewport, header (name, text-size and Close
+     buttons) stays pinned while the answers scroll underneath. */
+  #intakeViewModal,#notesViewModal{padding:0;align-items:stretch;}
+  #intakeViewModal .modal,#notesViewModal .modal{max-width:none;width:100%;height:100%;max-height:none;border-radius:0;padding:0;display:flex;flex-direction:column;overflow:hidden;}
+  .intake-view-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--border);background:#fff;}
+  .intake-view-head h2{margin:0;font-size:var(--fs-lg);}
+  .intake-view-head .head-btns{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+  .intake-view-head button.icon-btn{font-family:inherit;font-weight:700;line-height:1;color:var(--navy);}
+  .intake-view-head .a-sm{font-size:15px;} .intake-view-head .a-lg{font-size:24px;}
+  .intake-view-scroll{flex:1;overflow-y:auto;padding:12px 16px 24px;}
+  .intake-link-row{margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;}
+  /* Recipient card buttons (2026-10-29, at the user's request): full width
+     and stacked on phones, as wide as their label from 640px up. */
+  .intake-link-row .btn{width:100%;}
+  @media (min-width:640px){
+    .intake-link-row .btn{width:auto;}
+  }
+  /* Combined session notes: each session is its own clearly separated card
+     with a bold date header on a light terracotta band; the open one gets a
+     terracotta rule under it (2026-10-29, at the user's request). */
+  .note-view{border:1px solid var(--border);border-left:4px solid var(--gold);border-radius:8px;background:#fff;padding:16px;margin-bottom:24px;box-shadow:0 1px 4px rgba(0,0,0,.06);overflow:hidden;}
+  .note-view-chip{display:inline-block;font-size:var(--fs-xs);font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--gold-dark);margin-bottom:4px;}
+  .note-view-chip.note-view-chip-call{color:var(--ok);}
+  .note-view-date{font-family:'Playfair Display',Georgia,serif;margin:0 0 4px;font-size:var(--fs-lg);color:var(--navy);line-height:1.25;}
+  .note-view-meta{margin:0 0 16px;font-size:var(--fs-sm);color:var(--muted);}
+  .note-fold{padding:0;}
+  .note-fold > summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:16px;min-height:44px;background:#f3e7e0;}
+  .note-fold > summary::-webkit-details-marker{display:none;}
+  .note-fold-text{flex:1;min-width:0;}
+  .note-fold .note-view-meta{margin:0;}
+  .note-fold-chev{display:inline-flex;color:var(--gold-dark);transition:transform .2s;}
+  .note-fold[open] > summary{border-bottom:2px solid var(--gold);}
+  .note-fold[open] .note-fold-chev{transform:rotate(180deg);}
+  .note-fold-body{padding:16px;}
+  .ans-subrow{padding:8px 0;border-bottom:1px dashed var(--border);}
+  .ans-subrow:last-child{border-bottom:0;}
+  .ans-rownote{margin-top:4px;white-space:pre-wrap;}
+  .ans-empty{color:var(--muted);margin:0;}
+  .legal-text{font-size:var(--fs-sm);color:var(--muted);background:var(--cream);padding:14px;border-radius:8px;}
+  .rich-text p{margin:0 0 1em;} .rich-text p:last-child{margin-bottom:0;}
+  .rich-text ul,.rich-text ol{margin:0 0 1em;padding-left:1.4em;}
+  /* PDF made for the iPhone/iPad Home Screen app share sheet
+     (printViaShareSheet()): same two-column layout as the print view. */
+  .pdf-render{padding:0;font-size:16px;}
+  .pdf-render .ans-section{margin-bottom:14px;}
+  .pdf-render .ans-section h3{font-size:1rem;margin:0 0 6px;padding-bottom:4px;}
+  .pdf-render .ans-row{flex-direction:row;align-items:baseline;gap:8px;margin-bottom:4px;}
+  .pdf-render .ans-q{flex:0 0 30%;max-width:30%;font-size:.78rem;}
+  .pdf-render .ans-a{flex:1 1 auto;font-size:.85rem;}
+  #intakePrintArea{display:none;}
+  @media print{
+    .no-print{display:none!important;}
+    /* Isolate #intakePrintArea for print (printIntakeView() above) -
+       everything else hidden via visibility rather than display, and
+       #intakePrintArea repositioned to the page origin, since a modal
+       (position:fixed) can't reliably print itself in place across
+       browsers. Same two-column question/answer print layout as the
+       recipient's own printout and the staff Intake Forms tab. */
+    body.printing-intake > *{visibility:hidden;}
+    body.printing-intake #intakePrintArea{visibility:visible;display:block;position:absolute;left:0;top:0;width:100%;}
+    body.printing-intake #intakePrintArea *{visibility:visible;}
+    #intakePrintArea .ans-section{margin-bottom:14px;}
+    #intakePrintArea .ans-row{flex-direction:row;align-items:baseline;gap:10px;margin-bottom:5px;break-inside:avoid;}
+    #intakePrintArea .ans-q{flex:0 0 30%;max-width:30%;font-size:.78rem;}
+    #intakePrintArea .ans-a{flex:1 1 auto;font-size:.85rem;}
+  }
+
+  #signinScreen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;background:var(--cream);}
+  #signinScreen .helptext{color:var(--navy);font-size:var(--fs-sm);max-width:360px;}
+  #appRoot{display:none;}
+
+  /* ---- Groups (Schedule, Completed, Blackout Dates) ---- */
+  .group{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:12px;box-shadow:var(--shadow-sm);overflow:hidden;}
+  .group-row{width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;background:none;border:none;cursor:pointer;text-align:left;}
+  .group-row:hover{background:#faf8f4;}
+  .group-avatar{flex-shrink:0;width:40px;height:40px;border-radius:50%;background:var(--cream);color:var(--gold);display:flex;align-items:center;justify-content:center;font-weight:700;font-family:'Playfair Display',Georgia,serif;font-size:16px;}
+  .group-main{flex:1;min-width:0;}
+  .group-name-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .group-name{font-weight:700;font-size:var(--fs-md);color:var(--text);}
+  .group-count{font-size:var(--fs-2xs);color:var(--muted);background:#f1ede4;border-radius:10px;padding:2px 8px;font-weight:700;white-space:nowrap;}
+  .group-summary{font-size:var(--fs-sm);color:var(--muted);margin-top:2px;}
+  .group-summary .next{color:var(--gold-dark);font-weight:600;}
+  .group-chevron{flex-shrink:0;color:var(--muted);transition:transform .2s ease;}
+  .group.open .group-chevron{transform:rotate(180deg);}
+  .group-body{max-height:0;overflow:hidden;transition:max-height .25s ease;}
+  .group.open .group-body{max-height:3000px;}
+  .group-body-inner{padding:0 16px 14px;border-top:1px solid var(--border);}
+
+  .group-row-wrap{display:flex;align-items:center;}
+  .group-row-toggle{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding:16px 8px 16px 18px;background:none;border:none;cursor:pointer;text-align:left;}
+  .group-row-toggle:hover{background:#faf8f4;}
+  .group-row-wrap .sess-actions{padding-right:14px;flex-shrink:0;}
+
+  .sess-row{padding:14px 4px;border-bottom:1px solid #f1ede4;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .sess-row:last-child{border-bottom:none;}
+  .sess-row>*:first-child{min-width:0;}
+  .sess-meta{color:var(--muted);font-size:var(--fs-sm);margin-top:3px;}
+  .sess-actions{display:flex;gap:2px;flex-shrink:0;}
+  .wa-note{display:inline-flex;align-items:center;gap:4px;color:var(--muted);font-size:var(--fs-sm);margin-top:4px;}
+  .wa-note.on{color:var(--ok);font-weight:600;}
+
+  .stat-line{display:flex;gap:16px;flex-wrap:wrap;padding:12px 4px;font-size:var(--fs-sm);color:var(--text);border-bottom:1px solid #f1ede4;}
+  .stat-line b{font-variant-numeric:tabular-nums;}
+
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px;align-items:stretch;}
+  .stat-grid.pairs{grid-template-columns:1fr 1fr;}
+
+  /* ---- Combo stat card: one card, two measures (rows) x three time frames
+     (columns) - YTD / Last Year / Lifetime - instead of separate tiles per
+     measure. Lifetime is deliberately absent from the trend chart below;
+     it's a single running total, not something that plots by month. ---- */
+  .stat-combo{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:var(--shadow-sm);}
+  .stat-combo-grid{display:grid;grid-template-columns:auto repeat(3,1fr);gap:0 8px;}
+  .combo-head{font-size:var(--fs-2xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:700;text-align:center;padding-bottom:8px;border-bottom:1px solid var(--border);}
+  .combo-label{font-size:var(--fs-sm);font-weight:700;color:var(--navy);display:flex;align-items:center;padding:12px 10px 4px 0;}
+  .combo-value{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:12px 4px 4px;}
+  .combo-num{font-size:24px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.1;}
+  .combo-label.row-divider,.combo-value.row-divider{border-top:1px solid #f1ede4;padding-top:14px;margin-top:8px;}
+  .combo-range{font-size:var(--fs-2xs);color:var(--muted);text-align:center;padding:4px 4px 0;}
+  .combo-split{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:var(--fs-2xs);color:var(--muted);padding:4px 4px 0;}
+  .combo-split .split-line{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}
+  .combo-split .dot{display:inline-block;width:6px;height:6px;border-radius:2px;flex-shrink:0;}
+  .stat-tile{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;}
+  .stat-label{font-size:var(--fs-2xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:700;line-height:1.3;min-height:2.6em;}
+  .stat-value{font-size:28px;line-height:1.2;font-weight:700;color:var(--text);margin-top:4px;font-variant-numeric:tabular-nums;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;}
+  .stat-delta{font-size:var(--fs-2xs);font-weight:700;padding:2px 7px;border-radius:10px;white-space:nowrap;}
+  .stat-delta.up{background:var(--ok-bg);color:var(--ok);}
+  .stat-delta.down{background:#f1ede4;color:var(--muted);}
+  .stat-sub{font-size:var(--fs-2xs);color:var(--muted);margin-top:auto;padding-top:10px;}
+  .stat-split-label{font-size:var(--fs-2xs);color:var(--muted);margin-top:8px;}
+  .stat-split-label .dot{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:middle;}
+  .split-bar{height:6px;border-radius:3px;background:#f1ede4;margin-top:6px;overflow:hidden;display:flex;}
+  .split-bar .seg{display:block;height:100%;}
+  .split-bar .seg.first{background:var(--muted-bar);}
+  .split-bar .seg.returning{background:var(--primary);}
+
+  .trend-chart{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:18px;box-shadow:var(--shadow-sm);}
+  .trend-title-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+  .trend-title{font-size:var(--fs-2xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:700;}
+  .trend-legend{display:flex;align-items:center;gap:4px;font-size:var(--fs-2xs);color:var(--muted);font-weight:600;white-space:nowrap;}
+  .trend-legend .legend-dot{width:9px;height:9px;border-radius:2px;display:inline-block;}
+  .trend-legend .legend-dot.this{background:var(--primary);}
+  .trend-legend .legend-dot.last{background:var(--muted-bar);margin-left:10px;}
+  /* Scrolls sideways on narrow screens so all 12 months stay full size. */
+  .trend-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;}
+  .trend-bars{display:flex;align-items:flex-end;gap:10px;height:104px;min-width:max-content;}
+  .trend-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+  .trend-bar-pair{display:flex;align-items:flex-end;justify-content:center;gap:3px;width:100%;flex-shrink:0;}
+  .trend-bar-current{display:flex;flex-direction:column;align-items:center;flex-shrink:0;}
+  .trend-bar-fill{width:16px;background:var(--primary);border-radius:3px 3px 2px 2px;}
+  .trend-bar-fill.last{background:var(--muted-bar);}
+  .trend-value{font-size:var(--fs-2xs);color:var(--text);font-weight:700;margin-bottom:4px;font-variant-numeric:tabular-nums;flex-shrink:0;}
+  .trend-label{font-size:var(--fs-2xs);color:var(--muted);margin-top:6px;flex-shrink:0;}
+
+  .stats-collapse{margin-bottom:6px;}
+  .stats-toggle{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;cursor:pointer;padding:8px 2px;font-weight:700;font-size:var(--fs-sm);color:var(--navy);}
+  .stats-toggle .chevron{color:var(--muted);transition:transform .2s ease;flex-shrink:0;}
+  .stats-body{overflow:hidden;transition:max-height .25s ease;}
+  .stats-body-inner{padding-top:10px;}
+  .stats-toggle .chevron{transform:rotate(180deg);}
+  .stats-body{max-height:2000px;}
+  .stats-collapse.toggled .stats-toggle .chevron{transform:none;}
+  .stats-collapse.toggled .stats-body{max-height:0;}
+  @media (max-width:640px){
+    .stats-toggle .chevron{transform:none;}
+    .stats-body{max-height:0;}
+    .stats-collapse.toggled .stats-toggle .chevron{transform:rotate(180deg);}
+    .stats-collapse.toggled .stats-body{max-height:2000px;}
+  }
+
+  /* ---- Prayer List (same look as the admin Scheduler's) ---- */
+  .pl-list{background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-sm);overflow:hidden;}
+  .pl-row{display:flex;gap:16px;align-items:flex-start;padding:16px;border-top:1px solid #f1ede4;}
+  .pl-row:first-child{border-top:none;}
+  .pl-num{flex:0 0 32px;height:32px;border-radius:50%;background:#f3e7e0;color:var(--gold-dark);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:var(--fs-sm);}
+  .pl-main{flex:1 1 auto;min-width:0;}
+  .pl-name{font-family:'Playfair Display',Georgia,serif;font-size:var(--fs-lg);font-weight:700;color:var(--navy);overflow-wrap:anywhere;margin-right:8px;}
+  .pl-meta{font-size:var(--fs-sm);color:var(--muted);margin-top:4px;overflow-wrap:anywhere;}
+  .pl-meta strong{color:var(--text);font-weight:600;}
+  @media (max-width:640px){ .pl-row{gap:8px;padding:16px 8px 16px 16px;} .pl-num{flex-basis:28px;height:28px;} }
+  .no-results{padding:32px 16px;text-align:center;color:var(--muted);font-size:var(--fs-sm);}
+
+  @media (min-width:640px){
+    .toolbar{flex-direction:row;flex-wrap:wrap;align-items:center;}
+    .toolbar > *{width:auto;}
+    .toolbar .search-wrap{flex:1 1 220px;}
+  }
+  /* Phone error toasts: see showErrorToast() */
+  #errToast{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;z-index:1000;width:520px;max-width:92vw;display:flex;align-items:flex-start;gap:8px;background:#fdecea;color:#c0392b;border:1px solid #f3c6c0;border-radius:8px;box-shadow:0 18px 50px rgba(35,28,20,.22);padding:12px 8px 12px 16px;font-size:15px;line-height:1.4;opacity:0;pointer-events:none;transform:translate(-50%,-16px);transition:opacity .2s ease,transform .2s ease;}
+  #errToast.show{opacity:1;pointer-events:auto;transform:translate(-50%,0);}
+  .err-toast-body{flex:1;padding-top:4px;}
+  .err-toast-x{background:none;border:none;color:#c0392b;font-size:24px;line-height:1;cursor:pointer;padding:0 8px;min-width:40px;min-height:32px;flex-shrink:0;}
+  /* ---- New look (2026-12-13; the only look since 2027-01-01) ---- */
+  .pnl-ic{display:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+  #nlPSub{display:none;}
+  body.newlook #nlPSub.show{display:flex;}
+  body.newlook nav[aria-label="Primary"]{gap:0;padding:2px 8px;border-bottom:1px solid #e2d9c6;}
+  body.newlook nav[aria-label="Primary"] button,body.newlook nav[aria-label="Primary"] button:hover,body.newlook nav[aria-label="Primary"] button.active,body.newlook nav[aria-label="Primary"] button.active:hover{background:none;}
+  body.newlook nav[aria-label="Primary"] button{color:var(--text);font-weight:600;font-size:15px;border-radius:0;border-bottom:3px solid transparent;margin:0;padding:12px 8px 9px;min-height:44px;}
+  body.newlook nav[aria-label="Primary"] button:hover{color:var(--gold-dark);border-bottom-color:var(--muted-bar);}
+  body.newlook nav[aria-label="Primary"] button.active{color:var(--gold-dark);font-weight:700;border-bottom-color:var(--gold);}
+  body.newlook nav[aria-label="Primary"] button[data-tab="completed"]{display:none;}
+  body.newlook #panel-schedule #range{display:none;}
+  @media (max-width:640px){
+    body.newlook nav[aria-label="Primary"]{position:fixed;top:auto;bottom:0;left:0;right:0;max-width:none;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));border-top:1px solid #e2d9c6;border-bottom:0;box-shadow:0 -2px 10px rgba(35,28,20,.08);flex-wrap:nowrap;}
+    body.newlook nav[aria-label="Primary"] button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;padding:6px 2px;min-height:52px;border-bottom:0;border-top:3px solid transparent;position:relative;white-space:normal;text-align:center;line-height:1.15;}
+    body.newlook nav[aria-label="Primary"] button[hidden],body.newlook nav[aria-label="Primary"] button[data-tab="completed"]{display:none;}
+    body.newlook nav[aria-label="Primary"] button:hover{border-bottom-color:transparent;}
+    body.newlook nav[aria-label="Primary"] button.active{border-top-color:var(--gold);}
+    body.newlook .pnl-ic{display:block;}
+    body.newlook nav[aria-label="Primary"] .nav-badge{position:absolute;top:2px;left:calc(50% + 6px);margin:0;min-width:18px;height:18px;line-height:18px;font-size:11px;}
+    body.newlook main{padding-bottom:96px;}
+  }
+  @media print{ #nlPSub{display:none!important;} }
+</style>
+</head>
+<body class="newlook">
+<div id="demoBanner" role="status" style="background:#474747;color:#fff;padding:12px 16px;font-size:.9rem;text-align:center;border-bottom:3px solid #aa5a3c;line-height:1.5">
+  🎬 <strong style="color:#f3b48f">DEMO of My FPHM</strong>, signed in as the invented minister Grace Hamilton. Every name here is invented; nothing is saved or sent, and a reload resets it. The demo pretends today is April 15, 2027.
+  <a href="index.html" style="color:#fff;font-weight:700;white-space:nowrap">Open the Scheduler demo &rarr;</a>
+</div>
+
+<div id="signinScreen">
+  <h1>My FPHM</h1>
+  <p class="helptext" id="signinMsg">Sign in with your Microsoft 365 account to see your schedule and manage your time off.</p>
+  <button class="btn" id="btnSignIn" style="margin-top:16px;">Sign in with Microsoft</button>
+</div>
+
+<div id="appRoot">
+<header>
+  <h1>My FPHM</h1>
+  <div class="hdr-actions">
+    <div class="hdr-action">
+      <button class="btn secondary" id="btnRefresh" type="button" style="padding:8px 14px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;gap:4px;" onclick="refreshPortalData()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span id="btnRefreshLabel">Refresh Data</span></button>
+      <span class="hdr-caption" id="lastRefreshed"></span>
+    </div>
+    <div class="hdr-action">
+      <button class="btn secondary" id="btnSignOut" style="padding:8px 14px;min-height:36px;">Sign Out</button>
+      <span class="hdr-caption" id="whoami"></span>
+    </div>
+  </div>
+</header>
+<nav aria-label="Primary">
+  <button data-tab="schedule" class="active" aria-current="page">Schedule</button>
+  <button data-tab="prayerlist" id="navPrayerList" hidden>Prayer List</button>
+  <button data-tab="completed">Completed Sessions</button>
+  <button data-tab="blackouts">Blackout Dates</button>
+  <button data-tab="messages" id="navMessages" hidden>Messages<span class="nav-badge" id="msgBadge" hidden></span></button>
+  <button data-tab="settings" id="navSettings" hidden>Settings</button>
+</nav>
+<main>
+  <div id="pushLostBanner" role="status" hidden>
+    <p>Phone notifications were turned off on this device. This can happen after an iPhone or app update.</p>
+    <button class="btn" type="button" onclick="restorePush()">Turn notifications back on</button>
+  </div>
+  <div id="loadError"></div>
+  <div id="notFoundMsg" style="display:none;" class="errbox">
+    We couldn't find a prayer minister profile matching your sign-in email. Ask the scheduling admin to check that your Sign-In Email is on file correctly, then try again.
+  </div>
+
+  <div id="portalContent" style="display:none;">
+    <!-- New look: Completed Sessions lives under Schedule as "Past". -->
+    <nav class="msg-tabs" id="nlPSub" aria-label="Schedule views">
+      <button type="button" data-nlp="upcoming" onclick="nlPortalSub('upcoming')">Upcoming</button>
+      <button type="button" data-nlp="past" onclick="nlPortalSub('past')">Past</button>
+    </nav>
+    <section class="panel active" id="panel-schedule">
+      <div class="toolbar">
+        <div class="search-wrap"><input id="search" placeholder="Search by recipient..." aria-label="Search your sessions by recipient"><button type="button" class="search-clear" aria-label="Clear search" hidden>&times;</button></div>
+        <select id="range" aria-label="Filter sessions by date range"><option>Upcoming</option><option>All</option><option>Past</option></select>
+      </div>
+      <p class="helptext">Grouped by recipient — soonest first.</p>
+      <div id="scheduleGroups"></div>
+      <div class="no-results" id="scheduleNoResults" hidden>No sessions match your search.</div>
+    </section>
+
+    <section class="panel" id="panel-prayerlist">
+      <p class="helptext" id="prayerListHelp" style="margin:0 0 8px;"></p>
+      <div class="search-row"><div class="search-wrap"><input id="prayerListSearch" placeholder="Search by name..." aria-label="Search the prayer list by name"><button type="button" class="search-clear" aria-label="Clear search" hidden>&times;</button></div></div>
+      <div id="prayerListBox" style="margin-top:8px;"></div>
+      <div class="no-results" id="prayerListEmpty" hidden></div>
+    </section>
+
+    <section class="panel" id="panel-completed">
+      <div class="stats-collapse" id="completedStatsCollapse">
+        <button class="stats-toggle" onclick="toggleStatsCollapse(this)" aria-expanded="true">
+          <span class="chevron"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></span>
+          <span>Stats</span>
+        </button>
+        <div class="stats-body"><div class="stats-body-inner" id="completedStats"></div></div>
+      </div>
+      <nav class="msg-tabs" aria-label="Group completed sessions">
+        <button type="button" data-completedby="recipient" class="active" aria-current="page">By recipient</button>
+        <button type="button" data-completedby="date">By date</button>
+      </nav>
+      <div class="search-row"><div class="search-wrap"><input id="completedSearch" placeholder="Search by recipient..." aria-label="Search completed sessions by recipient"><button type="button" class="search-clear" aria-label="Clear search" hidden>&times;</button></div></div>
+      <div id="completedGroups"></div>
+      <div class="no-results" id="completedNoResults" hidden>No completed sessions match your search.</div>
+    </section>
+
+    <section class="panel" id="panel-messages">
+      <nav class="msg-tabs" aria-label="Show messages">
+        <button type="button" data-msgtab="unread" class="active" aria-current="page">Unread</button>
+        <button type="button" data-msgtab="read">Read</button>
+      </nav>
+      <div class="toolbar">
+        <button class="btn secondary" type="button" id="btnMarkAllRead" onclick="markAllMessagesRead()" hidden>Mark all as read</button>
+        <button class="btn secondary" type="button" id="btnDeleteAllRead" onclick="deleteAllReadMessages()" hidden>Delete all</button>
+      </div>
+      <div id="messageList"></div>
+      <div class="no-results" id="messagesEmpty" hidden></div>
+    </section>
+
+    <section class="panel" id="panel-settings">
+      <div class="settings-section" id="pushSection" hidden>
+        <h2>Phone notifications</h2>
+        <p class="helptext">Get an alert on this phone when you're booked for a session, a session time changes, or a session is canceled. Turn it on separately on each device you use.</p>
+        <div class="push-row" id="pushRow"></div>
+        <div id="pushStatus" class="helptext" role="status"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-blackouts">
+      <div class="toolbar">
+        <button class="btn" id="btnAddBlackout">+ Request Time Off</button>
+        <select id="blackoutRange" aria-label="Filter time off by date range"><option>Upcoming</option><option>All</option><option>Past</option></select>
+      </div>
+      <p class="helptext" id="blackoutHelptext">Your upcoming time off, soonest first.</p>
+      <div id="blackoutGroups" style="margin-top:16px;"></div>
+      <div class="no-results" id="blackoutNoResults" hidden>No time off on file.</div>
+    </section>
+  </div>
+</main>
+</div>
+
+<div class="modal-bg" id="signOutModal">
+  <div class="modal small" role="dialog" aria-modal="true" aria-labelledby="signOutTitle" style="position:relative;">
+    <button type="button" class="modal-x" aria-label="Cancel" title="Cancel" onclick="document.getElementById('signOutModal').classList.remove('open')">&times;</button>
+    <h2 id="signOutTitle" style="padding-right:32px;">Sign out or switch user?</h2>
+    <p style="margin:0 0 18px;">Sign out to leave completely, or switch to sign in as a different Microsoft account.</p>
+    <div class="modal-actions" style="align-items:center;">
+      <button type="button" class="link-btn" onclick="doSignOut(true)">Switch User</button>
+      <button class="btn" onclick="doSignOut(false)">Sign Out</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg sheet" id="blackoutModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="blackoutModalTitle">
+    <h2 id="blackoutModalTitle">Request Time Off</h2>
+    <div class="toggle-pair" role="group" aria-label="Single date or date range">
+      <button type="button" id="boModeSingle" class="active" onclick="setBlackoutMode('single')">Single date</button>
+      <button type="button" id="boModeRange" onclick="setBlackoutMode('range')">Date range</button>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="boDate" id="boDateLabel">Date *</label><input type="date" id="boDate"></div>
+      <div class="field" id="boEndDateField" hidden><label for="boEndDate">End Date *</label><input type="date" id="boEndDate"></div>
+    </div>
+    <div class="field"><label for="boNotes">Notes (optional)</label><textarea id="boNotes" rows="2"></textarea></div>
+    <p class="helptext" id="blackoutModalMsg"></p>
+    <div class="modal-actions">
+      <button class="btn secondary" id="btnBlackoutCancel">Cancel</button>
+      <button class="btn" id="btnBlackoutSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="intakeViewModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="intakeViewTitle">
+    <div class="intake-view-head no-print">
+      <h2 id="intakeViewTitle">Intake form</h2>
+      <div class="head-btns">
+        <button type="button" class="icon-btn" onclick="changeIntakeTextSize(-1)" title="Smaller text" aria-label="Make text smaller"><span class="a-sm" aria-hidden="true">A</span><span aria-hidden="true">&minus;</span></button>
+        <button type="button" class="icon-btn" onclick="changeIntakeTextSize(1)" title="Larger text" aria-label="Make text larger"><span class="a-lg" aria-hidden="true">A</span><span aria-hidden="true">+</span></button>
+        <button class="btn secondary" id="btnIntakeViewPrint">Print / Save as PDF</button>
+        <button class="btn" id="btnIntakeViewClose">Close</button>
+      </div>
+    </div>
+    <div class="intake-view-scroll">
+      <p class="helptext" id="intakeViewMeta" style="margin-top:0;"></p>
+      <div id="intakeViewBody"></div>
+    </div>
+  </div>
+</div>
+<div id="intakePrintArea"></div>
+
+<div class="modal-bg" id="notesViewModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="notesViewTitle">
+    <div class="intake-view-head">
+      <h2 id="notesViewTitle">Session notes</h2>
+      <div class="head-btns">
+        <button type="button" class="icon-btn" onclick="changeIntakeTextSize(-1)" title="Smaller text" aria-label="Make text smaller"><span class="a-sm" aria-hidden="true">A</span><span aria-hidden="true">&minus;</span></button>
+        <button type="button" class="icon-btn" onclick="changeIntakeTextSize(1)" title="Larger text" aria-label="Make text larger"><span class="a-lg" aria-hidden="true">A</span><span aria-hidden="true">+</span></button>
+        <button class="btn" id="btnNotesViewClose">Close</button>
+      </div>
+    </div>
+    <div class="intake-view-scroll">
+      <p class="helptext" id="notesViewHelp" style="margin-top:0;"></p>
+      <div id="notesViewBody"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg sheet" id="notesModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="notesTitle">
+    <h2 id="notesTitle">Session notes</h2>
+    <p class="helptext" id="notesSub" style="margin:-6px 0 8px;"></p>
+    <p class="errbox" role="alert" id="notesMsg" hidden></p>
+    <div id="notesBody"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn secondary" onclick="closeSessionNotes()">Cancel</button>
+      <button type="button" class="btn" id="btnNotesSave" onclick="saveSessionNotes()">Save notes</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="confirmModal">
+  <div class="modal small" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Please confirm</h2>
+    <p id="confirmMsg" style="margin:0 0 18px;"></p>
+    <div class="modal-actions">
+      <button class="btn secondary" id="btnConfirmCancel">Cancel</button>
+      <button class="btn danger" id="btnConfirmOk">Remove</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---- Phone error toasts (same behaviour as the admin Scheduler) ----
+// On phones (640px and narrower) an error shows as a red message at the
+// top of the screen that hides itself after 3 seconds; the X closes it
+// sooner. Wider screens keep the old behaviour.
+const ERR_TOAST_MQ = window.matchMedia('(max-width:640px)');
+let errToastTimer = null;
+function isPhoneToast(){ return ERR_TOAST_MQ.matches; }
+function hideErrorToast(){
+  clearTimeout(errToastTimer); errToastTimer = null;
+  const t = document.getElementById('errToast'); if(t) t.classList.remove('show');
+}
+function showErrorToast(text){
+  clearTimeout(errToastTimer);
+  let t = document.getElementById('errToast');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'errToast'; t.setAttribute('role','alert');
+    t.innerHTML = '<div class="err-toast-body"></div><button type="button" class="err-toast-x" aria-label="Dismiss">&times;</button>';
+    t.querySelector('.err-toast-x').addEventListener('click', hideErrorToast);
+    document.body.appendChild(t);
+  }
+  t.querySelector('.err-toast-body').textContent = text;
+  t.classList.add('show');
+  errToastTimer = setTimeout(hideErrorToast, 3000);
+}
+// An error that used to be an alert(): a toast on phones, the alert elsewhere.
+function notifyError(text){ if(isPhoneToast()) showErrorToast(text); else alert(text); }
+// Puts a form error in its in-form box, or in the toast on phones.
+function showFormError(box, text){
+  if(isPhoneToast()){ if(box.tagName==='P'){ box.hidden = true; box.textContent=''; } else box.innerHTML=''; showErrorToast(text); return; }
+  if(box.tagName==='P'){ box.hidden = false; box.textContent = text; }
+  else box.innerHTML = `<span style="color:var(--danger);">${escapeHtml(text)}</span>`;
+}
+/* =========================================================================
+   CONFIG — same Azure AD app registration as the main scheduler. Delegated
+   Graph permissions only ever allow what the SIGNED-IN USER's own SharePoint
+   permissions allow, so reusing this registration is safe.
+========================================================================= */
+const MSAL_CONFIG = {
+  auth: {
+    clientId: "549f5207-d7f8-4924-9bde-30532d90c1d2",
+    authority: "https://login.microsoftonline.com/b9e447ab-c42c-4b04-92c8-d629b0ce320d",
+    redirectUri: window.location.origin + window.location.pathname
+  },
+  cache: { cacheLocation: "sessionStorage" }
+};
+const GRAPH_SCOPES = ["Sites.ReadWrite.All", "User.Read"];
+const SITE_URL = "https://creeksidechurch.sharepoint.com/sites/FreedomPrayer";
+const LIST_NAMES = { ministers: "PrayerMinisters", sessions: "PrayerSessions", blackouts: "BlackoutDates", intake: "IntakeResponses", formSchema: "IntakeFormSchema", notes: "SessionNotes", notesSchema: "SessionNotesSchema" };
+// Lists the portal can do without: missing or unreadable just hides the feature.
+const OPTIONAL_LISTS = new Set(["notes", "notesSchema"]);
+
+const msalInstance = new msal.PublicClientApplication(MSAL_CONFIG);
+const msalReady = msalInstance.initialize();
+let account = null;
+let siteId = null;
+let listIds = {};
+
+// True when opened from the Home Screen as an installed app.
+const IS_STANDALONE = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+async function init(){
+  await msalReady;
+  // Finishes a redirect sign-in (installed-app mode, see the sign-in button).
+  // Skipped inside a sign-in popup so it can't swallow the popup's response.
+  if(!window.opener) try{
+    const redirectResult = await msalInstance.handleRedirectPromise();
+    if(redirectResult && redirectResult.account) msalInstance.setActiveAccount(redirectResult.account);
+  }catch(e){ document.getElementById('signinMsg').textContent = 'Sign-in failed: ' + e.message; }
+  const accounts = msalInstance.getAllAccounts();
+  if(accounts.length > 0){
+    // Prefer the account last chosen over the first cached one (see the admin
+    // app's note - matters after "Switch User" leaves two accounts cached).
+    account = msalInstance.getActiveAccount() || accounts[0];
+    await afterSignIn();
+  }
+}
+window.doSignOut = async function(switchUser){
+  document.getElementById('signOutModal').classList.remove('open');
+  if(switchUser){
+    // Straight to Microsoft's account picker from this click, then reload as
+    // the chosen account (see the admin app's doSignOut for the reasoning).
+    try{
+      const oldAccount = account;
+      const result = await msalInstance.loginPopup({ scopes: GRAPH_SCOPES, prompt: 'select_account' });
+      // Forget the previous account before activating the new one - see the
+      // admin app's doSignOut for the redirect-loop this prevents.
+      if(oldAccount && oldAccount.homeAccountId !== result.account.homeAccountId && msalInstance.clearCache){
+        try{ await msalInstance.clearCache({ account: oldAccount }); }catch(e){ console.warn('Could not clear the previous account:', e.message); }
+      }
+      msalInstance.setActiveAccount(result.account);
+      location.reload();
+    }catch(e){
+      if(e.errorCode === 'interaction_in_progress') clearStuckMsalState();
+    }
+    return;
+  }
+  await msalInstance.logoutPopup({ account });
+  account = null;
+  clearStuckMsalState();
+  document.getElementById('appRoot').style.display = 'none';
+  document.getElementById('signinScreen').style.display = 'flex';
+  document.getElementById('signinMsg').textContent = 'Signed out.';
+};
+function clearStuckMsalState(){
+  Object.keys(sessionStorage).filter(k=>k.startsWith('msal.')).forEach(k=>sessionStorage.removeItem(k));
+}
+document.getElementById('btnSignIn').addEventListener('click', async ()=>{
+  const btn = document.getElementById('btnSignIn');
+  await msalReady;
+  btn.disabled = true;
+  btn.textContent = 'Signing in…';
+  try{
+    if(IS_STANDALONE){ await msalInstance.loginRedirect({ scopes: GRAPH_SCOPES }); return; }
+    const result = await msalInstance.loginPopup({ scopes: GRAPH_SCOPES });
+    account = result.account;
+    msalInstance.setActiveAccount(account);
+    await afterSignIn();
+  }catch(e){
+    if(e.errorCode === 'interaction_in_progress'){
+      clearStuckMsalState();
+      document.getElementById('signinMsg').textContent = 'Cleared a stuck sign-in state — please click Sign In again.';
+      return;
+    }
+    document.getElementById('signinMsg').textContent = 'Sign-in failed: ' + e.message;
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'Sign in with Microsoft';
+  }
+});
+async function getToken(){
+  const req = { scopes: GRAPH_SCOPES, account };
+  try{ return (await msalInstance.acquireTokenSilent(req)).accessToken; }
+  catch(e){
+    // Popups are unreliable inside an installed Home Screen app (iOS
+    // especially), so sign in by redirect there instead.
+    if(IS_STANDALONE){ await msalInstance.acquireTokenRedirect(req); return new Promise(()=>{}); }
+    return (await msalInstance.acquireTokenPopup(req)).accessToken;
+  }
+}
+async function afterSignIn(){
+  try{
+    await resolveSiteAndLists();
+    // An admin signing into the PORTAL by mistake (or just navigating here
+    // directly) shouldn't land in a view with nothing for them - mirrors
+    // the Scheduler's own reverse check (its afterSignIn() redirects a
+    // minister's sign-in here). Redirect before ever showing the portal UI
+    // if their sign-in email does NOT match a minister on file.
+    const rawMin = await listItems('ministers');
+    const myEmail = (account.username||'').trim().toLowerCase();
+    const isMinister = rawMin.some(m => (m.SignInEmail||'').trim().toLowerCase() === myEmail);
+    if(!isMinister){
+      // Loop guard: if we already bounced to the Scheduler moments ago and
+      // it sent us straight back, stop instead of ping-ponging forever
+      // (happened 2026-09-30 when a stale Scheduler picked the old account).
+      const lastBounce = parseInt(sessionStorage.getItem('fphm_to_scheduler')||'0', 10);
+      if(Date.now() - lastBounce < 20000){
+        document.getElementById('signinScreen').style.display = 'flex';
+        document.getElementById('signinMsg').textContent = `You're signed in as ${account.username}, which isn't on the minister roster, and the Scheduler sent you back here. Sign in with your admin or minister account instead.`;
+        sessionStorage.removeItem('fphm_to_scheduler');
+        account = null;
+        clearStuckMsalState();   // forget the cached sign-in so Sign In starts clean
+        return;
+      }
+      sessionStorage.setItem('fphm_to_scheduler', String(Date.now()));
+      document.getElementById('signinMsg').textContent = "You're not signed in as a Prayer Minister — redirecting to the Scheduler…";
+      window.location.href = 'index.html';
+      return;
+    }
+  }catch(e){
+    document.getElementById('loadError').innerHTML = `<div class="errbox" role="alert">Could not load your schedule: ${e.message}. If this keeps happening, check with the scheduling admin that your account has been added to the Ministers group in SharePoint.</div>`;
+    return;
+  }
+  document.getElementById('signinScreen').style.display = 'none';
+  document.getElementById('appRoot').style.display = 'block';
+  document.getElementById('whoami').textContent = 'Signed in as ' + (account.name || account.username);
+  // Microsoft has no single "sign out or switch user" prompt, so the button
+  // opens this app's own two-choice dialog; see doSignOut().
+  document.getElementById('btnSignOut').onclick = ()=>{ document.getElementById('signOutModal').classList.add('open'); };
+  try{
+    await loadAll();
+    wireApp();
+    initPush();
+    initMessages();
+  }catch(e){
+    document.getElementById('loadError').innerHTML = `<div class="errbox" role="alert">Could not load your schedule: ${e.message}. If this keeps happening, check with the scheduling admin that your account has been added to the Ministers group in SharePoint.</div>`;
+  }
+}
+
+async function graphFetch(path, options={}){
+  const token = await getToken();
+  const res = await fetch('https://graph.microsoft.com/v1.0' + path, {
+    ...options,
+    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json', ...(options.headers||{}) }
+  });
+  if(!res.ok){
+    const text = await res.text();
+    throw new Error(`Graph ${options.method||'GET'} ${path} failed (${res.status}): ${text.slice(0,300)}`);
+  }
+  if(res.status === 204) return null;
+  return res.json();
+}
+async function resolveSiteAndLists(){
+  const siteUrl = new URL(SITE_URL);
+  const site = await graphFetch(`/sites/${siteUrl.hostname}:${siteUrl.pathname}`);
+  siteId = site.id;
+  const listsResp = await graphFetch(`/sites/${siteId}/lists?$select=id,displayName`);
+  for(const key of Object.keys(LIST_NAMES)){
+    const match = listsResp.value.find(l => l.displayName === LIST_NAMES[key]);
+    if(!match){
+      if(OPTIONAL_LISTS.has(key)){ delete listIds[key]; continue; }
+      throw new Error(`List "${LIST_NAMES[key]}" not found or not accessible.`);
+    }
+    listIds[key] = match.id;
+  }
+}
+async function listItems(key){
+  const resp = await graphFetch(`/sites/${siteId}/lists/${listIds[key]}/items?$expand=fields&$top=999`);
+  return resp.value.map(i => ({ ...i.fields, id: parseInt(i.id, 10), _created: i.createdDateTime,
+    _createdByEmail: ((i.createdBy && i.createdBy.user && i.createdBy.user.email) || '').trim().toLowerCase() }));
+}
+async function createItem(key, fields){
+  return graphFetch(`/sites/${siteId}/lists/${listIds[key]}/items`, { method:'POST', body: JSON.stringify({ fields }) });
+}
+async function updateItem(key, itemId, fields){
+  return graphFetch(`/sites/${siteId}/lists/${listIds[key]}/items/${itemId}/fields`, { method:'PATCH', body: JSON.stringify(fields) });
+}
+async function deleteItem(key, itemId){
+  return graphFetch(`/sites/${siteId}/lists/${listIds[key]}/items/${itemId}`, { method:'DELETE' });
+}
+
+/* =========================================================================
+   DATA
+========================================================================= */
+let ministers=[], sessions=[], blackouts=[], intakeResponses=[], sessionNotes=[], callNotes=[], me=null;
+let sessionNumberMap = new Map();
+
+async function loadAll(){
+  const [rawMin, rawSess, rawBlack, rawIntake, rawSchema] = await Promise.all([listItems('ministers'), listItems('sessions'), listItems('blackouts'), listItems('intake'), listItems('formSchema')]);
+  ministers = rawMin.map(m => ({ id: m.id, name: m.Title, signInEmail: m.SignInEmail||'', status: m.Status||'Active', prayerListAccess: m.PrayerListAccess===true }));
+  // Live-editable question schema (see the "Edit Intake Questions" tab in
+  // the main app's CLAUDE.md "Intake Forms" section) - overrides the
+  // hardcoded default from js/formConfig.js so a minister viewing an
+  // intake form sees current question wording, not stale labels.
+  const schemaItem = rawSchema[0];
+  if(schemaItem){
+    try{ FPHM.applyLiveSchema(schemaItem.SchemaJSON); }
+    catch(e){ console.warn('Stored intake schema is not valid JSON:', e.message); }
+  }
+  // ResponsesJSON parsed once here, same as the main app - see its
+  // CLAUDE.md "Intake Forms" section for the shared schema/rendering.
+  intakeResponses = rawIntake.map(i => {
+    let responses = {};
+    try { responses = JSON.parse(i.ResponsesJSON || '{}'); } catch(e) {}
+    return {
+      id: i.id, recipName: i.RecipientName||'', recipEmail: i.RecipientEmail||'',
+      status: i.Status||'InProgress', submittedAt: i.SubmittedAt||null, created: i._created||null,
+      signatureDataUrl: i.SignatureDataUrl||'', responses
+    };
+  });
+  sessions = rawSess.map(s => {
+    const stripHtml = v => String(v||'').replace(/<[^>]*>/g, '');
+    const allIds = stripHtml(s.AssignedMinisterIDs).split(',').map(x=>x.trim()).filter(Boolean);
+    const leadIds = new Set(stripHtml(s.LeadMinisterIDs).split(',').map(x=>x.trim()).filter(Boolean));
+    // Which assigned ministers have confirmed or declined they're actually
+    // coming - mutually exclusive, both only ever written by
+    // setMyAttendance() below, each a minister's own id only.
+    const confirmedIds = new Set(stripHtml(s.ConfirmedMinisterIDs).split(',').map(x=>x.trim()).filter(Boolean));
+    const declinedIds = new Set(stripHtml(s.DeclinedMinisterIDs).split(',').map(x=>x.trim()).filter(Boolean));
+    return {
+      id: s.id, recipName: s.RecipientName||'',
+      date: (s.SessionDate||'').split('T')[0], time: toHM(s.SessionDate), endTime: toHM(s.SessionEndDate),
+      location: s.LocationName||'', notes: s.Notes||'', status: s.Status||'Scheduled',
+      apptType: s.ApptType||'First',
+      waCreated: !!s.WaCreated, waLink: s.WaLink||'',
+      added: (s._created||'').split('T')[0],
+      ministers: allIds.map(id=>({ id: parseInt(id,10), role: leadIds.has(id) ? 'Lead' : 'Support', confirmed: confirmedIds.has(id), declined: declinedIds.has(id) })).filter(m=>!isNaN(m.id)),
+      // Staff-confirmed intake form link (see preview/index.html's "Intake
+      // form linking" section) - findMyIntakeForRecipient() below prefers
+      // this over its own name match when it's set.
+      intakeResponseId: (s.IntakeResponseId!=null && s.IntakeResponseId!=='') ? parseInt(s.IntakeResponseId,10) : null,
+      // Admin marked this person Private: keep them off the Prayer List.
+      plPrivate: s.PrayerListPrivate===true
+    };
+  });
+  { const all = await loadSessionNotes();
+    // Intake call notes (2026-11-23) live in the same list; kept apart so they
+    // never count as a session's own notes.
+    callNotes = all.filter(n=>n.record.type==='FPHMIntakeCallNotes');
+    sessionNotes = all.filter(n=>n.record.type!=='FPHMIntakeCallNotes'); }
+  blackouts = rawBlack.map(b => ({ id: b.id, ministerName: b.Title, date: (b.BlackoutDate||'').split('T')[0], endDate: b.EndDate ? b.EndDate.split('T')[0] : null, notes: b.Notes||'', createdByEmail: b._createdByEmail||'' }));
+
+  const myEmail = (account.username||'').trim().toLowerCase();
+  me = ministers.find(m => m.signInEmail.trim().toLowerCase() === myEmail) || null;
+
+  document.getElementById('notFoundMsg').style.display = me ? 'none' : 'block';
+  document.getElementById('portalContent').style.display = me ? 'block' : 'none';
+  if(me){
+    computeSessionNumbers();
+    renderSchedule();
+    renderCompleted();
+    renderBlackouts();
+    renderPrayerList();
+    if(messagesReady) renderMessages();
+  }
+  $('#lastRefreshed').textContent = 'Data as of ' + fmtTime(new Date());
+}
+// Session Notes (written in the admin Scheduler, one self-contained JSON
+// record per session - see preview/index.html's SESSION NOTES section).
+// Optional: if the SessionNotes list is missing or this minister can't read
+// it, the portal just shows no notes.
+async function loadSessionNotes(){
+  notesSchema = null; notesSchemaVersion = 0;
+  if(listIds.notes && listIds.notesSchema){
+    // The current notes form, so a Lead can write a new note (2026-11-10).
+    // Unreadable or missing just leaves notesSchema null, which hides the
+    // Write button; reading notes still works.
+    try{
+      // The admin app keeps the intake call form as a second item titled "intakecall".
+      const ns = (await listItems('notesSchema')).find(x=>String(x.Title||'').trim().toLowerCase()!=='intakecall');
+      if(ns){
+        const parsed = JSON.parse(ns.SchemaJSON||'');
+        if(parsed && Array.isArray(parsed.SECTIONS)){ notesSchema = parsed; notesSchemaVersion = ns.SchemaVersion || 0; }
+      }
+    }catch(e){ console.warn('Could not load the session notes form:', e.message); }
+  }
+  if(!listIds.notes) return [];
+  try{
+    const raw = await listItems('notes');
+    return raw.map(n=>{
+      let rec = null;
+      try{ rec = JSON.parse(n.NotesJSON||''); }catch(e){}
+      const sid = rec && rec.session && rec.session.id!=null ? parseInt(rec.session.id,10) : parseInt(n.SessionId,10);
+      return rec && !isNaN(sid) ? { id: n.id, sessionId: sid, record: rec } : null;
+    }).filter(Boolean);
+  }catch(e){
+    console.warn('Could not load session notes:', e.message);
+    return [];
+  }
+}
+
+/* =========================================================================
+   WRITE SESSION NOTES (added 2026-11-10, at the user's request): the
+   session's Lead can write or edit that one session's notes here, same
+   form and same saved record as the admin Scheduler's Session Notes (see
+   preview/index.html's SESSION NOTES section). Each session has its own
+   note (SessionNotes.SessionId), so a follow-up gets its own. The form
+   code below is a copy of the admin app's; keep the two in step.
+   Needs Read on SessionNotesSchema and Contribute on SessionNotes for the
+   Prayer Ministers group in SharePoint. Lead-only is a client-side check,
+   same as everything else ministers can see here (gotcha #11).
+========================================================================= */
+let notesSchema = null, notesSchemaVersion = 0;
+const GRID_TYPES = ['choicegrid','checkboxgrid'];
+const TABLE_TYPE = 'rowtable';
+function gridRowNotesOn(q){ return q.rowNotes===undefined ? !!q.rowsFrom : !!q.rowNotes; }
+function sessionNotesFor(sessionId){ return sessionNotes.find(n=>n.sessionId===sessionId) || null; }
+function amLeadOf(s){ return !!(me && s.ministers.some(m=>m.id===me.id && m.role==='Lead')); }
+function canWriteNotes(s){
+  return !!(notesSchema && listIds.notes && s && s.apptType!=='Drop-in' && s.apptType!=='Training' && s.apptType!=='Journey' && amLeadOf(s));
+}
+function writeNotesButtonHtml(s){
+  if(!canWriteNotes(s)) return '';
+  const has = !!sessionNotesFor(s.id);
+  return `<button type="button" class="btn${has?' secondary':''}" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;width:100%;" onclick="openSessionNotes(${s.id})" aria-label="${has?'Edit':'Write'} session notes for ${escapeHtml(s.recipName)}, ${escapeHtml(fmtShort(s.date))}">${ICONS.pencil} ${has?'Edit session notes ✓':'Write session notes'}</button>`;
+}
+let notesCtx = null; // { session, schema, answers, existing, formVersion }
+// Session Notes form with the prototype's structure and logic (2026-12-09.5,
+// Andrew: replace the form, don't open a separate screen). js/prayerSteps.js
+// fills #notesBody with Chief prayer need + steps; the form keeps its own
+// title, Cancel and Save. Saves the same SessionNotes record as before.
+function openStepsNotesForm(s, existing){
+  const rec = existing ? existing.record : null;
+  notesCtx = { session: s, existing, stepsForm: true, schema: null,
+    formVersion: rec ? rec.formVersion : notesSchemaVersion, answers: {}, firstSession: sessionNumberOf(s)===1 };
+  $('#notesSub').textContent = `${s.recipName} · Session #${sessionNumberOf(s)} · ${fmtShort(s.date)}`;
+  $('#notesMsg').hidden = true;
+  FPHMSteps.mountForm($('#notesBody'), { types: FPHMSteps.typesOf(rec ? rec.schema : notesSchema), record: rec });
+  $('#notesModal').classList.add('open');
+  $('#notesModal .modal').scrollTop = 0;
+}
+async function saveStepsNotesForm(){
+  const msg = $('#notesMsg');
+  const fail = text => { showFormError(msg, text); if(!isPhoneToast()) $('#notesModal .modal').scrollTop = 0; };
+  const v = FPHMSteps.formValue();
+  if(!v || v.error){ fail(v ? v.error : 'Nothing to save.'); return; }
+  const c = notesCtx, s = c.session;
+  Object.assign(c, { schema: v.schema, answers: { need: v.need, steps: v.steps }, steps: v.steps });
+  const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord(c.answers)) };
+  try{
+    if(c.existing) await updateItem('notes', c.existing.id, fields);
+    else await createItem('notes', fields);
+    closeSessionNotes();
+    await loadAll();
+  }catch(e){
+    fail(/\(403\)/.test(e.message)
+      ? "Couldn't save: your account doesn't have permission to save session notes yet. Ask an admin to give the Prayer Ministers group Contribute access to the SessionNotes list."
+      : "Couldn't save: " + e.message);
+  }
+}
+window.openSessionNotes = function(sessionId){
+  const s = sessions.find(x=>x.id===sessionId);
+  if(!s || !canWriteNotes(s)) return;
+  const existing = sessionNotesFor(sessionId);
+  // Step-by-step notes (the prototype's structure) for every new note;
+  // older question-form notes keep the form below.
+  if(window.FPHMSteps && FPHMSteps.mountForm && (!existing || FPHMSteps.isStepsRecord(existing.record))){
+    openStepsNotesForm(s, existing);
+    return;
+  }
+  notesCtx = {
+    session: s, existing,
+    // An existing note reopens with the form it was written with.
+    schema: JSON.parse(JSON.stringify(existing ? existing.record.schema : notesSchema)),
+    formVersion: existing ? existing.record.formVersion : notesSchemaVersion,
+    answers: existing ? JSON.parse(JSON.stringify(existing.record.answers||{})) : {},
+    // Questions/sections marked "first session only" show just on the
+    // recipient's Session #1 (2026-11-23, Peter's request).
+    firstSession: sessionNumberOf(s)===1
+  };
+  $('#notesSub').textContent = `${s.recipName} · Session #${sessionNumberOf(s)} · ${fmtShort(s.date)}`;
+  $('#notesMsg').hidden = true;
+  renderNotesForm();
+  $('#notesModal').classList.add('open');
+  $('#notesModal .modal').scrollTop = 0;
+};
+function renderNotesForm(){
+  if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm();
+  const c = notesCtx;
+  const sections = c.schema.SECTIONS||[];
+  if(!sections.length || !sections.some(s=>(s.questions||[]).length)){
+    $('#notesBody').innerHTML = '<p class="helptext">This form has no questions yet. Ask an admin to add some.</p>';
+    return;
+  }
+  $('#notesBody').innerHTML = sections.map((sec,si)=>`
+    <div class="nt-sec" data-si="${si}">
+      <h3>${escapeHtml(sec.title||'')}</h3>
+      ${sec.intro ? `<div class="section-intro">${escapeHtml(sec.intro)}</div>` : ''}
+      ${(sec.questions||[]).map((q,qi)=>notesQuestionHtml(q,si,qi)).join('')}
+    </div>`).join('');
+  mountNotesSteps();
+  notesApplyVisibility();
+}
+// Prayer steps question(s): one js/prayerSteps.js instance each (copy of
+// the admin app's). The instance edits notesCtx.answers[qid] in place.
+function mountNotesSteps(){
+  notesCtx.stepsInst = [];
+  if(!window.FPHMSteps) return;
+  const types = FPHMSteps.typesOf(notesCtx.schema);
+  document.querySelectorAll('#notesBody .nt-steps').forEach(el=>{
+    const qid = el.dataset.qid;
+    if(!Array.isArray(notesCtx.answers[qid])) notesCtx.answers[qid] = [];
+    notesCtx.stepsInst.push(FPHMSteps.mount(el, { types, steps: notesCtx.answers[qid], confirm: askConfirm }));
+  });
+}
+// Same rules as FPHM.evalCond, except that "equals"/"notEquals" against a
+// checkbox answer (an array) mean "includes" / "does not include" - a
+// checkbox answer can never be strictly equal to a single choice, so a
+// condition set up that way would otherwise never show anything.
+function notesEvalCond(cond, answers){
+  if(cond && Array.isArray(answers[cond.id])){
+    const arr = answers[cond.id];
+    if(cond.equals!==undefined) return arr.includes(cond.equals);
+    if(cond.notEquals!==undefined) return !arr.includes(cond.notEquals);
+  }
+  return FPHM.evalCond(cond, answers);
+}
+// A grid's rows: its own list, or - when rowsFrom is set - the rows of an
+// earlier grid answered with the chosen value (e.g. only the "Yes" rows).
+function notesRowsOf(q){
+  if(!q.rowsFrom || !q.rowsFrom.id) return q.rows||[];
+  let src = null;
+  notesCtx.schema.SECTIONS.forEach(s=>(s.questions||[]).forEach(x=>{ if(x.id===q.rowsFrom.id) src = x; }));
+  if(!src) return [];
+  const ans = notesCtx.answers[src.id];
+  if(!ans || typeof ans!=='object' || Array.isArray(ans)) return [];
+  const want = q.rowsFrom.value;
+  return notesRowsOf(src).filter(r => src.type==='choicegrid' ? ans[r]===want : (Array.isArray(ans[r]) && ans[r].includes(want)));
+}
+// ---- Add-rows table (rowtable): answer = array of { columnId: value } ----
+// A Yes/No column with a text box shows it for the configured answer:
+// "Yes" (the default), "No", or "any" (either answer).
+function tableTextShown(c, val){
+  if(c.type!=='yesnotext' || (val!=='Yes' && val!=='No')) return false;
+  const when = c.textWhen || 'Yes';
+  return when==='any' || when===val;
+}
+function notesTableRows(q){
+  const v = notesCtx.answers[q.id];
+  return Array.isArray(v) && v.length ? v : [{}];
+}
+function notesTableHtml(q, si, qi){
+  const cols = q.tableColumns || [];
+  const rows = notesTableRows(q);
+  const yn = (ri, c, val) => ['Yes','No'].map(o=>`<label class="choice-option" style="padding:8px 12px;"><input type="radio" name="tb_${si}_${qi}_${ri}_${c.id}" ${val===o?'checked':''} onchange="notesTableSet(${si},${qi},${ri},'${escapeHtml(c.id)}','${o}',true)"> <span>${o}</span></label>`).join('');
+  return `<div class="rt-wrap">${rows.map((row,ri)=>`<div class="rt-row">
+      <div class="rt-row-head"><strong>Row ${ri+1}</strong>
+        <button type="button" class="btn secondary" style="width:auto;padding:6px 12px;" onclick="notesTableDel(${si},${qi},${ri})">Remove row</button></div>
+      <div class="rt-fields">${cols.map(c=>{
+        const val = row[c.id];
+        let ctl;
+        if(c.type==='number') ctl = `<input type="number" inputmode="decimal" value="${escapeHtml(val===undefined?'':val)}" oninput="notesTableSet(${si},${qi},${ri},'${escapeHtml(c.id)}',this.value,false)">`;
+        else if(c.type==='yesno' || c.type==='yesnotext') ctl = `<div class="choice-group" style="flex-direction:row;flex-wrap:wrap;">${yn(ri, c, val)}</div>`
+          + (tableTextShown(c, val) ? `<textarea rows="2" style="margin-top:8px;" placeholder="${escapeHtml(c.textLabel||'Details')}" aria-label="${escapeHtml(c.label)}: ${escapeHtml(c.textLabel||'Details')}" oninput="notesTableSet(${si},${qi},${ri},'${escapeHtml(c.id)}__text',this.value,false)">${escapeHtml(row[c.id+'__text']||'')}</textarea>` : '');
+        else ctl = `<input type="text" value="${escapeHtml(val===undefined?'':val)}" oninput="notesTableSet(${si},${qi},${ri},'${escapeHtml(c.id)}',this.value,false)">`;
+        return `<div class="rt-field" data-col="${escapeHtml(c.id)}"><label class="qlabel">${escapeHtml(c.label)}</label>${ctl}</div>`;
+      }).join('')}</div>
+    </div>`).join('')}
+    <button type="button" class="btn secondary" onclick="notesTableAdd(${si},${qi})">+ Add row</button></div>`;
+}
+function notesTableRerender(si, qi){
+  const q = notesQ(si, qi);
+  const el = $(`#notesBody .nt-q[data-si="${si}"][data-qi="${qi}"]`);
+  if(el) el.outerHTML = notesQuestionHtml(q, si, qi);
+  notesApplyVisibility();
+}
+window.notesTableAdd = function(si, qi){
+  const q = notesQ(si, qi);
+  const rows = notesTableRows(q).slice();
+  rows.push({});
+  notesCtx.answers[q.id] = rows;
+  notesTableRerender(si, qi);
+};
+window.notesTableDel = function(si, qi, ri){
+  const q = notesQ(si, qi);
+  const rows = notesTableRows(q).slice();
+  rows.splice(ri, 1);
+  notesCtx.answers[q.id] = rows.length ? rows : [{}];
+  notesTableRerender(si, qi);
+};
+window.notesTableSet = function(si, qi, ri, colId, value, rerender){
+  const q = notesQ(si, qi);
+  const rows = notesTableRows(q).slice();
+  rows[ri] = Object.assign({}, rows[ri] || {});
+  const col = (q.tableColumns||[]).find(c=>c.id===colId);
+  rows[ri][colId] = (col && col.type==='number') ? (value==='' ? '' : Number(value)) : value;
+  notesCtx.answers[q.id] = rows;
+  if(rerender) notesTableRerender(si, qi);
+};
+function notesQuestionHtml(q, si, qi){
+  const id = `nq_${si}_${qi}`;
+  const v = notesCtx.answers[q.id];
+  const isChoice = ['radio','checkboxes'].includes(q.type);
+  const label = `<label class="qlabel"${isChoice?'':` for="${id}"`}>${escapeHtml(q.label||'')}${q.required?'<span class="required-mark">*</span>':''}</label>`;
+  const esc = o => JSON.stringify(o).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+  let input = '';
+  if(q.type==='steps'){
+    // Step-by-step prayer notes: js/prayerSteps.js mounts here (mountNotesSteps).
+    if(!Array.isArray(v)) notesCtx.answers[q.id] = [];
+    input = `<div class="nt-steps" data-qid="${escapeHtml(q.id)}"></div>`;
+  } else if(q.type==='toggle'){
+    // Yes/No toggle (2026-11-23): an on/off switch, saved as "Yes" or "No";
+    // starts off, so an untouched toggle saves "No".
+    if(v!=='Yes' && v!=='No') notesCtx.answers[q.id] = 'No';
+    const on = notesCtx.answers[q.id]==='Yes';
+    input = `<div><label class="push-toggle nt-toggle"><input id="${id}" type="checkbox" role="switch" ${on?'checked':''} onchange="notesSet(${si},${qi},this.checked?'Yes':'No');this.parentNode.querySelector('.nt-toggle-text').textContent=this.checked?'Yes':'No'"><span class="track" aria-hidden="true"></span><span class="nt-toggle-text">${on?'Yes':'No'}</span></label></div>`;
+  } else if(q.type==='textarea'){
+    input = `<textarea id="${id}" rows="4" oninput="notesSet(${si},${qi},this.value)">${escapeHtml(v||'')}</textarea>`;
+  } else if(q.type==='select'){
+    input = `<select id="${id}" onchange="notesSet(${si},${qi},this.value)"><option value="">— Select —</option>${(q.options||[]).map(o=>`<option value="${escapeHtml(o)}"${v===o?' selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+  } else if(q.type==='radio'){
+    input = `<div class="choice-group">${(q.options||[]).map(o=>`<label class="choice-option"><input type="radio" name="${id}" ${v===o?'checked':''} onchange="notesSet(${si},${qi},${esc(o)})"> <span>${escapeHtml(o)}</span></label>`).join('')}</div>`
+      + (q.textBox ? `<div class="nt-radio-text" data-si="${si}" data-qi="${qi}" hidden style="margin-top:12px;"><label class="qlabel">${escapeHtml(q.textBox.label||'Please explain')}</label><textarea rows="3" oninput="notesSetRadioText(${si},${qi},this.value)">${escapeHtml(notesCtx.answers[q.id+'__text']||'')}</textarea></div>` : '');
+  } else if(q.type==='checkboxes'){
+    const arr = Array.isArray(v) ? v : [];
+    const other = arr.find(x=>String(x).startsWith('__other__:'));
+    input = `<div class="choice-group">${(q.options||[]).map((o,oi)=>`<label class="choice-option"><input type="checkbox" ${arr.includes(o)?'checked':''} onchange="notesToggle(${si},${qi},${oi},this.checked)"> <span>${escapeHtml(o)}</span></label>`).join('')}`
+      + (q.otherOption ? `<label class="choice-option"><input type="checkbox" ${other!==undefined?'checked':''} onchange="notesOtherToggle(${si},${qi},this.checked,this)"> <span>Other:</span>
+          <input type="text" class="other-text" value="${escapeHtml(other?String(other).slice(10):'')}" oninput="notesOtherText(${si},${qi},this.value)"></label>` : '')
+      + `</div>`;
+  } else if(q.type===TABLE_TYPE){
+    input = notesTableHtml(q, si, qi);
+  } else if(GRID_TYPES.includes(q.type)){
+    const rows = notesRowsOf(q), cols = q.columns||[];
+    const ans = (v && typeof v==='object' && !Array.isArray(v)) ? v : {};
+    // A multiple choice grid with a single column (e.g. only "Yes") is a
+    // tick box per row: unticked means no answer, i.e. "No" (2026-11-23).
+    const isRadio = q.type==='choicegrid' && cols.length!==1;
+    // "A notes box under each row" (added 2026-10-30): its own text per row,
+    // saved as answers[id+'__rownotes'] = { rowLabel: text }.
+    const rn = notesCtx.answers[q.id+'__rownotes'] || {};
+    input = `<div class="grid-wrap"><table class="nt-grid"><thead><tr><th></th>${cols.map(c=>`<th>${escapeHtml(c)}</th>`).join('')}</tr></thead><tbody>${rows.map((r,ri)=>`<tr${gridRowNotesOn(q)?' class="has-rownote"':''}><th scope="row">${escapeHtml(r)}</th>${cols.map((c,ci)=>{
+      const on = isRadio ? ans[r]===c : (Array.isArray(ans[r]) && ans[r].includes(c));
+      return `<td><input type="${isRadio?'radio':'checkbox'}" name="${id}_${ri}" ${on?'checked':''} aria-label="${escapeHtml(r)}: ${escapeHtml(c)}" onchange="notesGridSet(${si},${qi},${ri},${ci},this.checked)"></td>`;
+    }).join('')}</tr>${gridRowNotesOn(q) ? `<tr><td class="nt-rownote" colspan="${cols.length+1}"><textarea rows="2" placeholder="Notes on ${escapeHtml(r)}" aria-label="Notes on ${escapeHtml(r)}" oninput="notesSetRowNote(${si},${qi},${ri},this.value)">${escapeHtml(rn[r]||'')}</textarea></td></tr>` : ''}`).join('')}</tbody></table></div>`
+      + (q.withNotes ? `<label class="qlabel" style="margin-top:14px;">${escapeHtml(q.notesLabel||'Notes')}</label><textarea rows="3" oninput="notesSetGridNotes(${si},${qi},this.value)">${escapeHtml(notesCtx.answers[q.id+'__notes']||'')}</textarea>` : '');
+  } else {
+    const type = q.type==='email' ? 'email' : q.type==='number' ? 'number' : 'text';
+    input = `<input id="${id}" type="${type}" ${q.min!==undefined?`min="${q.min}"`:''} ${q.max!==undefined?`max="${q.max}"`:''} value="${escapeHtml(v===undefined?'':v)}" oninput="notesSet(${si},${qi},this.value)">`;
+  }
+  return `<div class="nt-q" data-si="${si}" data-qi="${qi}">${label}${input}</div>`;
+}
+function notesQ(si,qi){ return notesCtx.schema.SECTIONS[si].questions[qi]; }
+window.notesSet = function(si, qi, value){
+  const q = notesQ(si,qi);
+  if(q.type==='number') value = value==='' ? '' : Number(value);
+  notesCtx.answers[q.id] = value;
+  notesApplyVisibility();
+};
+window.notesToggle = function(si, qi, oi, checked){
+  const q = notesQ(si,qi), o = q.options[oi];
+  const arr = Array.isArray(notesCtx.answers[q.id]) ? notesCtx.answers[q.id].slice() : [];
+  const i = arr.indexOf(o);
+  if(checked && i<0) arr.push(o); if(!checked && i>=0) arr.splice(i,1);
+  notesCtx.answers[q.id] = arr;
+  notesApplyVisibility();
+};
+// Grid answers are objects: { rowLabel: column } for a multiple choice grid,
+// { rowLabel: [columns] } for a checkbox grid.
+window.notesGridSet = function(si, qi, ri, ci, checked){
+  const q = notesQ(si,qi), row = notesRowsOf(q)[ri], col = q.columns[ci];
+  const cur = notesCtx.answers[q.id];
+  const a = (cur && typeof cur==='object' && !Array.isArray(cur)) ? cur : {};
+  if(q.type==='choicegrid'){ if(checked || (q.columns||[]).length!==1) a[row] = col; else delete a[row]; }
+  else {
+    const arr = Array.isArray(a[row]) ? a[row].slice() : [];
+    const i = arr.indexOf(col);
+    if(checked && i<0) arr.push(col);
+    if(!checked && i>=0) arr.splice(i,1);
+    if(arr.length) a[row] = arr; else delete a[row];
+  }
+  if(q.limitPerColumn && checked){
+    notesRowsOf(q).forEach(r2=>{
+      if(r2===row) return;
+      if(q.type==='choicegrid'){ if(a[r2]===col) delete a[r2]; }
+      else if(Array.isArray(a[r2])){ a[r2] = a[r2].filter(c=>c!==col); if(!a[r2].length) delete a[r2]; }
+    });
+  }
+  notesCtx.answers[q.id] = a;
+  if(q.limitPerColumn){
+    const el = $(`#notesBody .nt-q[data-si="${si}"][data-qi="${qi}"]`);
+    if(el) el.outerHTML = notesQuestionHtml(q, si, qi);
+  }
+  // Any grid that pulls its rows from this one must re-render with the new rows.
+  notesCtx.schema.SECTIONS.forEach((sec, s2)=>(sec.questions||[]).forEach((x, q2)=>{
+    if(x.rowsFrom && x.rowsFrom.id===q.id){
+      const el2 = $(`#notesBody .nt-q[data-si="${s2}"][data-qi="${q2}"]`);
+      if(el2) el2.outerHTML = notesQuestionHtml(x, s2, q2);
+    }
+  }));
+  notesApplyVisibility();
+};
+window.notesSetRowNote = function(si, qi, ri, text){
+  const q = notesQ(si,qi), row = notesRowsOf(q)[ri];
+  const cur = notesCtx.answers[q.id+'__rownotes'];
+  const m = (cur && typeof cur==='object') ? cur : {};
+  m[row] = text;
+  notesCtx.answers[q.id+'__rownotes'] = m;
+};
+window.notesSetGridNotes = function(si, qi, text){
+  notesCtx.answers[notesQ(si,qi).id + '__notes'] = text;
+};
+window.notesSetRadioText = function(si, qi, text){
+  notesCtx.answers[notesQ(si,qi).id + '__text'] = text;
+};
+// The radio's text box: "always" shows it once any answer is chosen;
+// "when" only while the chosen answer is the configured one.
+function notesRadioTextVisible(q){
+  if(!q.textBox) return false;
+  const a = notesCtx.answers[q.id];
+  if(a===undefined || a===null || a==='') return false;
+  return q.textBox.mode==='always' || a===q.textBox.value;
+}
+window.notesOtherToggle = function(si, qi, checked, el){
+  const q = notesQ(si,qi);
+  const arr = (Array.isArray(notesCtx.answers[q.id]) ? notesCtx.answers[q.id] : []).filter(x=>!String(x).startsWith('__other__:'));
+  if(checked) arr.push('__other__:' + (el.parentNode.querySelector('input[type=text]').value||''));
+  notesCtx.answers[q.id] = arr;
+  notesApplyVisibility();
+};
+window.notesOtherText = function(si, qi, text){
+  const q = notesQ(si,qi);
+  const arr = (Array.isArray(notesCtx.answers[q.id]) ? notesCtx.answers[q.id] : []).filter(x=>!String(x).startsWith('__other__:'));
+  arr.push('__other__:' + text);
+  notesCtx.answers[q.id] = arr;
+};
+// Branching: show/hide sections and questions in place (no re-render, so
+// typing never loses focus) according to each visibleIf.
+// "Only on the recipient's first session": hidden (and not saved) on any
+// later session. The editor's preview has no session, so it shows them.
+function notesFirstOk(x){ return !x || !x.firstSessionOnly || !notesCtx.session || !!notesCtx.firstSession; }
+function notesApplyVisibility(){
+  const a = notesCtx.answers;
+  notesCtx.schema.SECTIONS.forEach((sec,si)=>{
+    const secEl = $(`#notesBody .nt-sec[data-si="${si}"]`);
+    if(!secEl) return;
+    secEl.hidden = !notesEvalCond(sec.visibleIf, a) || !notesFirstOk(sec);
+    (sec.questions||[]).forEach((q,qi)=>{
+      const qEl = secEl.querySelector(`.nt-q[data-qi="${qi}"]`);
+      if(qEl){
+        qEl.hidden = !notesEvalCond(q.visibleIf, a) || !notesFirstOk(q) || (!!q.rowsFrom && notesRowsOf(q).length===0);
+        const tb = qEl.querySelector('.nt-radio-text');
+        if(tb) tb.hidden = !notesRadioTextVisible(q);
+        if(q.type===TABLE_TYPE){
+          qEl.querySelectorAll('.rt-field[data-col]').forEach(f=>{
+            const col = (q.tableColumns||[]).find(c=>c.id===f.dataset.col);
+            if(col) f.hidden = !notesEvalCond(col.visibleIf, a);
+          });
+        }
+      }
+    });
+  });
+}
+// Only answers to questions that are visible right now are kept.
+function notesVisibleAnswers(){
+  const a = notesCtx.answers, out = {}, missing = [];
+  notesCtx.schema.SECTIONS.forEach(sec=>{
+    if(!notesEvalCond(sec.visibleIf, a) || !notesFirstOk(sec)) return;
+    (sec.questions||[]).forEach(q=>{
+      if(!notesEvalCond(q.visibleIf, a) || !notesFirstOk(q)) return;
+      const v = a[q.id];
+      if(q.type==='steps'){
+        const list = Array.isArray(v) ? v : [];
+        notesCtx.steps = list;
+        if(!list.length){ if(q.required) missing.push(q.label + ' (add at least one step)'); return; }
+        out[q.id] = list;
+        return;
+      }
+      if(q.type===TABLE_TYPE){
+        // Keep only known columns; the "Yes" text only when the answer is Yes;
+        // rows with nothing filled in are dropped. Required = at least one row.
+        const cols = q.tableColumns || [];
+        const cleaned = (Array.isArray(v) ? v : []).map(r=>{
+          const o = {};
+          cols.forEach(c=>{
+            if(!notesEvalCond(c.visibleIf, a)) return;   // column hidden by an earlier answer
+            const x = r[c.id];
+            if(x!==undefined && x!==null && String(x).trim()!=='') o[c.id] = x;
+            if(tableTextShown(c, x)){
+              const tx = r[c.id + '__text'];
+              if(tx && String(tx).trim()) o[c.id + '__text'] = String(tx);
+            }
+          });
+          return o;
+        }).filter(o=>Object.keys(o).length);
+        if(!cleaned.length){ if(q.required) missing.push(q.label + ' (add at least one row)'); return; }
+        out[q.id] = cleaned;
+        return;
+      }
+      if(GRID_TYPES.includes(q.type)){
+        // Keep only rows/columns that still exist; required = every row answered.
+        const rows = notesRowsOf(q), cols = q.columns||[];
+        const src = (v && typeof v==='object' && !Array.isArray(v)) ? v : {};
+        const clean = {};
+        rows.forEach(r=>{
+          if(q.type==='choicegrid'){ if(cols.includes(src[r])) clean[r] = src[r]; }
+          else if(Array.isArray(src[r])){ const keep = src[r].filter(c=>cols.includes(c)); if(keep.length) clean[r] = keep; }
+        });
+        if(q.rowsFrom && rows.length===0) return;
+        // A locked (used by reports) one-column grid needs at least one tick.
+        if(q.required && q.locked && q.type==='choicegrid' && cols.length===1 && !Object.keys(clean).length){ missing.push(q.label + ' (tick at least one)'); return; }
+        if(q.required && !(q.type==='choicegrid' && cols.length===1) && rows.some(r=>!(r in clean))){ missing.push(q.label + ' (every row)'); return; }
+        if(Object.keys(clean).length) out[q.id] = clean;
+        const gn = a[q.id + '__notes'];
+        if(q.withNotes && gn && String(gn).trim()) out[q.id + '__notes'] = String(gn);
+        const rn = a[q.id + '__rownotes'];
+        if(gridRowNotesOn(q) && rn && typeof rn==='object'){
+          const keep = {};
+          rows.forEach(r=>{ if(rn[r] && String(rn[r]).trim()) keep[r] = String(rn[r]); });
+          if(Object.keys(keep).length) out[q.id + '__rownotes'] = keep;
+        }
+        return;
+      }
+      const blank = v===undefined || v===null || v==='' || (Array.isArray(v) && v.length===0);
+      if(blank){ if(q.required) missing.push(q.label); return; }
+      out[q.id] = v;
+      if(q.type==='radio' && notesRadioTextVisible(q)){
+        const rt = a[q.id + '__text'];
+        if(rt && String(rt).trim()) out[q.id + '__text'] = String(rt);
+      }
+    });
+  });
+  return { answers: out, missing };
+}
+
+// Prayer received, for the later prayer-type report (Peter's spec,
+// 2026-12-07). Worked out on every save (edits too) from the step-by-step
+// notes: steps[].cat is a fixed id - inner | physical | deliverance | other -
+// never renamed. Notes filled in with the question form have no steps, so
+// they save received:null. Same function in index.html, preview/index.html,
+// portal/index.html and prototypes/session-steps: change them together.
+function notesReceived(steps){
+  if(!Array.isArray(steps)) return null;
+  const has = c => steps.some(s=>s && s.cat===c);
+  const deliv = steps.filter(s=>s && s.cat==='deliverance');
+  const spirits = [].concat(...deliv.map(s=>s.deliv && Array.isArray(s.deliv.spirits) ? s.deliv.spirits : []));
+  // inner healing for a spirit's ground inside deliverance
+  const innerWithinDeliverance = spirits.some(sp=>sp && sp.ground==='Yes' && sp.deal==='Yes' && Array.isArray(sp.ih) && sp.ih.length>0);
+  let deliveranceOutcome = null;
+  if(deliv.length){
+    const responded = deliv.some(s=>s.deliv && s.deliv.respond==='Yes');
+    deliveranceOutcome = !responded ? 'noResponse'
+      : (spirits.length && spirits.every(sp=>sp && sp.removed==='Yes')) ? 'allRemoved' : 'someNotRemoved';
+  }
+  return { inner: has('inner') || innerWithinDeliverance, physical: has('physical'), deliverance: has('deliverance'),
+    other: has('other'), innerWithinDeliverance, deliveranceOutcome };
+}
+function notesRecord(answers){
+  const c = notesCtx, s = c.session;
+  const nameOf = id => (ministers.find(m=>m.id===id)||{}).name || '';
+  const lead = s.ministers.find(m=>m.role==='Lead');
+  return {
+    type: 'FPHMSessionNotes',
+    formVersion: c.formVersion,
+    savedAt: new Date().toISOString(),
+    session: { id: s.id, recipName: s.recipName, date: s.date, time: s.time, endTime: s.endTime,
+      lead: lead ? nameOf(lead.id) : '', ministers: s.ministers.map(m=>({ name: nameOf(m.id), role: m.role })) },
+    schema: (window.FPHMSteps && FPHMSteps.hasSteps(c.schema) && !c.schema.PRAYER_TYPES)
+      ? Object.assign({}, c.schema, { PRAYER_TYPES: FPHMSteps.typesOf(c.schema) }) : c.schema,
+    answers,
+    ...(Array.isArray(c.steps) ? { steps: c.steps } : {}),
+    received: notesReceived(c.steps)
+  };
+}
+window.saveSessionNotes = async function(){
+  if(notesCtx && notesCtx.stepsForm) return saveStepsNotesForm();
+  if(!notesCtx) return;
+  const msg = $('#notesMsg');
+  if((notesCtx.stepsInst||[]).some(x=>x.isEditing())){
+    showFormError(msg, 'Finish the step you are adding or editing (Add this step, or Cancel) before saving.');
+    return;
+  }
+  notesCtx.steps = undefined;
+  const { answers, missing } = notesVisibleAnswers();
+  if(missing.length){
+    showFormError(msg, 'Please answer: ' + missing.join('; '));
+    if(!isPhoneToast()) $('#notesModal .modal').scrollTop = 0;
+    return;
+  }
+  const s = notesCtx.session;
+  const fields = { Title: `${s.recipName} — ${s.date}`, SessionId: s.id, NotesJSON: JSON.stringify(notesRecord(answers)) };
+  const btn = $('#btnNotesSave');
+  btn.disabled = true; btn.textContent = 'Saving…';
+  try{
+    if(notesCtx.existing) await updateItem('notes', notesCtx.existing.id, fields);
+    else await createItem('notes', fields);
+    closeSessionNotes();
+    await loadAll();
+  }catch(e){
+    showFormError(msg, /\(403\)/.test(e.message)
+      ? "Couldn't save: your account doesn't have permission to save session notes yet. Ask an admin to give the Prayer Ministers group Contribute access to the SessionNotes list."
+      : "Couldn't save: " + e.message);
+    if(!isPhoneToast()) $('#notesModal .modal').scrollTop = 0;
+  }finally{
+    btn.disabled = false; btn.textContent = 'Save notes';
+  }
+};
+window.closeSessionNotes = function(){ if(window.FPHMSteps && FPHMSteps.unmountForm) FPHMSteps.unmountForm(); $('#notesModal').classList.remove('open'); notesCtx = null; };
+/* =========================================================================
+   PRAYER LIST - only for ministers an admin ticked in the Scheduler's
+   Settings > Prayer List (PrayerMinisters.PrayerListAccess = Yes; blank or
+   No = hidden). Same rule as the admin tab: everyone with a Scheduled
+   session not yet marked Completed, Drop-in/Training left out. This is a
+   client-side gate only: ministers already have Read on PrayerSessions
+   (see CLAUDE.md "Minister portal"), so it shows nothing they couldn't
+   already fetch; it just doesn't offer the list to anyone without access.
+========================================================================= */
+// 'full' | 'initial' (first name + last initial) | 'first'
+const PRAYER_LIST_NAMES = 'full';
+function prayerListName(full){
+  const parts = String(full||'').trim().split(/\s+/).filter(Boolean);
+  if(PRAYER_LIST_NAMES==='full' || parts.length<2) return parts.join(' ');
+  if(PRAYER_LIST_NAMES==='first') return parts[0];
+  return parts[0] + ' ' + parts[parts.length-1].charAt(0).toUpperCase() + '.';
+}
+function plTodayISO(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function renderPrayerList(){
+  const allowed = !!(me && me.prayerListAccess);
+  $('#navPrayerList').hidden = !allowed;
+  if(!allowed){
+    if($('#panel-prayerlist').classList.contains('active')) switchTab('schedule');
+    $('#prayerListBox').innerHTML = '';
+    return;
+  }
+  const today = plTodayISO();
+  const groups = new Map();
+  sessions.filter(s=>s.status==='Scheduled' && s.apptType!=='Drop-in' && s.apptType!=='Training' && s.apptType!=='Journey' && s.recipName.trim()).forEach(s=>{
+    const key = s.recipName.trim().toLowerCase();
+    if(!groups.has(key)) groups.set(key, { name: s.recipName.trim(), sessions: [] });
+    groups.get(key).sessions.push(s);
+  });
+  // A person is left off entirely if an admin marked any of their booked
+  // sessions Private (they don't want other ministers to know). Client-side
+  // only, same as the rest of this tab.
+  const all = [...groups.values()].filter(g=>!g.sessions.some(s=>s.plPrivate)).map(g=>{
+    const sorted = g.sessions.sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||'')));
+    const upcoming = sorted.filter(s=>(s.date||'')>=today);
+    return { name: prayerListName(g.name), next: upcoming[0] || sorted[sorted.length-1], past: !upcoming.length, upcomingCount: upcoming.length };
+  }).sort((a,b)=>{
+    if(a.past!==b.past) return a.past ? 1 : -1;
+    return ((a.next.date||'')+(a.next.time||'')).localeCompare((b.next.date||'')+(b.next.time||''));
+  });
+  const q = $('#prayerListSearch').value.trim().toLowerCase();
+  const list = q ? all.filter(e=>e.name.toLowerCase().includes(q)) : all;
+  $('#prayerListHelp').textContent = `${all.length} ${all.length===1?'person':'people'} with a session coming up. Please keep them in prayer.`;
+  const empty = $('#prayerListEmpty');
+  if(!list.length){
+    $('#prayerListBox').innerHTML = '';
+    empty.hidden = false;
+    empty.textContent = q ? 'No one on the prayer list matches your search.' : 'No one has a session booked right now.';
+    return;
+  }
+  empty.hidden = true;
+  $('#prayerListBox').innerHTML = `<div class="pl-list" role="list">${list.map((e,i)=>{
+    const s = e.next;
+    const when = s.date ? new Date(s.date+'T00:00').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',year:'numeric'}) + (s.time ? ' · '+fmt12(s.time) : '') : '';
+    const more = !e.past && e.upcomingCount>1 ? ` · ${e.upcomingCount} sessions booked` : '';
+    return `<div class="pl-row" role="listitem">
+      <span class="pl-num" aria-hidden="true">${i+1}</span>
+      <div class="pl-main">
+        <div><span class="pl-name">${escapeHtml(e.name)}</span><span class="tag ${sessionNumberOf(s)===1?'first':''}">Session #${sessionNumberOf(s)}</span></div>
+        ${when ? `<div class="pl-meta">${e.past ? 'Last session' : 'Next session'} <strong>${escapeHtml(when)}</strong>${more}</div>` : ''}
+        ${s.ministers.length ? `<div class="pl-meta">${escapeHtml(ministerNamesOf(s))}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function toHM(iso){
+  if(!iso) return '';
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+
+/* =========================================================================
+   HELPERS — same as the main app
+========================================================================= */
+const $ = s => document.querySelector(s);
+const ICONS = {
+  calendarPlus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M12 14v6M9 17h6"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>'
+};
+function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function initials(name){ return String(name||'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join(''); }
+function fmtDate(d){ return d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}); }
+function fmtTime(d){ return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',hour12:true}); }
+function fmt12(t){ if(!t) return ''; const [h,m]=t.split(':').map(Number); const d=new Date(); d.setHours(h,m,0,0); return fmtTime(d); }
+function fmtShort(dateStr){ if(!dateStr) return ''; return new Date(dateStr+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}); }
+function isoDate(d){ return d.toISOString().slice(0,10); }
+// A trailing ✓ marks a minister who confirmed they're coming, ✗ marks one
+// who declined (mutually exclusive) - plain text on purpose, since every
+// caller wraps this in escapeHtml().
+function ministerNamesOf(s){
+  const sorted = [...s.ministers].sort((a,b)=> (a.role==='Lead'?0:1) - (b.role==='Lead'?0:1));
+  return sorted.map(m=>{
+    const min = ministers.find(x=>x.id===m.id);
+    const mark = m.confirmed ? ' ✓' : (m.declined ? ' ✗' : '');
+    return (min?min.name:'?') + (m.role==='Lead' ? ' (Lead)' : '') + mark;
+  }).join(', ');
+}
+function sessionSortKey(s){ return (s.status==='Waiting' ? (s.added||s.date||'') : (s.date||'')) + (s.time||''); }
+function computeSessionNumbers(){
+  sessionNumberMap = new Map();
+  const groups = new Map();
+  sessions.forEach(s=>{
+    const key = s.recipName.trim().toLowerCase();
+    if(!key) return;
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  });
+  groups.forEach(list=>{
+    list.slice().sort((a,b)=> sessionSortKey(a).localeCompare(sessionSortKey(b)))
+      .forEach((s,i)=> sessionNumberMap.set(s.id, i+1));
+  });
+}
+function sessionNumberOf(s){ return sessionNumberMap.get(s.id) || 1; }
+function openState(container){
+  return new Map([...container.querySelectorAll('.group')].map(g => [g.dataset.key, g.classList.contains('open')]));
+}
+function groupRow(key, avatarText, name, countLabel, summaryHtml, bodyHtml, wasOpen){
+  return `
+  <div class="group${wasOpen ? ' open' : ''}" data-key="${escapeHtml(key)}">
+    <button class="group-row" onclick="this.closest('.group').classList.toggle('open')" aria-expanded="${wasOpen}">
+      <span class="group-avatar" aria-hidden="true">${escapeHtml(avatarText)}</span>
+      <span class="group-main">
+        <span class="group-name-row">
+          <span class="group-name">${escapeHtml(name)}</span>
+          <span class="group-count">${countLabel}</span>
+        </span>
+        <span class="group-summary">${summaryHtml}</span>
+      </span>
+      <span class="group-chevron">${ICONS.chevron}</span>
+    </button>
+    <div class="group-body"><div class="group-body-inner">${bodyHtml}</div></div>
+  </div>`;
+}
+window.toggleStatsCollapse = function(btn){
+  const el = btn.closest('.stats-collapse');
+  const toggled = el.classList.toggle('toggled');
+  const mobile = window.matchMedia('(max-width: 640px)').matches;
+  const isOpen = toggled ? mobile : !mobile;
+  btn.setAttribute('aria-expanded', String(isOpen));
+};
+
+/* Only sessions where I'm one of the assigned ministers */
+function mySessions(){ return sessions.filter(s=> s.ministers.some(m=>m.id===me.id)); }
+
+// A small row of "View intake form" / "Session notes (N)" buttons, or ''
+// if there's neither - prepended to a recipient group's body in
+// Schedule/Completed Sessions.
+function recipientLinksRowFor(name){
+  const match = findMyIntakeForRecipient(name);
+  const notes = notesForRecipient(name);
+  const calls = callNotesForRecipient(name);
+  if(!match && !notes.length && !calls.length) return '';
+  return `<div class="intake-link-row">`
+    + (match ? `<button type="button" class="btn secondary" onclick="openIntakeView(${match.id})">View intake form</button>` : '')
+    + (notes.length || calls.length ? `<button type="button" class="btn secondary" onclick="openRecipientNotes(${escapeHtml(JSON.stringify(name))})">View session notes</button>` : '')
+    + `</div>`;
+}
+
+// Session notes from EVERY session this recipient has had (whoever was on
+// the team), so a follow-up team can read what happened before - added
+// 2026-10-28 at the user's request. Only for a recipient the signed-in
+// minister has (or had) a session with; like the intake forms, that's a
+// client-side filter, not a SharePoint-enforced boundary (gotcha #11).
+// Matched by recipient name, same convention as everywhere else. Newest first.
+function notesForRecipient(name){
+  if(!name || !sessionNotes.length) return [];
+  const key = name.trim().toLowerCase();
+  if(!mySessions().some(s=>s.recipName.trim().toLowerCase()===key)) return [];
+  return sessionNotes.map(n=>{
+    const s = sessions.find(x=>x.id===n.sessionId) || null;
+    const recip = s ? s.recipName : ((n.record.session||{}).recipName||'');
+    return { note: n, session: s, recip };
+  }).filter(x=>x.recip.trim().toLowerCase()===key)
+    .sort((a,b)=> noteSortKey(b).localeCompare(noteSortKey(a)));
+}
+function noteSortKey(x){
+  const rs = x.note.record.session||{};
+  return x.session ? sessionSortKey(x.session) : (rs.date||'')+' '+(rs.time||'');
+}
+// Intake call notes for this recipient (only if the minister has a session
+// with them), with just the answers the admin marked "Visible to PMs".
+// Hiding the rest is on screen only (Andrew's choice, 2026-11-23): ministers
+// can read the SessionNotes list (gotcha #11).
+function callNotesForRecipient(name){
+  if(!name || !callNotes.length) return [];
+  const key = name.trim().toLowerCase();
+  if(!mySessions().some(s=>s.recipName.trim().toLowerCase()===key)) return [];
+  return callNotes.map(n=>{
+    const s = sessions.find(x=>x.id===n.sessionId) || null;
+    const recip = s ? s.recipName : ((n.record.session||{}).recipName||'');
+    return { note: n, recip, shared: pmVisibleRecord(n.record) };
+  }).filter(x=>x.recip.trim().toLowerCase()===key && x.shared)
+    .sort((a,b)=>String(b.note.record.savedAt||'').localeCompare(String(a.note.record.savedAt||'')));
+}
+function pmVisibleRecord(rec){
+  const sections = ((rec.schema||{}).SECTIONS||[]).map(sec=>Object.assign({}, sec, { questions:(sec.questions||[]).filter(q=>q.pmVisible) }))
+    .filter(sec=>sec.questions.length);
+  if(!sections.length) return null;
+  const keep = {};
+  const a = rec.answers||{};
+  sections.forEach(sec=>sec.questions.forEach(q=>{ Object.keys(a).forEach(k=>{ if(k===q.id || k.startsWith(q.id+'__')) keep[k] = a[k]; }); }));
+  if(!Object.keys(keep).length) return null;
+  return { schema:{ SECTIONS: sections.map(sec=>Object.assign({}, sec, { visibleIf: undefined, questions: sec.questions.map(q=>Object.assign({}, q, { visibleIf: undefined })) })) }, answers: keep };
+}
+function callNoteDateLabel(rec){
+  const d = rec.savedAt ? new Date(rec.savedAt) : null;
+  return d && !isNaN(d) ? fmtDate(new Date(d.getFullYear(), d.getMonth(), d.getDate())) : 'Date unknown';
+}
+window.openRecipientNotes = function(name){
+  const list = notesForRecipient(name);
+  const calls = callNotesForRecipient(name);
+  if(!list.length && !calls.length) return;
+  showNotesView(`Session notes: ${name}`, calls.length ? "Notes from this person's sessions, newest first, and from their intake call." : "Notes from this person's sessions, newest first.", list, calls);
+};
+function showNotesView(title, help, list, calls){
+  calls = calls || [];
+  $('#notesViewTitle').textContent = title;
+  $('#notesViewHelp').textContent = help;
+  $('#notesViewHelp').hidden = !help;
+  // Several sessions: one collapsible row per session, newest open
+  // (2026-10-29, at the user's request). One session: shown open, no toggle.
+  const many = list.length + calls.length > 1;
+  $('#notesViewBody').innerHTML = list.map(({note, session}, i)=>{
+    const rs = note.record.session||{};
+    const date = session ? session.date : (rs.date||'');
+    const team = session ? ministerNamesOf(session)
+      : (rs.ministers||[]).map(m=>m.name + (m.role==='Lead'?' (Lead)':'')).join(', ');
+    const meta = [session && session.apptType ? session.apptType : '', team ? 'Team: '+team : ''].filter(Boolean).join(' · ');
+    const chip = session ? `<span class="note-view-chip">Session #${sessionNumberOf(session)}</span>` : '';
+    const head = `${chip}<h3 class="note-view-date">${escapeHtml(date ? fmtDate(new Date(date+'T00:00')) : 'Date unknown')}</h3>
+      ${meta ? `<p class="note-view-meta">${escapeHtml(meta)}</p>` : ''}`;
+    if(!many) return `<article class="note-view">${head}${FPHM.renderNotesHtml(note.record)}</article>`;
+    return `<details class="note-view note-fold"${i===0?' open':''}>
+      <summary><span class="note-fold-text">${head}</span><span class="note-fold-chev" aria-hidden="true">${ICONS.chevron}</span></summary>
+      <div class="note-fold-body">${FPHM.renderNotesHtml(note.record)}</div>
+    </details>`;
+  }).join('') + calls.map(({note, shared}, i)=>{
+    const head = `<span class="note-view-chip note-view-chip-call">Intake call</span><h3 class="note-view-date">${escapeHtml(callNoteDateLabel(note.record))}</h3>
+      <p class="note-view-meta">What the admin shared from the intake call</p>`;
+    if(!many) return `<article class="note-view">${head}${FPHM.renderNotesHtml(shared)}</article>`;
+    return `<details class="note-view note-fold"${!list.length && i===0?' open':''}>
+      <summary><span class="note-fold-text">${head}</span><span class="note-fold-chev" aria-hidden="true">${ICONS.chevron}</span></summary>
+      <div class="note-fold-body">${FPHM.renderNotesHtml(shared)}</div>
+    </details>`;
+  }).join('');
+  applyIntakeTextSize();
+  $('#notesViewModal').classList.add('open');
+}
+
+// A minister can only see an intake form for a recipient they actually
+// have (or had) a session with, AND only once staff has explicitly
+// linked that session to a specific intake form (see preview/index.html's
+// "Intake form linking") - added 2026-09-26 at the user's explicit
+// request. There is deliberately no automatic name-match fallback here
+// any more (an earlier version had one): staff approving the link is now
+// the only path to a minister seeing anything, not just a way to fix a
+// misspelling or a shared-name mixup. Submitted only, regardless - an
+// in-progress form isn't a finished record yet, and a minister has no
+// business (staff's own linking/unlinking is admin-only, portal has no
+// equivalent) seeing a recipient's answers before they've actually
+// finished and signed. Recipient-match check is still client-side filter
+// only, same accepted tradeoff as everywhere else in this app (see main
+// CLAUDE.md gotcha #11): the "Ministers" SharePoint group has Read on
+// the whole IntakeResponses list, not per-item, so this is a UI-level
+// boundary, not a real security one.
+// Fixed 2026-12-22 (Andrew: ministers couldn't see a form the admin could):
+// staff link the form on the recipient's Waiting record, which becomes
+// Session #1. Follow-up sessions are new records with no link, so a team on
+// Session #2+ never saw it. Now, as in the admin app, the link may be on ANY
+// of this recipient's sessions (any team), as long as I have a session with
+// them. A submitted form that staff later archived still counts.
+function findMyIntakeForRecipient(name){
+  if(!name) return null;
+  const key = name.trim().toLowerCase();
+  if(!mySessions().some(s=>s.recipName.trim().toLowerCase()===key)) return null;
+  const theirs = sessions.filter(s=>s.recipName.trim().toLowerCase()===key)
+    .sort((a,b)=> (b.ministers.some(m=>m.id===me.id)?1:0) - (a.ministers.some(m=>m.id===me.id)?1:0));
+  for(const s of theirs){
+    if(s.intakeResponseId==null) continue;
+    const linked = intakeResponses.find(i=>i.id===s.intakeResponseId);
+    if(linked && (linked.status==='Submitted' || (linked.status==='Archived' && linked.submittedAt))) return linked;
+  }
+  return null;
+}
+// Ministers only ever reach this for a Submitted form (see
+// findMyIntakeForRecipient() above) - no in-progress branch needed here.
+let intakeViewingId = null;
+// The recipient's name and the spouse/partner names are hidden in the
+// answers ({autoNames:true}) and left off the printout (2026-10-27).
+// Ministers don't see the recipient's email address (header or the Email
+// answer in Personal Information) - display-only, the stored data is untouched.
+function responsesWithoutEmail(r){ const c = Object.assign({}, r||{}); delete c.email; return c; }
+window.openIntakeView = function(id){
+  const i = intakeResponses.find(x=>x.id===id);
+  if(!i) return;
+  intakeViewingId = id;
+  $('#intakeViewTitle').textContent = i.recipName || '(name not yet entered)';
+  $('#intakeViewMeta').textContent = `Submitted ${fmtShort((i.submittedAt||'').split('T')[0])}`;
+  $('#intakeViewBody').innerHTML = FPHM.renderResponsesHtml(responsesWithoutEmail(i.responses), { redact: 'hide', autoNames: true }) +
+    (i.signatureDataUrl ? `<h3>Signature</h3><img src="${i.signatureDataUrl}" alt="Signature" style="max-width:280px;border:1px solid var(--border);border-radius:8px;background:#fff;">` : '');
+  applyIntakeTextSize();
+  $('#intakeViewModal').classList.add('open');
+};
+// On-screen text size for the answers (screen only - print has its own
+// fixed sizes). Remembered per browser, same key as the admin app; storage
+// may be unavailable.
+function applyIntakeTextSize(){
+  let n = 1;
+  try{ n = parseFloat(localStorage.getItem('fphmIntakeTextScale')) || 1; }catch(e){}
+  $('#intakeViewModal').style.setProperty('--ans-scale', n);
+  $('#notesViewModal').style.setProperty('--ans-scale', n);
+}
+window.changeIntakeTextSize = function(dir){
+  let n = 1;
+  try{ n = parseFloat(localStorage.getItem('fphmIntakeTextScale')) || 1; }catch(e){}
+  n = Math.min(2, Math.max(0.8, Math.round((n + dir*0.15)*100)/100));
+  try{ localStorage.setItem('fphmIntakeTextScale', n); }catch(e){}
+  applyIntakeTextSize();
+};
+// ---- Print from an iPhone/iPad Home Screen app (added 2026-11-08) --------
+// iOS Home Screen apps silently ignore window.print(), in the page and in
+// iframes alike (Andrew hit it on iOS 27.2; others report the same since
+// late Oct 2026). There, Print draws the printable content into a PDF
+// (html2canvas + jsPDF from cdnjs, loaded only when needed) and opens the
+// share sheet, whose Print action works. Safari tabs and computers keep
+// using window.print(). Duplicated in preview/index.html and
+// portal/index.html, same as other shared helpers.
+const PRINT_VIA_SHARE = window.navigator.standalone === true;
+function loadPrintLib(src, ready){
+  if(ready()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Could not load the PDF maker. Check your internet connection and try again.'));
+    document.head.appendChild(s);
+  });
+}
+function printShareDialog(){
+  let bg = document.getElementById('printShareModal');
+  if(!bg){
+    bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.id = 'printShareModal';
+    bg.style.zIndex = '200';
+    bg.innerHTML = `<div class="modal small" role="dialog" aria-modal="true" aria-labelledby="printShareTitle">
+      <h2 id="printShareTitle">Print</h2>
+      <p id="printShareMsg" style="margin:0 0 16px;"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" id="btnPrintShareClose">Close</button>
+        <button type="button" class="btn" id="btnPrintShareGo" hidden>Print or share PDF</button>
+      </div>
+    </div>`;
+    document.body.appendChild(bg);
+    bg.querySelector('#btnPrintShareClose').addEventListener('click', () => bg.classList.remove('open'));
+  }
+  return bg;
+}
+// el: a detached element holding what should print. title: shown in the
+// share sheet; also the file name.
+async function printViaShareSheet(el, title){
+  const bg = printShareDialog();
+  const msg = bg.querySelector('#printShareMsg');
+  const go = bg.querySelector('#btnPrintShareGo');
+  go.hidden = true;
+  msg.textContent = 'Preparing a PDF to print…';
+  bg.classList.add('open');
+  const W = 720, PAGE_H = 960; // 7.5in x 10in printable area at 96px/in
+  const host = document.createElement('div');
+  host.className = 'pdf-render';
+  host.style.cssText = 'position:absolute;left:0;top:0;width:'+W+'px;background:#fff;color:#222;z-index:-1;pointer-events:none;--ans-scale:1;';
+  host.appendChild(el);
+  document.body.appendChild(host);
+  let file;
+  try{
+    await loadPrintLib('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js', () => !!window.html2canvas);
+    await loadPrintLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => !!(window.jspdf && window.jspdf.jsPDF));
+    await Promise.all([...host.querySelectorAll('img')].map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
+    if(document.fonts && document.fonts.ready) await document.fonts.ready;
+    const r = host.getBoundingClientRect();
+    const top = r.top + window.scrollY, left = r.left + window.scrollX;
+    const total = Math.ceil(host.scrollHeight);
+    // Break pages only between rows/paragraphs, never through a line.
+    const cuts = [...host.querySelectorAll('.ans-row,.ans-subrow,.ans-section h3,h1,h2,h3,p,li,img,.legal-text')]
+      .map(n => Math.round(n.getBoundingClientRect().bottom - r.top)).filter(y => y > 0).sort((a,b) => a-b);
+    const pages = [];
+    for(let start = 0; start < total; ){
+      let end = start + PAGE_H;
+      if(end >= total) end = total;
+      else {
+        const fit = cuts.filter(y => y > start + PAGE_H/2 && y <= start + PAGE_H);
+        if(fit.length) end = fit[fit.length-1];
+      }
+      pages.push([start, end]);
+      start = end;
+    }
+    const pdf = new window.jspdf.jsPDF({ unit:'in', format:'letter' });
+    for(let k = 0; k < pages.length; k++){
+      msg.textContent = `Preparing a PDF to print… page ${k+1} of ${pages.length}`;
+      const [a, b] = pages[k];
+      const canvas = await window.html2canvas(host, { scale:2, backgroundColor:'#fff', useCORS:true, logging:false,
+        x:left, y:top + a, width:W, height:b - a, windowWidth:Math.max(W, document.documentElement.clientWidth) });
+      if(k) pdf.addPage();
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0.5, 0.5, 7.5, 7.5 * (b - a) / W);
+    }
+    const name = (title || 'Intake form').replace(/[^\w\- ]+/g, '').trim() || 'Intake form';
+    file = new File([pdf.output('blob')], name + '.pdf', { type:'application/pdf' });
+  }catch(err){
+    console.error(err);
+    msg.textContent = 'Sorry, the PDF could not be made. ' + (err && err.message ? err.message : '');
+    return;
+  }finally{
+    host.remove();
+  }
+  const share = async () => {
+    if(navigator.canShare && navigator.canShare({ files:[file] })){
+      await navigator.share({ files:[file], title: file.name });
+    } else {
+      // No file sharing: open the PDF itself; its own share button prints.
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file); a.target = '_blank'; a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    bg.classList.remove('open');
+  };
+  msg.textContent = 'Your PDF is ready. Tap the button, then choose Print from the menu.';
+  go.hidden = false;
+  go.onclick = () => share().catch(err => { if(err && err.name !== 'AbortError') msg.textContent = 'Could not open the share menu. ' + (err.message || ''); });
+  // Opening the share menu needs a fresh tap; try now, and fall back to
+  // the button above if iOS says the tap is too old.
+  try{ await share(); }catch(err){ /* AbortError = cancelled; NotAllowedError = tap expired; the button stays */ }
+}
+// Print/PDF for a minister's read-only view - same document shape as the
+// recipient's own printout (intake/index.html's #printArea): answers
+// first, then the Liability Release wording and signature together at
+// the bottom. A modal can't reliably print on its own (position:fixed
+// overlays behave inconsistently across browsers' print engines), so
+// this builds a separate, normally-hidden #intakePrintArea and isolates
+// it for print via the .printing-intake body class below rather than
+// printing the modal in place.
+window.printIntakeView = function(){
+  const i = intakeResponses.find(x=>x.id===intakeViewingId);
+  if(!i) return;
+  const liability = window.FPHM_INTAKE_CONFIG.LIABILITY_TEXT || { title:'', body:'' };
+  $('#intakePrintArea').innerHTML = `
+    <h1>Intake form</h1>
+    <p>Submitted ${escapeHtml(fmtShort((i.submittedAt||'').split('T')[0]))}</p>
+    ${FPHM.renderResponsesHtml(responsesWithoutEmail(i.responses), { redact: 'hide', autoNames: true })}
+    <section class="ans-section">
+      <h2>${escapeHtml(liability.title)}</h2>
+      <div class="legal-text rich-text">${FPHM.liabilityBodyHtml(liability.body)}</div>
+      ${i.signatureDataUrl ? `<div class="ans-row" style="flex-direction:column;"><div class="ans-q">Signature</div><img src="${i.signatureDataUrl}" alt="Signature" style="max-width:280px;border:1px solid var(--border);border-radius:8px;background:#fff;margin-top:6px;"></div>` : ''}
+    </section>
+  `;
+  if(PRINT_VIA_SHARE){
+    const copy = document.createElement('div');
+    copy.innerHTML = $('#intakePrintArea').innerHTML;
+    printViaShareSheet(copy, 'Intake form');
+    return;
+  }
+  document.body.classList.add('printing-intake');
+  window.print();
+};
+window.addEventListener('afterprint', () => document.body.classList.remove('printing-intake'));
+
+/* ---- ADD TO CALENDAR (.ics download) - same mechanism and title rule as
+   the main app's version; kept duplicated since this app has no shared
+   module between files. location here is already the plain LocationName
+   string (see the sessions mapping above), not an id to resolve. ---- */
+function icsDateStamp(d){ return d.toISOString().replace(/[-:]/g,'').split('.')[0]+'Z'; }
+function icsEscape(s){ return String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n'); }
+function calendarEventTitle(s){
+  if(s.apptType==='Drop-in') return 'FPHM Drop-in';
+  if(s.apptType==='Training') return 'FPHM Training';
+  if(s.apptType==='Journey') return 'FPHM Journey to Freedom';
+  const name = (s.recipName||'').trim();
+  return name ? `FS: ${name}` : 'FS';
+}
+window.addToCalendar = function(sessionId){
+  const s = sessions.find(x=>x.id===sessionId);
+  if(!s || !s.date || !s.time || !s.endTime) return;
+  const start = new Date(s.date+'T'+s.time), end = new Date(s.date+'T'+s.endTime);
+  const title = calendarEventTitle(s);
+  // ministerNamesOf already formats "Name (Lead), Name" - reused as-is so
+  // the invite's team list matches how the team is shown everywhere else
+  // in this app.
+  const team = ministerNamesOf(s);
+  const lines = [
+    'BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//FPHM Scheduler//EN','CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    'UID:fphm-'+s.id+'-'+start.getTime()+'@fphm-scheduler',
+    'DTSTAMP:'+icsDateStamp(new Date()),
+    'DTSTART:'+icsDateStamp(start),
+    'DTEND:'+icsDateStamp(end),
+    'SUMMARY:'+icsEscape(title),
+    'LOCATION:'+icsEscape(s.location||'')
+  ];
+  if(team) lines.push('DESCRIPTION:'+icsEscape('Prayer Ministers: '+team));
+  lines.push('END:VEVENT','END:VCALENDAR');
+  const ics = lines.join('\r\n');
+  const blob = new Blob([ics], {type:'text/calendar;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = title.replace(/[^a-z0-9]+/gi,'-').toLowerCase()+'.ics';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url), 1500);
+};
+
+/* =========================================================================
+   SCHEDULE — same card content as the main app's Schedule tab, mostly
+   read-only (a minister views their own schedule, they don't manage it
+   here) except for confirming/declining their own attendance - see
+   setMyAttendance() below.
+========================================================================= */
+function scheduleSessionRow(s){
+  const myEntry = s.ministers.find(m=>m.id===me.id);
+  // Both confirm and decline are full-width, stacked below the Add to
+  // Calendar row - bigger, more deliberate tap targets than squeezing
+  // them inline with each other or with Add to Calendar.
+  let confirmBtn = '', declineBtn = '';
+  if(s.status==='Scheduled' && myEntry){
+    if(myEntry.confirmed){
+      confirmBtn = `<button class="btn secondary" style="width:100%;" onclick="setMyAttendance(${s.id},'confirmed')">✓ You're confirmed — tap to undo</button>`;
+    } else if(myEntry.declined){
+      declineBtn = `<button class="btn danger" style="width:100%;" onclick="setMyAttendance(${s.id},'declined')">✗ You declined — tap to undo</button>`;
+    } else {
+      confirmBtn = `<button class="btn" style="width:100%;" onclick="setMyAttendance(${s.id},'confirmed')">I'm coming to this session</button>`;
+      declineBtn = `<button class="btn secondary" style="width:100%;" onclick="setMyAttendance(${s.id},'declined')">I can't make it</button>`;
+    }
+  }
+  return `<div class="sess-row" data-sid="${s.id}">
+    <div>
+      <div>
+        <span class="tag ${sessionNumberOf(s)===1?'first':''}">Session #${sessionNumberOf(s)}</span>
+        <span class="tag ${s.status==='Completed'?'completed':'scheduled'}">${s.status}</span>
+      </div>
+      <div class="sess-meta">${fmtDate(new Date(s.date+'T'+s.time))} · ${fmt12(s.time)}–${fmt12(s.endTime)} · ${escapeHtml(s.location)}</div>
+      <div class="sess-meta">${escapeHtml(ministerNamesOf(s))}</div>
+      ${s.notes ? `<div class="sess-meta">${escapeHtml(s.notes)}</div>` : ''}
+      <div class="wa-note ${s.waCreated?'on':''}">${ICONS.chat} ${s.waCreated?'WhatsApp group created':'No WhatsApp group yet'}</div>
+      ${s.waCreated && s.waLink ? ` · <a href="${escapeHtml(s.waLink)}" target="_blank" rel="noopener">open chat</a>` : ''}
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
+        ${s.status==='Scheduled' ? `<button class="btn secondary" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;width:100%;" onclick="addToCalendar(${s.id})">${ICONS.calendarPlus} Add to Calendar</button>` : ''}
+        ${confirmBtn}
+        ${declineBtn}
+        ${writeNotesButtonHtml(s)}
+      </div>
+    </div>
+  </div>`;
+}
+// Sets or clears the SIGNED-IN minister's own confirmed/declined status for
+// this session - never touches other ministers', and only ever called
+// against a session actually assigned to `me` (scheduleSessionRow() only
+// renders these buttons when myEntry exists). Confirmed/declined are
+// mutually exclusive: setting one clears the other. Clicking the SAME
+// state that's already active undoes it back to neutral - reversible by
+// design, per explicit request (plans change either way).
+window.setMyAttendance = async function(sessionId, want){
+  const s = sessions.find(x=>x.id===sessionId);
+  if(!s) return;
+  const nowConfirmed = new Set(s.ministers.filter(m=>m.confirmed).map(m=>m.id));
+  const nowDeclined = new Set(s.ministers.filter(m=>m.declined).map(m=>m.id));
+  const already = (want==='confirmed' && nowConfirmed.has(me.id)) || (want==='declined' && nowDeclined.has(me.id));
+  nowConfirmed.delete(me.id); nowDeclined.delete(me.id);
+  if(!already){
+    if(want==='confirmed') nowConfirmed.add(me.id); else nowDeclined.add(me.id);
+  }
+  try{
+    await updateItem('sessions', sessionId, { ConfirmedMinisterIDs: [...nowConfirmed].join(','), DeclinedMinisterIDs: [...nowDeclined].join(',') });
+    await loadAll();
+  }catch(e){
+    notifyError(`Couldn't save your response: ${e.message}`);
+  }
+};
+function renderSchedule(){
+  const q = $('#search').value.trim().toLowerCase();
+  const range = $('#range').value;
+  const now = new Date();
+  const box = $('#scheduleGroups'); const noResults = $('#scheduleNoResults');
+  const opened = openState(box);
+
+  const schedulable = mySessions().filter(s=>s.status!=='Waiting');
+  const byRecip = new Map();
+  schedulable.forEach(s=>{
+    const key = s.recipName.trim().toLowerCase();
+    if(!key) return;
+    if(!byRecip.has(key)) byRecip.set(key, { key, name: s.recipName.trim(), sessions: [] });
+    byRecip.get(key).sessions.push(s);
+  });
+
+  const groups = [...byRecip.values()].map(g=>{
+    const matchesSearch = !q || g.name.toLowerCase().includes(q);
+    let vis = g.sessions.map(s=>({...s, _start:new Date(s.date+'T'+s.time), _end:new Date(s.date+'T'+s.endTime)}));
+    if(range==='Upcoming') vis = vis.filter(s=>s._end>=now);
+    if(range==='Past') vis = vis.filter(s=>s._end<now);
+    vis.sort((a,b)=>a._start-b._start);
+    const upcoming = vis.find(s=>s._end>=now && s.status==='Scheduled');
+    const mostRecent = vis[vis.length-1];
+    return {...g, vis, matchesSearch, upcoming, mostRecent};
+  }).filter(g=>g.matchesSearch && g.vis.length);
+
+  groups.sort((a,b)=>{
+    if(!!a.upcoming !== !!b.upcoming) return a.upcoming ? -1 : 1;
+    if(a.upcoming) return a.upcoming._start - b.upcoming._start;
+    return b.mostRecent._start - a.mostRecent._start;
+  });
+
+  noResults.hidden = groups.length>0;
+  box.innerHTML = groups.map(g=>{
+    const summary = g.upcoming
+      ? `<span class="next">Next: ${fmtShort(g.upcoming.date)} · ${fmt12(g.upcoming.time)}</span>`
+      : `Last: ${fmtShort(g.mostRecent.date)} · ${g.mostRecent.status}`;
+    const wasOpen = opened.has(g.key) ? opened.get(g.key) : false;
+    return groupRow(g.key, initials(g.name), g.name, `${g.vis.length} session${g.vis.length===1?'':'s'}`, summary,
+      recipientLinksRowFor(g.name) + g.vis.map(s=>scheduleSessionRow(s)).join(''), wasOpen);
+  }).join('');
+}
+
+/* =========================================================================
+   COMPLETED SESSIONS — same as the main app, filtered to my own
+========================================================================= */
+function completedSessionRow(s, withName){
+  return `<div class="sess-row" data-sid="${s.id}">
+    <div>
+      ${withName ? `<div class="group-name">${escapeHtml(s.recipName)}</div>` : ''}
+      <div>
+        <span class="tag ${sessionNumberOf(s)===1?'first':''}">Session #${sessionNumberOf(s)}</span>
+        <span class="tag completed">Completed</span>
+      </div>
+      <div class="sess-meta">${fmtDate(new Date(s.date+'T'+s.time))} · ${fmt12(s.time)}–${fmt12(s.endTime)} · ${escapeHtml(s.location)}</div>
+      <div class="sess-meta">${escapeHtml(ministerNamesOf(s))}</div>
+      ${s.notes ? `<div class="sess-meta">${escapeHtml(s.notes)}</div>` : ''}
+      ${writeNotesButtonHtml(s) ? `<div style="margin-top:8px;">${writeNotesButtonHtml(s)}</div>` : ''}
+    </div>
+  </div>`;
+}
+let completedBy = 'recipient';
+function renderCompleted(){
+  const q = $('#completedSearch').value.trim().toLowerCase();
+  const box = $('#completedGroups'); const noResults = $('#completedNoResults');
+  const opened = openState(box);
+
+  const done = mySessions().filter(s=>s.status==='Completed');
+  const byRecip = new Map();
+  done.forEach(s=>{
+    const key = s.recipName.trim().toLowerCase();
+    if(!key) return;
+    if(!byRecip.has(key)) byRecip.set(key, { key, name: s.recipName.trim(), sessions: [] });
+    byRecip.get(key).sessions.push(s);
+  });
+
+  document.querySelectorAll('[data-completedby]').forEach(b=>{
+    const active = b.dataset.completedby === completedBy;
+    b.classList.toggle('active', active);
+    if(active) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+
+  if(completedBy === 'date'){
+    // One card per month, newest first, each listing that month's sessions
+    // with the recipient's name on every row.
+    const byMonth = new Map();
+    done.filter(s=> !q || s.recipName.toLowerCase().includes(q))
+      .sort((a,b)=> (b.date+b.time).localeCompare(a.date+a.time))
+      .forEach(s=>{
+        const key = 'month-' + s.date.slice(0,7);
+        if(!byMonth.has(key)) byMonth.set(key, []);
+        byMonth.get(key).push(s);
+      });
+    noResults.hidden = byMonth.size>0;
+    let first = true;
+    box.innerHTML = [...byMonth.entries()].map(([key, list])=>{
+      const d = new Date(list[0].date+'T00:00');
+      const label = d.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+      // Newest month starts open so the latest sessions are one tap away.
+      const wasOpen = opened.has(key) ? opened.get(key) : first;
+      first = false;
+      const recips = new Set(list.map(s=>s.recipName.trim().toLowerCase())).size;
+      return groupRow(key, d.toLocaleDateString(undefined,{month:'short'}), label, `${list.length} completed`,
+        `${recips} recipient${recips===1?'':'s'}`,
+        list.map(s=>completedSessionRow(s, true)).join(''), wasOpen);
+    }).join('');
+    renderCompletedStats();
+    return;
+  }
+
+  const groups = [...byRecip.values()].map(g=>{
+    const list = g.sessions.slice().sort((a,b)=> (b.date+b.time).localeCompare(a.date+a.time));
+    const matchesSearch = !q || g.name.toLowerCase().includes(q);
+    return {...g, done: list, matchesSearch};
+  }).filter(g=>g.done.length && g.matchesSearch);
+  groups.sort((a,b)=> (b.done[0].date+b.done[0].time).localeCompare(a.done[0].date+a.done[0].time));
+
+  noResults.hidden = groups.length>0;
+  box.innerHTML = groups.map(g=>{
+    const wasOpen = opened.has(g.key) ? opened.get(g.key) : false;
+    return groupRow(g.key, initials(g.name), g.name, `${g.done.length} completed`, `Last: ${fmtShort(g.done[0].date)}`,
+      recipientLinksRowFor(g.name) + g.done.map(s=>completedSessionRow(s)).join(''), wasOpen);
+  }).join('');
+
+  renderCompletedStats();
+}
+// New vs Returning (2026-11-12, same rule as the Scheduler): a recipient is
+// NEW in a period if their first-ever completed Freedom Session with the
+// ministry (any team, not just this minister's) falls on or after the
+// period's start, otherwise RETURNING. Worked out from dates, never the
+// saved ApptType. Replaces "First-time/Follow-up" (any saved Follow-up in
+// the period => follow-up).
+function recipientFirstEverDates(){
+  const first = new Map();
+  sessions.forEach(s=>{
+    if(s.status!=='Completed' || s.apptType==='Drop-in' || s.apptType==='Training' || s.apptType==='Journey' || !s.date) return;
+    const key = s.recipName.trim().toLowerCase();
+    if(!first.has(key) || s.date < first.get(key)) first.set(key, s.date);
+  });
+  return first;
+}
+function splitNewReturning(list, periodFrom, firstEver){
+  firstEver = firstEver || recipientFirstEverDates();
+  const seen = new Set();
+  let newCount=0, returning=0;
+  list.forEach(s=>{
+    const key = s.recipName.trim().toLowerCase();
+    if(seen.has(key)) return;
+    seen.add(key);
+    const f = firstEver.get(key) || s.date;
+    if(!periodFrom || f >= periodFrom) newCount++; else returning++;
+  });
+  return { newCount, returning, total: seen.size };
+}
+function completedStats(){
+  const all = mySessions().filter(s=>s.status==='Completed');
+  const now = new Date();
+  const thisYearStart = new Date(now.getFullYear(),0,1);
+  const lastYearStart = new Date(now.getFullYear()-1,0,1);
+  const lastYearSameDay = new Date(now.getFullYear()-1, now.getMonth(), now.getDate());
+  const between = (start,end)=> all.filter(s=>{ const d=new Date(s.date+'T00:00'); return d>=start && d<=end; });
+  const ytdThis = between(thisYearStart, now);
+  const ytdLast = between(lastYearStart, lastYearSameDay);
+  // Per-recipient, not per-session: New vs Returning by first-ever session
+  // date, so the two add up to unique recipients, not total sessions.
+  const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const firstEver = recipientFirstEverDates();
+  const recip = splitNewReturning(ytdThis, ymd(thisYearStart), firstEver);
+  const recipLast = splitNewReturning(ytdLast, ymd(lastYearStart), firstEver);
+  const recipLifetime = splitNewReturning(all, null, firstEver);
+  const monthCount = now.getMonth()+1;
+  const monthly = Array.from({length:monthCount},(_,m)=> ytdThis.filter(s=> new Date(s.date+'T00:00').getMonth()===m).length);
+  const monthlyLast = Array.from({length:monthCount},(_,m)=> ytdLast.filter(s=> new Date(s.date+'T00:00').getMonth()===m).length);
+  return { ytdThis: ytdThis.length, ytdLast: ytdLast.length,
+    uniqueRecipients: recip.total, uniqueRecipientsLast: recipLast.total,
+    newRecip: recip.newCount, returningRecip: recip.returning,
+    newRecipLast: recipLast.newCount, returningRecipLast: recipLast.returning,
+    lifetimeSessions: all.length,
+    lifetimeUnique: recipLifetime.total,
+    newRecipLifetime: recipLifetime.newCount, returningRecipLifetime: recipLifetime.returning,
+    firstSessionDate: all.length ? all.reduce((min,s)=> s.date<min ? s.date : min, all[0].date) : null,
+    monthly, monthlyLast, now };
+}
+function renderCompletedStats(){
+  const st = completedStats();
+  const now = st.now;
+  const rangeLabel = `${fmtShort(isoDate(new Date(now.getFullYear(),0,1)))} – ${fmtShort(isoDate(now))}`;
+  const lastYearLabel = `${fmtShort(isoDate(new Date(now.getFullYear()-1,0,1)))} – ${fmtShort(isoDate(new Date(now.getFullYear()-1, now.getMonth(), now.getDate())))}`;
+  const monthNamesLong=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const lifetimeLabel = st.firstSessionDate ? `Since ${monthNamesLong[new Date(st.firstSessionDate+'T00:00').getMonth()]} ${new Date(st.firstSessionDate+'T00:00').getFullYear()}` : 'All time';
+  const delta = st.ytdLast===0 ? null : Math.round((st.ytdThis-st.ytdLast)/st.ytdLast*100);
+  const deltaHtml = delta===null ? '' : `<span class="stat-delta ${delta>=0?'up':'down'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}%</span>`;
+  const uniqueDelta = st.uniqueRecipientsLast===0 ? null : Math.round((st.uniqueRecipients-st.uniqueRecipientsLast)/st.uniqueRecipientsLast*100);
+  const uniqueDeltaHtml = uniqueDelta===null ? '' : `<span class="stat-delta ${uniqueDelta>=0?'up':'down'}">${uniqueDelta>=0?'▲':'▼'} ${Math.abs(uniqueDelta)}%</span>`;
+  const splitLine = (n,label,isFollowUp)=> `<span class="split-line"><span class="dot" style="background:var(${isFollowUp?'--primary':'--muted-bar'})"></span>${n} ${label}</span>`;
+  const monthNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const maxMonthly = Math.max(1, ...st.monthly, ...st.monthlyLast);
+  const bars = st.monthly.map((v,i)=>{
+    const vLast = st.monthlyLast[i] || 0;
+    const h = Math.max(6, Math.round(v/maxMonthly*54));
+    const hLast = Math.max(vLast>0?4:0, Math.round(vLast/maxMonthly*54));
+    return `<div class="trend-bar" title="${monthNames[i]} ${now.getFullYear()}: ${v} completed · ${monthNames[i]} ${now.getFullYear()-1}: ${vLast} completed">
+      <div class="trend-bar-pair">
+        <span class="trend-bar-fill last" style="height:${hLast}px;"></span>
+        <div class="trend-bar-current">
+          <span class="trend-value">${v}</span>
+          <span class="trend-bar-fill" style="height:${h}px;"></span>
+        </div>
+      </div>
+      <span class="trend-label">${monthNames[i]}</span>
+    </div>`;
+  }).join('');
+  $('#completedStats').innerHTML = `
+    <div class="stat-combo">
+      <div class="stat-combo-grid">
+        <span class="combo-head"></span>
+        <span class="combo-head">YTD</span>
+        <span class="combo-head">Last Year</span>
+        <span class="combo-head">Lifetime</span>
+
+        <span class="combo-label">Sessions</span>
+        <span class="combo-value"><span class="combo-num">${st.ytdThis}</span></span>
+        <span class="combo-value"><span class="combo-num">${st.ytdLast}</span>${deltaHtml}</span>
+        <span class="combo-value"><span class="combo-num">${st.lifetimeSessions}</span></span>
+
+        <span class="combo-label row-divider">Unique Recipients</span>
+        <span class="combo-value row-divider"><span class="combo-num">${st.uniqueRecipients}</span></span>
+        <span class="combo-value row-divider"><span class="combo-num">${st.uniqueRecipientsLast}</span>${uniqueDeltaHtml}</span>
+        <span class="combo-value row-divider"><span class="combo-num">${st.lifetimeUnique}</span></span>
+
+        <span class="combo-label"></span>
+        <span class="combo-split">${splitLine(st.newRecip,'new')}${splitLine(st.returningRecip,'returning',true)}</span>
+        <span class="combo-split">${splitLine(st.newRecipLast,'new')}${splitLine(st.returningRecipLast,'returning',true)}</span>
+        <span class="combo-split">${splitLine(st.newRecipLifetime,'new')}${splitLine(st.returningRecipLifetime,'returning',true)}</span>
+
+        <span class="combo-label"></span>
+        <span class="combo-range">${rangeLabel}</span>
+        <span class="combo-range">${lastYearLabel}</span>
+        <span class="combo-range">${lifetimeLabel}</span>
+      </div>
+    </div>
+    <div class="trend-chart">
+      <div class="trend-title-row">
+        <div class="trend-title">Completed sessions by month</div>
+        <div class="trend-legend"><span class="legend-dot this"></span>${now.getFullYear()}<span class="legend-dot last"></span>${now.getFullYear()-1}</div>
+      </div>
+      <div class="trend-scroll"><div class="trend-bars">${bars}</div></div>
+    </div>`;
+}
+
+/* =========================================================================
+   BLACKOUT DATES — same accordion pattern, filtered to my own entries
+========================================================================= */
+function fmtBlackoutRange(d){
+  if(!d.endDate || d.endDate===d.date) return fmtDate(new Date(d.date+'T00:00'));
+  return `${fmtDate(new Date(d.date+'T00:00'))} – ${fmtDate(new Date(d.endDate+'T00:00'))}`;
+}
+function fmtBlackoutRangeShort(d){
+  if(!d.endDate || d.endDate===d.date) return fmtShort(d.date);
+  return `${fmtShort(d.date)} – ${fmtShort(d.endDate)}`;
+}
+// A blackout counts as admin-added when SharePoint's own "Created By" on the
+// item is someone other than this minister (they add their own here, signed
+// in as themselves). Unknown creator (blank email) is never labeled - better
+// to miss a label than to wrongly tell someone an admin added their entry.
+function blackoutAddedByAdmin(d){
+  if(!d.createdByEmail) return false;
+  const mine = [me.signInEmail, account.username].map(x=>(x||'').trim().toLowerCase()).filter(Boolean);
+  return !mine.includes(d.createdByEmail);
+}
+function renderBlackouts(){
+  const box = $('#blackoutGroups'); const noResults = $('#blackoutNoResults');
+  const opened = openState(box);
+  const range = $('#blackoutRange').value;
+  const today = isoDate(new Date());
+  // A range entry counts as "past" only once its whole span (end date if
+  // it has one, otherwise the single date) is behind today - a range still
+  // in progress stays in Upcoming.
+  const isPast = b => (b.endDate||b.date) < today;
+  const all = blackouts.filter(b=> b.ministerName.trim().toLowerCase()===me.name.trim().toLowerCase());
+  const mine = all
+    .filter(b=> range==='Upcoming' ? !isPast(b) : range==='Past' ? isPast(b) : true)
+    .sort((a,b)=> range==='Past' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date));
+
+  const helptexts = { Upcoming:'Your upcoming time off, soonest first.', All:'All your time off on file.', Past:'Your past time off, most recent first.' };
+  $('#blackoutHelptext').textContent = helptexts[range] || helptexts.Upcoming;
+  const noResultsText = { Upcoming:'No upcoming time off.', All:'No time off on file.', Past:'No past time off on file.' };
+  noResults.textContent = noResultsText[range] || noResultsText.Upcoming;
+
+  noResults.hidden = mine.length>0;
+  if(!mine.length){ box.innerHTML=''; return; }
+  // The "next unavailable" summary always reflects the true next upcoming
+  // entry, regardless of which range is currently being viewed below -
+  // falls back to the most recent past entry if nothing is upcoming.
+  const upcomingSorted = all.filter(b=>!isPast(b)).sort((a,b)=>a.date.localeCompare(b.date));
+  const summary = upcomingSorted.length
+    ? `<span class="next">Next unavailable: ${fmtBlackoutRangeShort(upcomingSorted[0])}</span>`
+    : `Last: ${fmtBlackoutRangeShort(all.slice().sort((a,b)=>b.date.localeCompare(a.date))[0])}`;
+  box.innerHTML = groupRow(me.name, initials(me.name), me.name,
+    `${mine.length} date${mine.length===1?'':'s'}`,
+    summary,
+    mine.map(d=>`<div class="sess-row">
+      <div>
+        <div style="font-weight:600;">${fmtBlackoutRange(d)}${blackoutAddedByAdmin(d) ? ' <span class="tag">Added by admin</span>' : ''}</div>
+        ${d.notes?`<div class="sess-meta">${escapeHtml(d.notes)}</div>`:''}
+      </div>
+      <div class="sess-actions">
+        <button class="icon-btn" onclick="openBlackoutModal(${d.id})" title="Edit" aria-label="Edit this time off">${ICONS.pencil}</button>
+        <button class="icon-btn danger" onclick="deleteBlackout(${d.id})" title="Remove" aria-label="Remove this time off">${ICONS.trash}</button>
+      </div>
+    </div>`).join(''), opened.has(me.name) ? opened.get(me.name) : true);
+}
+let blackoutEditId = null;
+window.setBlackoutMode = function(mode){
+  $('#boModeSingle').classList.toggle('active', mode==='single');
+  $('#boModeRange').classList.toggle('active', mode==='range');
+  $('#boEndDateField').hidden = mode!=='range';
+  $('#boDateLabel').textContent = mode==='range' ? 'Start Date *' : 'Date *';
+};
+window.openBlackoutModal = function(id){
+  const b = id!=null ? blackouts.find(x=>x.id===id) : null;
+  blackoutEditId = b ? b.id : null;
+  $('#blackoutModalTitle').textContent = b ? 'Edit Time Off' : 'Request Time Off';
+  $('#blackoutModalMsg').textContent = '';
+  $('#boDate').value = b ? b.date : '';
+  $('#boEndDate').value = b ? (b.endDate||'') : '';
+  $('#boNotes').value = b ? b.notes : '';
+  setBlackoutMode(b && b.endDate ? 'range' : 'single');
+  $('#blackoutModal').classList.add('open');
+  $('#boDate').focus();
+};
+async function saveBlackout(){
+  const msg = $('#blackoutModalMsg'); msg.innerHTML='';
+  const date = $('#boDate').value;
+  const isRange = $('#boModeRange').classList.contains('active');
+  const endDate = isRange ? $('#boEndDate').value : null;
+  const notes = $('#boNotes').value.trim();
+  if(!date || (isRange && !endDate)){
+    showFormError(msg, `Please fill in the date${isRange?' range.':'.'}`); return;
+  }
+  if(isRange && endDate < date){
+    showFormError(msg, 'End date must be on or after the start date.'); return;
+  }
+  const fields = { Title: me.name, BlackoutDate: new Date(date+'T00:00').toISOString(), EndDate: endDate ? new Date(endDate+'T00:00').toISOString() : null, Notes: notes };
+  try{
+    if(blackoutEditId) await updateItem('blackouts', blackoutEditId, fields);
+    else await createItem('blackouts', fields);
+    $('#blackoutModal').classList.remove('open');
+    await loadAll();
+  }catch(e){
+    showFormError(msg, `Save failed: ${e.message}`);
+  }
+}
+window.deleteBlackout = async function(id){
+  const b = blackouts.find(x=>x.id===id);
+  if(!(await askConfirm(`Remove this time off${b?' ('+fmtBlackoutRangeShort(b)+')':''}?`))) return;
+  await deleteItem('blackouts', id);
+  await loadAll();
+};
+
+/* =========================================================================
+   CONFIRM DIALOG
+========================================================================= */
+let confirmResolver = null;
+function closeConfirm(result){
+  $('#confirmModal').classList.remove('open');
+  if(confirmResolver){ confirmResolver(result); confirmResolver = null; }
+}
+function askConfirm(message){
+  return new Promise(resolve=>{
+    confirmResolver = resolve;
+    $('#confirmMsg').textContent = message;
+    $('#confirmModal').classList.add('open');
+    $('#btnConfirmCancel').focus();
+  });
+}
+
+/* =========================================================================
+   WIRING
+========================================================================= */
+// A search input's own clear (x) button, shown only once there's text to
+// clear. Clearing re-fires the input's existing 'input' listener (whatever
+// that tab's own render function is) instead of duplicating it.
+function wireSearchClear(inputId){
+  const input = document.getElementById(inputId);
+  const btn = input.parentElement.querySelector('.search-clear');
+  const toggle = ()=>{ btn.hidden = !input.value; };
+  input.addEventListener('input', toggle);
+  btn.addEventListener('click', ()=>{
+    input.value = '';
+    input.dispatchEvent(new Event('input'));
+    input.focus();
+  });
+  toggle();
+}
+let appWired = false;
+
+/* =========================================================================
+   PUSH NOTIFICATIONS (added 2026-10-21)
+
+   A minister turns notifications on once per device here. The browser's
+   push subscription goes to the intake Worker (cloudflare-worker/, routes
+   /api/push/*), which keeps it in the PushSubscriptions SharePoint list
+   and pushes to it when an admin books this minister on a session. The
+   Worker identifies the minister from their own Graph token, so a device
+   can only ever be registered to whoever is signed in on it.
+
+   iPhone/iPad only allow web push from an installed Home Screen app
+   (iOS 16.4+), so in plain Safari the card explains how to install
+   instead of offering a button that can't work. The card stays hidden
+   entirely until the Worker answers /api/push/key, so nothing shows
+   before push has been set up there.
+========================================================================= */
+const PUSH_API = "https://fphm-intake-func.ajjamoore.workers.dev/api/push";
+let pushPublicKey = null;
+let pushBusy = false;
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const PUSH_SUPPORTED = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+if('serviceWorker' in navigator){
+  Promise.reject(new Error('not in the demo')).catch(e=>console.warn('Service worker not registered:', e.message));
+}
+
+async function pushApi(path, body){
+  const token = await getToken();
+  const res = await fetch(PUSH_API + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify(body || {})
+  });
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+// What kind of device this is, for the admin's "who has notifications on"
+// list. iPadOS reports itself as a Mac, so touch support tells them apart.
+function pushDeviceLabel(){
+  const ua = navigator.userAgent;
+  if(/iPhone|iPod/.test(ua)) return 'iPhone';
+  if(/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+  if(/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android phone' : 'Android tablet';
+  if(/Windows/.test(ua)) return 'Windows PC';
+  if(/Macintosh/.test(ua)) return 'Mac';
+  if(/CrOS/.test(ua)) return 'Chromebook';
+  return 'Computer';
+}
+// This device's last registered endpoint. Kept because the browser drops
+// the subscription when notifications are blocked, and the Worker needs
+// the old endpoint to mark that device as blocked for the admin.
+const PUSH_ENDPOINT_KEY = 'fphm_push_endpoint';
+function storedPushEndpoint(){ try{ return localStorage.getItem(PUSH_ENDPOINT_KEY) || ''; }catch(e){ return ''; } }
+function storePushEndpoint(v){ try{ v ? localStorage.setItem(PUSH_ENDPOINT_KEY, v) : localStorage.removeItem(PUSH_ENDPOINT_KEY); }catch(e){} }
+async function registerPushSubscription(sub){
+  const json = sub.toJSON();
+  const old = storedPushEndpoint();
+  await pushApi('/subscribe', { subscription: json, device: pushDeviceLabel(), replaces: old && old !== json.endpoint ? old : undefined });
+  storePushEndpoint(json.endpoint);
+}
+// Runs when the app opens or comes back to the foreground (at most every
+// 6 hours): refreshes this device's "last opened" date for the admin, and
+// reports it as blocked if notifications were turned off in phone settings.
+let lastPushCheckin = 0;
+async function pushCheckin(){
+  if(!pushPublicKey || !PUSH_SUPPORTED) return;
+  // Every open: make sure a device that had notifications on still does.
+  // iPhone can drop the subscription (or reset permission) after an iOS or
+  // app update while the minister never touched the switch (2026-11-21).
+  const restored = await ensurePushStillOn().catch(()=>false);
+  if(restored) return;
+  if(Date.now() - lastPushCheckin < 6*3600*1000) return;
+  lastPushCheckin = Date.now();
+  try{
+    const sub = await currentPushSubscription();
+    if(sub && Notification.permission === 'granted'){ await registerPushSubscription(sub); return; }
+    const old = storedPushEndpoint();
+    if(old){
+      const r = await pushApi('/checkin', { endpoint: old, blocked: true, device: pushDeviceLabel() });
+      // The admin's list no longer has it (removed after a failed alert).
+      // Keep it while permission isn't denied, so #pushLostBanner can still
+      // offer to turn notifications back on (see ensurePushStillOn).
+      if(!r.found && Notification.permission === 'denied') storePushEndpoint('');
+    }
+  }catch(e){}
+}
+// Returns true when it re-subscribed this device. Only acts when this
+// device had notifications on (a stored endpoint) and now has no
+// subscription: with permission still granted it subscribes again quietly;
+// if permission went back to "ask" it shows #pushLostBanner so one tap
+// turns them back on (iPhone only allows asking from a tap).
+async function ensurePushStillOn(){
+  const banner = $('#pushLostBanner');
+  const old = storedPushEndpoint();
+  const sub = await currentPushSubscription();
+  if(sub || !old){ banner.hidden = true; return false; }
+  if(Notification.permission === 'granted'){
+    try{
+      const reg = await navigator.serviceWorker.ready;
+      const fresh = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(pushPublicKey) });
+      await registerPushSubscription(fresh); // replaces the old endpoint
+      banner.hidden = true;
+      renderPushCard('');
+      return true;
+    }catch(e){
+      // Some browsers only subscribe from a tap; fall through to the banner.
+    }
+  }
+  banner.hidden = Notification.permission === 'denied';
+  return false;
+}
+window.restorePush = async function(){
+  $('#pushLostBanner').hidden = true;
+  await enablePush();
+  if(!(await currentPushSubscription().catch(()=>null)) && Notification.permission !== 'denied') $('#pushLostBanner').hidden = false;
+};
+function urlB64ToUint8(s){
+  s = s.replace(/-/g,'+').replace(/_/g,'/');
+  while(s.length % 4) s += '=';
+  return Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+}
+async function currentPushSubscription(){
+  if(!PUSH_SUPPORTED) return null;
+  const reg = await navigator.serviceWorker.ready;
+  return reg.pushManager.getSubscription();
+}
+async function initPush(){
+  try{
+    const res = await fetch(PUSH_API + '/key');
+    if(!res.ok) return;
+    pushPublicKey = (await res.json()).publicKey || null;
+  }catch(e){ return; }
+  if(!pushPublicKey) return;
+  // Re-send an existing subscription quietly, in case the browser rotated
+  // it or it was registered before a roster change. This is also the
+  // device's check-in for the admin's notification status list.
+  pushCheckin();
+  renderPushCard();
+}
+// The on/off switch at the top of the Messages tab. Messages still arrive
+// in the tab either way; the switch is only about phone notifications.
+async function renderPushCard(msg){
+  const section = $('#pushSection'), row = $('#pushRow');
+  if(!pushPublicKey){ section.hidden = true; return; }
+  let inner;
+  if(!PUSH_SUPPORTED){
+    if(IS_IOS && !IS_STANDALONE){
+      inner = `<div class="helptext">To get phone notifications on iPhone, tap Share, then <em>Add to Home Screen</em>, and open My FPHM from your Home Screen.</div>`;
+    } else { section.hidden = true; return; }
+  } else if(Notification.permission === 'denied'){
+    inner = `<div class="helptext">Phone notifications are blocked for this app. Allow them in your phone or browser settings to turn them on.</div>`;
+  } else {
+    const sub = await currentPushSubscription().catch(()=>null);
+    const on = !!(sub && Notification.permission === 'granted');
+    inner = `<label class="push-toggle"><input type="checkbox" role="switch" ${on?'checked':''} onchange="this.checked ? enablePush() : disablePush()"><span class="track" aria-hidden="true"></span>${on ? 'On' : 'Off'}</label>`
+      + (on ? `<button class="btn secondary" type="button" onclick="testPush()">Send a test</button>` : '');
+  }
+  row.innerHTML = inner;
+  $('#pushStatus').textContent = msg || '';
+  section.hidden = false;
+  $('#navSettings').hidden = false;
+}
+window.testPush = async function(){
+  try{
+    const r = await pushApi('/test');
+    // r.results (Worker 2026-11-13+) says what each device's push service
+    // answered, so a refusal (e.g. from Apple) is visible instead of silent.
+    const refused = (r.results||[]).filter(x=>!x.ok);
+    let msg;
+    if(!r.devices && !r.sent && !(r.results||[]).length) msg = 'No devices found for you. Try turning notifications off and on again.';
+    else if(r.sent) msg = 'Test sent. It should arrive in a few seconds. ' + (IS_IOS ? 'On iPhone, lock your phone or go to the Home Screen to see it. If nothing appears, open the iPhone Settings app, tap Notifications, then My FPHM, and turn on Allow Notifications and Lock Screen and Banners.' : 'If nothing appears, check that notifications are allowed for this app in your device settings.');
+    else msg = 'Test not delivered.';
+    if(refused.length) msg += ' Refused: ' + refused.map(x=>`${x.device||'device'} (${x.status||'no answer'}${x.reason?' '+x.reason:''})`).join(', ') + '. Try turning notifications off and on again; if it still fails, tell your admin this message.';
+    await renderPushCard(msg);
+  }catch(e){
+    await renderPushCard('Test failed: ' + e.message);
+  }
+};
+window.enablePush = async function(){
+  if(pushBusy) return;
+  pushBusy = true;
+  try{
+    const permission = await Notification.requestPermission();
+    if(permission !== 'granted'){ await renderPushCard(permission === 'denied' ? '' : 'Notifications were not turned on.'); return; }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64ToUint8(pushPublicKey) });
+    await registerPushSubscription(sub);
+    await renderPushCard('');
+  }catch(e){
+    await renderPushCard('Could not turn on notifications: ' + e.message);
+  }finally{ pushBusy = false; }
+};
+window.disablePush = async function(){
+  if(pushBusy) return;
+  pushBusy = true;
+  try{
+    const sub = await currentPushSubscription();
+    if(sub){
+      await pushApi('/unsubscribe', { endpoint: sub.endpoint }).catch(()=>{});
+      await sub.unsubscribe();
+    }
+    const old = storedPushEndpoint();
+    if(old && (!sub || old !== sub.endpoint)) await pushApi('/unsubscribe', { endpoint: old }).catch(()=>{});
+    storePushEndpoint('');
+    $('#pushLostBanner').hidden = true;
+    await renderPushCard('');
+  }catch(e){
+    await renderPushCard('Could not turn off notifications: ' + e.message);
+  }finally{ pushBusy = false; }
+};
+/* =========================================================================
+   MESSAGES (added 2026-10-21)
+
+   Every session notification the Scheduler sends is also saved by the
+   intake Worker (/api/messages/*, MinisterMessages list), so a minister
+   who missed it on their phone - or never turned push on - still sees it
+   here. The tab stays hidden until the Worker answers, so nothing shows
+   before that list exists. Opening the tab marks everything read; unread
+   ones keep their highlight until the next refresh so you can still see
+   which were new.
+========================================================================= */
+const MESSAGES_API = "https://fphm-intake-func.ajjamoore.workers.dev/api/messages";
+let myMessages = [];
+let messagesReady = false;
+
+async function messagesApi(path, body){
+  const token = await getToken();
+  const res = await fetch(MESSAGES_API + path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+    body: JSON.stringify(body || {})
+  });
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+  return data;
+}
+async function loadMessages(){
+  try{
+    myMessages = (await messagesApi('/list')).messages || [];
+    messagesReady = true;
+  }catch(e){
+    console.warn('Messages unavailable:', e.message);
+    return;
+  }
+  $('#navMessages').hidden = false;
+  renderMessages();
+}
+function unreadCount(){ return myMessages.filter(m=>!m.read).length; }
+function updateMessageBadge(){
+  const n = unreadCount();
+  const badge = $('#msgBadge');
+  badge.hidden = !n;
+  badge.textContent = n > 99 ? '99+' : String(n);
+  $('#navMessages').setAttribute('aria-label', n ? `Messages, ${n} unread` : 'Messages');
+  // App icon badge on an installed portal, where the phone supports it.
+  try{
+    if(n && navigator.setAppBadge) navigator.setAppBadge(n);
+    else if(!n && navigator.clearAppBadge) navigator.clearAppBadge();
+  }catch(e){}
+}
+// Chip label and colour for a message, from its title (the Worker's
+// SESSION_TITLES): green for booked, amber for a time change, red for
+// canceled or taken off.
+function messageKind(m){
+  const t = (m.title||'').toLowerCase();
+  if(t.includes('canceled')) return { cls:'canceled', label:'Canceled' };
+  if(t.includes('taken off')) return { cls:'canceled', label:'Taken off' };
+  if(t.includes('changed')) return { cls:'changed', label:'Time changed' };
+  if(t.includes('booked')) return { cls:'booked', label:'Booked' };
+  return { cls:'changed', label: m.title || 'Message' };
+}
+// Body is "Recipient · session date/time".
+function messageParts(m){
+  const parts = String(m.body||'').split(' · ');
+  return parts.length > 1 ? { recip: parts[0], detail: parts.slice(1).join(' · ') } : { recip: '', detail: m.body||'' };
+}
+function messageWhen(m){
+  const d = new Date(m.created);
+  return isNaN(d) ? '' : `${d.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${fmtTime(d)}`;
+}
+function messageChipHtml(m){
+  const k = messageKind(m);
+  return `<span class="msg-chip ${k.cls}">${escapeHtml(k.label)}</span>`;
+}
+function messageDetailHtml(m, noWhen){
+  const when = noWhen ? '' : messageWhen(m);
+  return `<span class="msg-detail">${escapeHtml(messageParts(m).detail)}</span>
+    ${when ? `<span class="msg-received">Sent ${escapeHtml(when)}</span>` : ''}`;
+}
+function dismissBtnHtml(ids, label){
+  return `<button type="button" class="msg-dismiss" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" onclick='dismissMessages(${escapeHtml(JSON.stringify(ids))})'>${ICONS.close}</button>`;
+}
+// The session a message is about, if it's still on my schedule. A canceled
+// session, or one I was taken off, has none, so its message gets no link.
+function messageSession(m){
+  if(!m.sessionId || !me) return null;
+  return mySessions().find(s=>s.id===m.sessionId && s.status!=='Waiting') || null;
+}
+function viewSessionBtnHtml(m, cls){
+  return messageSession(m) ? `<button type="button" class="${cls||'link-btn'}" onclick="viewMessageSession(${m.sessionId})">View session</button>` : '';
+}
+// Opens the session on Schedule (or Completed Sessions once it's done),
+// clearing anything that would hide it, then scrolls to it and makes it glow.
+window.viewMessageSession = function(sessionId){
+  const s = mySessions().find(x=>x.id===sessionId);
+  if(!s){ notifyError("That session isn't on your schedule any more."); return; }
+  const done = s.status === 'Completed';
+  if(done){
+    completedBy = 'recipient';
+    $('#completedSearch').value = '';
+    $('#completedSearch').dispatchEvent(new Event('input'));
+  } else {
+    $('#search').value = '';
+    $('#search').dispatchEvent(new Event('input'));
+    const past = new Date(s.date+'T'+s.endTime) < new Date();
+    const range = $('#range').value;
+    if((range==='Upcoming' && past) || (range==='Past' && !past)){ $('#range').value = 'All'; }
+  }
+  switchTab(done ? 'completed' : 'schedule');
+  if(done) renderCompleted(); else renderSchedule();
+  const box = done ? $('#completedGroups') : $('#scheduleGroups');
+  const row = box.querySelector(`.sess-row[data-sid="${sessionId}"]`);
+  if(!row) return;
+  const g = row.closest('.group');
+  if(g && !g.classList.contains('open')){
+    g.classList.add('open');
+    g.querySelector('.group-row')?.setAttribute('aria-expanded','true');
+  }
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+  setTimeout(()=>row.scrollIntoView({behavior:'smooth', block:'center'}), 50);
+};
+let messageTab = 'unread';
+function renderMessages(){
+  updateMessageBadge();
+  const list = $('#messageList');
+  const opened = openState(list);
+  const unread = messageTab === 'unread';
+  const shown = myMessages.filter(m => unread ? !m.read : m.read);
+  document.querySelectorAll('[data-msgtab]').forEach(b=>{
+    const active = b.dataset.msgtab === messageTab;
+    b.classList.toggle('active', active);
+    if(active) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+    if(b.dataset.msgtab === 'unread'){ const n = unreadCount(); b.textContent = n ? `Unread (${n})` : 'Unread'; }
+  });
+  const empty = $('#messagesEmpty');
+  empty.hidden = shown.length > 0;
+  empty.textContent = unread
+    ? (myMessages.length ? "You're all caught up. Earlier messages are under Read." : "No messages yet. You'll see one here whenever you're booked for a session.")
+    : 'No read messages yet.';
+  $('#btnMarkAllRead').hidden = !(unread && shown.length);
+  $('#btnDeleteAllRead').hidden = unread || !shown.length;
+  // myMessages is newest first, so each group's first entry is its newest
+  // and groups come out in newest-first order too.
+  const groups = new Map();
+  shown.forEach(m=>{
+    const key = messageParts(m).recip || 'Other';
+    if(!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
+  });
+  list.innerHTML = [...groups.entries()].map(([recip, msgs])=>{
+    const newest = msgs[0], older = msgs.slice(1);
+    const key = 'msg-' + recip;
+    const wasOpen = opened.get(key) || false;
+    const ids = msgs.map(m=>m.id);
+    const toggle = `onclick="const g=this.closest('.group');g.classList.toggle('open');g.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded',g.classList.contains('open')))" aria-expanded="${wasOpen}"`;
+    const earlier = `${older.length} earlier message${older.length===1?'':'s'}`;
+    // Full-width buttons stacked (View session, then Mark as read/unread),
+    // the newest message's sent time under them; the Show/Hide earlier link
+    // (if any) sits on its own row below.
+    const newestWhen = messageWhen(newest);
+    const foot = `<div class="msg-foot">
+        ${viewSessionBtnHtml(newest, 'btn')}
+        <button type="button" class="btn secondary" onclick='${unread ? 'markMessagesRead' : 'markMessagesUnread'}(${escapeHtml(JSON.stringify(ids))})'>${unread ? 'Mark as read' : 'Mark as unread'}</button>
+        ${newestWhen ? `<span class="msg-received">Sent ${escapeHtml(newestWhen)}</span>` : ''}
+      </div>
+      ${older.length ? `<div class="msg-expand-row"><button type="button" class="msg-expand" ${toggle}><span class="when-closed">Show ${earlier}</span><span class="when-open">Hide ${earlier}</span>${ICONS.chevron}</button></div>` : ''}`;
+    return `<div class="group msg${foot?' has-foot':''}${wasOpen?' open':''}" data-key="${escapeHtml(key)}">
+      <div class="msg-head">
+        <button class="group-row" ${older.length ? toggle : 'style="cursor:default;"'}>
+          <span class="group-main">
+            <span class="group-name-row">
+              <span class="group-name">${escapeHtml(recip)}</span>
+              ${messageChipHtml(newest)}
+              <span class="group-count">${msgs.length} message${msgs.length===1?'':'s'}</span>
+            </span>
+            ${messageDetailHtml(newest, true)}
+          </span>
+        </button>
+        ${dismissBtnHtml(ids, msgs.length > 1 ? `Dismiss all ${msgs.length} messages about ${recip}` : `Dismiss message about ${recip}`)}
+      </div>
+      ${foot}
+      ${older.length ? `<div class="group-body"><div class="group-body-inner">${older.map(m=>`<div class="msg-older"><span class="msg-line">${messageChipHtml(m)}${messageDetailHtml(m)}${m.sessionId !== newest.sessionId ? viewSessionBtnHtml(m) : ''}</span>${dismissBtnHtml([m.id], 'Dismiss this message')}</div>`).join('')}</div></div>` : ''}
+    </div>`;
+  }).join('');
+}
+window.markMessagesRead = async function(ids){
+  const want = new Set(ids);
+  const changed = myMessages.filter(m=>!m.read && want.has(m.id)).map(m=>m.id);
+  if(!changed.length) return;
+  myMessages.forEach(m=>{ if(want.has(m.id)) m.read = true; });
+  renderMessages();
+  try{ await messagesApi('/read', { ids: changed }); }
+  catch(e){ console.warn('Could not mark messages read:', e.message); }
+};
+window.markMessagesUnread = async function(ids){
+  const want = new Set(ids);
+  const changed = myMessages.filter(m=>m.read && want.has(m.id)).map(m=>m.id);
+  if(!changed.length) return;
+  myMessages.forEach(m=>{ if(want.has(m.id)) m.read = false; });
+  renderMessages();
+  try{ await messagesApi('/read', { ids: changed, unread: true }); }
+  catch(e){
+    myMessages.forEach(m=>{ if(want.has(m.id)) m.read = true; });
+    renderMessages();
+    notifyError('Could not mark as unread: ' + e.message);
+  }
+};
+window.markAllMessagesRead = function(){
+  return markMessagesRead(myMessages.filter(m=>!m.read).map(m=>m.id));
+};
+window.deleteAllReadMessages = function(){
+  const ids = myMessages.filter(m=>m.read).map(m=>m.id);
+  if(ids.length) return dismissMessages(ids, (ids.length === 1 ? 'Delete your 1 read message?' : `Delete all ${ids.length} read messages?`) + " This can't be undone.");
+};
+window.dismissMessages = async function(ids, prompt){
+  const n = ids.length;
+  if(!(await askConfirm(prompt || (n > 1 ? `Dismiss these ${n} messages?` : 'Dismiss this message?')))) return;
+  const want = new Set(ids);
+  const before = myMessages;
+  myMessages = myMessages.filter(m=>!want.has(m.id));
+  renderMessages();
+  try{ await messagesApi('/delete', { ids }); }
+  catch(e){
+    myMessages = before;
+    renderMessages();
+    notifyError('Could not dismiss: ' + e.message);
+  }
+};
+// Header Refresh button: reloads sessions, time off and messages in place,
+// keeping the current tab (renderers never switch tabs).
+window.refreshPortalData = async function(){
+  const btn = $('#btnRefresh'), label = $('#btnRefreshLabel');
+  if(btn.disabled) return;
+  btn.disabled = true; label.textContent = 'Refreshing…';
+  try{
+    await Promise.all([loadAll(), loadMessages()]);
+  }catch(e){
+    notifyError('Could not refresh: ' + e.message);
+  }finally{ btn.disabled = false; label.textContent = 'Refresh Data'; }
+};
+let messagesWired = false;
+function initMessages(){
+  loadMessages().then(()=>{
+    // A tapped notification opens the portal with ?tab=messages.
+    if(messagesReady && new URLSearchParams(location.search).get('tab') === 'messages') switchTab('messages');
+  });
+  if(messagesWired) return;
+  messagesWired = true;
+  document.querySelectorAll('[data-msgtab]').forEach(b=>b.addEventListener('click', ()=>{ messageTab = b.dataset.msgtab; renderMessages(); }));
+  // Pick up new messages when the app comes back to the foreground.
+  document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState === 'visible' && account){ loadMessages(); pushCheckin(); } });
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.addEventListener('message', (e)=>{ if(e.data && e.data.type === 'push') loadMessages(); });
+  }
+}
+
+function wireApp(){
+  if(appWired) return;
+  appWired = true;
+  document.querySelectorAll('nav[aria-label="Primary"] button').forEach(b=>b.addEventListener('click', ()=>switchTab(b.dataset.tab)));
+  $('#search').addEventListener('input', renderSchedule);
+  wireSearchClear('search');
+  $('#range').addEventListener('change', renderSchedule);
+  $('#completedSearch').addEventListener('input', renderCompleted);
+  document.querySelectorAll('[data-completedby]').forEach(b=>b.addEventListener('click', ()=>{ completedBy = b.dataset.completedby; renderCompleted(); }));
+  wireSearchClear('completedSearch');
+  $('#prayerListSearch').addEventListener('input', renderPrayerList);
+  wireSearchClear('prayerListSearch');
+  $('#btnAddBlackout').addEventListener('click', ()=>openBlackoutModal());
+  $('#blackoutRange').addEventListener('change', renderBlackouts);
+  $('#btnBlackoutCancel').addEventListener('click', ()=>$('#blackoutModal').classList.remove('open'));
+  $('#btnBlackoutSave').addEventListener('click', saveBlackout);
+  $('#btnConfirmCancel').addEventListener('click', ()=>closeConfirm(false));
+  $('#btnConfirmOk').addEventListener('click', ()=>closeConfirm(true));
+  $('#btnIntakeViewClose').addEventListener('click', ()=>$('#intakeViewModal').classList.remove('open'));
+  $('#btnIntakeViewPrint').addEventListener('click', printIntakeView);
+  $('#btnNotesViewClose').addEventListener('click', ()=>$('#notesViewModal').classList.remove('open'));
+  document.querySelectorAll('.modal-bg').forEach(bg=>{
+    bg.addEventListener('click', (e)=>{
+      if(e.target!==bg || bg.id==='notesModal') return;
+      if(bg.id==='confirmModal') closeConfirm(false); else bg.classList.remove('open');
+    });
+  });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key!=='Escape') return;
+    if($('#confirmModal').classList.contains('open')) closeConfirm(false);
+    document.querySelectorAll('.modal-bg.open').forEach(bg=>{ if(bg.id!=='notesModal') bg.classList.remove('open'); });
+  });
+}
+function switchTab(tab){
+  document.querySelectorAll('nav[aria-label="Primary"] button').forEach(b=>{
+    const active = b.dataset.tab===tab;
+    b.classList.toggle('active', active);
+    if(active) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('main .panel').forEach(p=>p.classList.toggle('active', p.id==='panel-'+tab));
+  if(tab === 'messages'){ messageTab = 'unread'; renderMessages(); }
+  nlPortalSync();
+}
+
+/* ---- NEW LOOK (2026-12-13, the only look since 2027-01-01.3, Andrew) ----
+   body always has .newlook: plain text tabs, a bar along the bottom on
+   phones, Completed Sessions shown as Schedule > Past, "Blackout Dates"
+   called "Time off". Screens and data are unchanged. */
+const PNL_ICONS = {
+  schedule:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  prayerlist:'<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+  completed:'<path d="M5 12l5 5L20 7"/>',
+  blackouts:'<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  messages:'<path d="M4 5h16v11H9l-5 4z"/>',
+  settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'
+};
+function isNewLook(){ return document.body.classList.contains('newlook'); }
+window.nlPortalSub = function(which){
+  if(which==='past'){ switchTab('completed'); }
+  else { if($('#range').value!=='Upcoming'){ $('#range').value = 'Upcoming'; renderSchedule(); } switchTab('schedule'); }
+  window.scrollTo(0,0);
+};
+function nlPortalSync(){
+  const active = document.querySelector('main .panel.active');
+  const tab = active ? active.id.replace('panel-','') : 'schedule';
+  const onSched = tab==='schedule' || tab==='completed';
+  const sub = $('#nlPSub');
+  if(sub){
+    sub.classList.toggle('show', onSched);
+    sub.querySelectorAll('[data-nlp]').forEach(b=>b.classList.toggle('active', (b.dataset.nlp==='past') === (tab==='completed')));
+  }
+  // The Schedule button stays lit on Past in the new look.
+  if(isNewLook() && tab==='completed'){
+    const b = document.querySelector('nav[aria-label="Primary"] button[data-tab="schedule"]');
+    if(b){ b.classList.add('active'); b.setAttribute('aria-current','page'); }
+  }
+}
+(function nlPortalInit(){
+  document.querySelectorAll('nav[aria-label="Primary"] button[data-tab]').forEach(b=>{
+    const t = [...b.childNodes].find(n=>n.nodeType===3 && n.textContent.trim());
+    if(t){ const sp = document.createElement('span'); sp.className = 'pnl-lab'; sp.textContent = t.textContent; b.replaceChild(sp, t); }
+    if(PNL_ICONS[b.dataset.tab]) b.insertAdjacentHTML('afterbegin', `<svg class="pnl-ic" viewBox="0 0 24 24" aria-hidden="true">${PNL_ICONS[b.dataset.tab]}</svg>`);
+  });
+  const off = document.querySelector('nav[aria-label="Primary"] button[data-tab="blackouts"] .pnl-lab');
+  if(off) off.textContent = 'Time off';
+  nlPortalSync();
+})();
+
+init();
+</script>
+</body>
+</html>
