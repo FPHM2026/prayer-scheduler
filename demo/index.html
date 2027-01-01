@@ -17,9 +17,9 @@
      question schema + rendering logic live in ONE place (../js/) so
      editing a question never needs touching more than that file. See
      CLAUDE.md "Intake Forms" section. -->
-<script src="../js/formConfig.js"></script>
-<script src="../js/formEngine.js"></script>
-<script src="../js/prayerSteps.js"></script>
+<script src="../js/formConfig.js?v=2027-01-01.8"></script>
+<script src="../js/formEngine.js?v=2027-01-01.8"></script>
+<script src="../js/prayerSteps.js?v=2027-01-01.8"></script>
 <style>
   /* Palette sampled from creeksidechurch.ca and the Freedom Prayer Healing Ministry
      page/logo (creeksidechurch.ca/freedom-prayer): --gold is the ministry's terracotta
@@ -1844,7 +1844,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.7";
+const APP_VERSION = "2027-01-01.8";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -10605,6 +10605,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.8', items: [
+    'Fixed: after an update, the Scheduler and My FPHM now always load the newest shared form code, so a change such as "Main prayer need" shows straight away instead of an older saved copy ("Chief prayer need") for a few minutes.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.7', items: [
     'Changed: notes written with the old Session Notes form also say "Main prayer need" when you open them to edit.'
   ]},
@@ -10619,10 +10622,6 @@ const CHANGE_LOG = [
     'New: what people asked for now also shows for a single month, with the year to date beside each line. Longer ranges list the other churches by name.',
     'New: an "Asked for, not received so far" column, and notes explaining physical healing and deliverance during inner healing. All of this is in the Word files too.',
     'Fixed: editing a session no longer drops its link to the session before it, and a session booked from the Waiting List or typed without picking the name is linked to the person\'s last session. The report also links older sessions saved without one.'
-  ]},
-  { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
-    'Changed: the New look is now the only look. The New look / Classic switch is gone from the top of the screen and from More on phones.',
-    'Changed (My FPHM): prayer ministers get the New look too: plain tabs (a bar along the bottom on phones), Completed Sessions is now Schedule > Past, and Blackout Dates is called Time off.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10630,6 +10629,10 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
+    'Changed: the New look is now the only look. The New look / Classic switch is gone from the top of the screen and from More on phones.',
+    'Changed (My FPHM): prayer ministers get the New look too: plain tabs (a bar along the bottom on phones), Completed Sessions is now Schedule > Past, and Blackout Dates is called Time off.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.2', items: [
     'Fixed: intake forms filled in before the church questions were reworded now show those two answers with their original questions ("Do you presently attend a church?" then "What church?"), so an old "Yes" no longer appears under "Which church?". Newer forms are unchanged.'
   ]},
