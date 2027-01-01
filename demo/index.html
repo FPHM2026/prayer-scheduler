@@ -864,6 +864,10 @@
   .intake-link-picker input{width:100%;margin-bottom:8px;}
   .intake-link-result{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);}
   .intake-link-result:last-child{border-bottom:none;}
+  .intake-link-result > span{min-width:0;overflow-wrap:anywhere;}
+  .intake-link-result .btn{flex:none;}
+  .completed-intake-link{margin:0 0 8px;}
+  .completed-intake-link .intake-link-block{margin-top:0;}
   .picker-cand{border:1px solid var(--border);border-radius:8px;margin-bottom:6px;overflow:hidden;}
   .picker-cand:last-child{margin-bottom:0;}
   .picker-row{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--bg);padding:8px 11px;cursor:pointer;font-size:var(--fs-sm);width:100%;border:none;text-align:left;font-family:inherit;}
@@ -1844,7 +1848,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.7";
+const APP_VERSION = "2027-01-01.8";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -3549,7 +3553,7 @@ function renderCompleted(){
   box.innerHTML = groups.map(g=>{
     const wasOpen = opened.has(g.key) ? opened.get(g.key) : false;
     return groupRow(g.key, initials(g.name), g.name, `${g.done.length} completed`, `Last: ${fmtShort(g.done[0].date)}`,
-      recipientLinksRowFor(g.name) + g.done.map(s=>completedSessionRow(s)).join(''), wasOpen);
+      recipientLinksRowFor(g.name, {noIntake:true}) + `<div class="completed-intake-link">${renderIntakeLinkBlock(personAnchorSession(g.name) || g.done[g.done.length-1])}</div>` + g.done.map(s=>completedSessionRow(s)).join(''), wasOpen);
   }).join('');
   renderCompletedStats();
 }
@@ -6772,7 +6776,8 @@ function renderIntake(){
     const body = `<p class="helptext">${escapeHtml(i.recipEmail||'No email given yet')}</p>
       <button type="button" class="btn" onclick="openIntakeDetail(${i.id})">View full intake form</button>
       ${archiveBtn}
-      <button type="button" class="btn danger" onclick="deleteIntakeForm(${i.id})">Delete</button>`;
+      <button type="button" class="btn danger" onclick="deleteIntakeForm(${i.id})">Delete</button>
+      ${i.status==='Submitted' && !linkedIds.has(i.id) ? intakePersonPickerHtml(i) : ''}`;
     // New look: Messages is folded in here, so an unread "new intake form"
     // message shows as a New tag on its form.
     if(isNewLook() && adminMessages.some(m=>!m.read && m.sessionId===i.id)) summary = '<span class="tag nl-new">New</span> ' + summary;
@@ -7227,6 +7232,8 @@ let intakeLinkPickerFor = null;
 window.toggleIntakeLinkPicker = function(sessionId){
   intakeLinkPickerFor = intakeLinkPickerFor===sessionId ? null : sessionId;
   renderSchedPlan();
+  renderCompleted();
+  setTimeout(()=>{ const el = document.getElementById('intakeLinkSearch-'+sessionId); if(el && el.offsetParent) el.focus({preventScroll:true}); }, 0);
 };
 window.linkIntakeForm = async function(sessionId, intakeId){
   await updateItem('sessions', sessionId, { IntakeResponseId: intakeId });
@@ -7282,13 +7289,20 @@ window.filterIntakeLinkResults = function(sessionId){
 function intakeLinkPickerResultsHtml(sessionId, query){
   const q = (query||'').trim().toLowerCase();
   const linkedIds = linkedIntakeResponseIds();
+  const me = sessions.find(x=>x.id===sessionId);
+  const contact = me ? String(me.recipContact||'').toLowerCase() : '';
+  const score = i => nameMatchScore(me ? me.recipName : '', i.recipName) + (i.recipEmail && contact.includes(i.recipEmail.toLowerCase()) ? 3 : 0);
   const matches = intakeResponses
     .filter(i => !linkedIds.has(i.id))
     .filter(i => !q || (i.recipName||'').toLowerCase().includes(q) || (i.recipEmail||'').toLowerCase().includes(q))
+    // Likely matches (same or similar name, same email) first, then
+    // submitted before in-progress/archived, then newest.
+    .sort((a,b)=> (score(b)-score(a)) || ((a.status==='Submitted')===(b.status==='Submitted') ? 0 : a.status==='Submitted' ? -1 : 1)
+      || (new Date(b.submittedAt||b.created||0) - new Date(a.submittedAt||a.created||0)))
     .slice(0, 8);
   if(!matches.length) return '<p class="helptext">No matching intake forms.</p>';
   return matches.map(i=>`<div class="intake-link-result">
-    <span>${escapeHtml(i.recipName||'(name not yet entered)')} <span class="helptext">${i.status==='Submitted'?'Submitted':i.status==='InProgress'?'In progress':'Archived'}${i.recipEmail?' · '+escapeHtml(i.recipEmail):''}</span></span>
+    <span>${!q && score(i)>0 ? '<span class="tag">Likely match</span> ' : ''}${escapeHtml(i.recipName||'(name not yet entered)')} <span class="helptext">${i.status==='Submitted'?'Submitted'+(i.submittedAt?' '+fmtShort(i.submittedAt.split('T')[0]):''):i.status==='InProgress'?'In progress':'Archived'}${i.recipEmail?' · '+escapeHtml(i.recipEmail):''}</span></span>
     <button type="button" class="btn secondary" onclick="linkIntakeForm(${sessionId},${i.id})">Link</button>
   </div>`).join('');
 }
@@ -7296,6 +7310,97 @@ function renderIntakeLinkPicker(sessionId){
   return `<div class="intake-link-picker">
     <input type="text" id="intakeLinkSearch-${sessionId}" placeholder="Search intake forms by name or email" oninput="filterIntakeLinkResults(${sessionId})">
     <div id="intakeLinkResults-${sessionId}">${intakeLinkPickerResultsHtml(sessionId, '')}</div>
+  </div>`;
+}
+// How alike two names are: 4 same name, 2 same last name, 1 same first
+// name, else 0. Used to put likely matches first in both pickers.
+function nameMatchScore(a, b){
+  const pa = String(a||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const pb = String(b||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(!pa.length || !pb.length) return 0;
+  if(pa.join(' ')===pb.join(' ')) return 4;
+  if(pa.length>1 && pb.length>1 && pa[pa.length-1]===pb[pb.length-1]) return 2;
+  if(pa[0]===pb[0]) return 1;
+  return 0;
+}
+// The record a person's intake form is stored on: their unplaced Waiting /
+// Pre-Intake entry if they have one, else their first session (Session #1).
+// Every session of theirs shows it (personIntakeId), My FPHM finds it on any
+// of their sessions, and the statistics follow the chain back to Session #1.
+function personAnchorSession(name){
+  const key = String(name||'').trim().toLowerCase();
+  const mine = sessions.filter(s=>!isGroupAppt(s.apptType) && String(s.recipName||'').trim().toLowerCase()===key);
+  if(!mine.length) return null;
+  const waiting = mine.find(s=>s.status==='Waiting');
+  if(waiting) return waiting;
+  return mine.slice().sort((a,b)=>(a.date||a.added||'9').localeCompare(b.date||b.added||'9'))[0];
+}
+// Intake Forms > To link: "Link to a person" picker on each form's card, for
+// people who are already past the Waiting List (e.g. completed sessions),
+// where there's no Waiting card to link from (2027-01-01, Andrew).
+let intakePersonPickerFor = null;
+window.toggleIntakePersonPicker = function(intakeId){
+  intakePersonPickerFor = intakePersonPickerFor===intakeId ? null : intakeId;
+  renderIntake();
+  setTimeout(()=>{ const el = document.getElementById('intakePersonSearch-'+intakeId); if(el) el.focus({preventScroll:true}); }, 0);
+};
+window.filterIntakePersonResults = function(intakeId){
+  const input = document.getElementById('intakePersonSearch-'+intakeId);
+  const box = document.getElementById('intakePersonResults-'+intakeId);
+  if(input && box) box.innerHTML = intakePersonResultsHtml(intakeId, input.value);
+};
+function intakePersonResultsHtml(intakeId, query){
+  const form = intakeResponses.find(i=>i.id===intakeId);
+  const q = (query||'').trim().toLowerCase();
+  const byName = new Map();
+  sessions.forEach(s=>{
+    if(isGroupAppt(s.apptType) || !String(s.recipName||'').trim()) return;
+    const key = s.recipName.trim().toLowerCase();
+    if(!byName.has(key)) byName.set(key, { name: s.recipName.trim(), list: [] });
+    byName.get(key).list.push(s);
+  });
+  const email = form && form.recipEmail ? form.recipEmail.toLowerCase() : '';
+  const people = [...byName.values()]
+    .filter(p => personIntakeIdByName(p.name)==null)
+    .map(p => ({ ...p, score: nameMatchScore(form ? form.recipName : '', p.name) + (email && p.list.some(s=>String(s.recipContact||'').toLowerCase().includes(email)) ? 3 : 0),
+      last: p.list.map(s=>s.date||'').sort().pop() || '' }))
+    .filter(p => q ? p.name.toLowerCase().includes(q) : p.score>0)
+    .sort((a,b)=> (b.score-a.score) || b.last.localeCompare(a.last))
+    .slice(0, 8);
+  if(!people.length) return `<p class="helptext">${q ? 'Nobody by that name without an intake form.' : 'No likely matches by name. Type a name to search.'}</p>`;
+  return people.map(p=>{
+    const done = p.list.filter(s=>s.status==='Completed').length;
+    const waiting = p.list.some(s=>s.status==='Waiting');
+    const bits = [done ? `${done} completed session${done===1?'':'s'}` : '', waiting ? 'on the Waiting List' : '', p.last ? 'last ' + fmtShort(p.last) : ''].filter(Boolean).join(' · ');
+    const anchor = personAnchorSession(p.name);
+    return `<div class="intake-link-result">
+      <span>${!q && p.score>0 ? '<span class="tag">Likely match</span> ' : ''}${escapeHtml(p.name)} <span class="helptext">${escapeHtml(bits)}</span></span>
+      <button type="button" class="btn secondary" onclick="linkIntakeToPerson(${intakeId},${anchor.id})">Link</button>
+    </div>`;
+  }).join('');
+}
+window.linkIntakeToPerson = async function(intakeId, sessionId){
+  const form = intakeResponses.find(i=>i.id===intakeId);
+  const s = sessions.find(x=>x.id===sessionId);
+  if(!form || !s) return;
+  const differs = form.recipName && form.recipName.trim().toLowerCase()!==s.recipName.trim().toLowerCase();
+  const ok = await askConfirm(`Link ${form.recipName ? form.recipName+'’s' : 'this'} intake form to ${s.recipName}?`
+    + (differs ? ' The names are different, so check it is the same person.' : ''), {confirmLabel:'Link', danger:false});
+  if(!ok) return;
+  intakePersonPickerFor = null;
+  await linkIntakeForm(sessionId, intakeId);
+};
+function intakePersonPickerHtml(i){
+  const open = intakePersonPickerFor===i.id;
+  return `<div class="intake-link-block">
+    <div>Link this form to a person in the Scheduler. People with the same or a similar name are listed first.</div>
+    <div class="toolbar" style="margin-top:8px;">
+      <button type="button" class="btn${open?' secondary':''}" onclick="toggleIntakePersonPicker(${i.id})">${open?'Close':'Link to a person'}</button>
+    </div>
+    ${open ? `<div class="intake-link-picker">
+      <input type="text" id="intakePersonSearch-${i.id}" placeholder="Search people by name" aria-label="Search people by name" oninput="filterIntakePersonResults(${i.id})">
+      <div id="intakePersonResults-${i.id}">${intakePersonResultsHtml(i.id, '')}</div>
+    </div>` : ''}
   </div>`;
 }
 // Shown on a Booked slot's card and on each Waiting/Unplaced Candidates
@@ -8702,10 +8807,12 @@ function renderEarlierNotes(s){
 // recipient's Completed Sessions card - the same pair ministers get in My
 // FPHM (2026-10-29, at the user's request). Intake = the form staff linked
 // to one of this recipient's sessions; notes = every saved note for them.
-function recipientLinksRowFor(name){
+function recipientLinksRowFor(name, opts){
   const key = (name||'').trim().toLowerCase();
   const linkedId = sessions.filter(s=>s.recipName.trim().toLowerCase()===key).map(s=>s.intakeResponseId).find(id=>id!=null);
-  const intake = linkedId!=null ? intakeResponses.find(i=>i.id===linkedId) : null;
+  // The Completed card shows its own intake link block (View / Change /
+  // Unlink, or Link), so it asks for the notes button only.
+  const intake = linkedId!=null && !(opts&&opts.noIntake) ? intakeResponses.find(i=>i.id===linkedId) : null;
   const notes = notesForRecipient(name);
   const hasNotes = notes.length || callNotesForRecipient(name).length;
   if(!intake && !hasNotes) return '';
@@ -10605,6 +10712,9 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.8', items: [
+    'New: you can link an intake form to someone who has already had sessions. On Past > By recipient (Completed Sessions), each person\'s card shows their intake form, or a likely match to link, or Search & link. On Intake Forms > To link, each form has "Link to a person", which lists people with the same or a similar name first. The linked form then shows as View intake form in My FPHM and counts in Statistics (church and so on).'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.7', items: [
     'Changed: notes written with the old Session Notes form also say "Main prayer need" when you open them to edit.'
   ]},
@@ -10620,16 +10730,16 @@ const CHANGE_LOG = [
     'New: an "Asked for, not received so far" column, and notes explaining physical healing and deliverance during inner healing. All of this is in the Word files too.',
     'Fixed: editing a session no longer drops its link to the session before it, and a session booked from the Waiting List or typed without picking the name is linked to the person\'s last session. The report also links older sessions saved without one.'
   ]},
-  { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
-    'Changed: the New look is now the only look. The New look / Classic switch is gone from the top of the screen and from More on phones.',
-    'Changed (My FPHM): prayer ministers get the New look too: plain tabs (a bar along the bottom on phones), Completed Sessions is now Schedule > Past, and Blackout Dates is called Time off.'
-  ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
 // five most recent versions; at each promotion, anything beyond the newest
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
+    'Changed: the New look is now the only look. The New look / Classic switch is gone from the top of the screen and from More on phones.',
+    'Changed (My FPHM): prayer ministers get the New look too: plain tabs (a bar along the bottom on phones), Completed Sessions is now Schedule > Past, and Blackout Dates is called Time off.'
+  ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.2', items: [
     'Fixed: intake forms filled in before the church questions were reworded now show those two answers with their original questions ("Do you presently attend a church?" then "What church?"), so an old "Yes" no longer appears under "Which church?". Newer forms are unchanged.'
   ]},

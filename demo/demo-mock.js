@@ -154,6 +154,11 @@
   sessions.find(s=>s.id===waiting[4]).fields.IntakeLinkSentAt = dt(addDays(today,-1),'15:00');
   mkIntake(recipients[44],'InProgress',1); mkIntake(recipients[45],'InProgress',2); mkIntake(recipients[46],'Submitted',60);
   intake[intake.length-1].fields.Status = 'Archived';
+  // Two submitted forms for people who have only completed sessions, not
+  // linked yet, to try linking from Past > By recipient or Intake Forms >
+  // To link: one under the same name, one under a different first name.
+  mkIntake(recipients[3],'Submitted',40);
+  mkIntake('Sam ' + recipients[7].split(' ').slice(1).join(' '),'Submitted',35);
 
   // ---- 2027 monthly-summary sample (Part 2 of Peter's spec) -------------
   // Hand-made people so "Prayer asked for and received" on the Statistics
