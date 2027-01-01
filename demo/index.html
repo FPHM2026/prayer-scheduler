@@ -1106,7 +1106,7 @@
   @media print{ #nlNav,#nlSub,#nlSettingsMenu,#nlSetHead,#nlMore,.look-switch{display:none!important;} }
 </style>
 </head>
-<body>
+<body class="newlook">
 
 <div id="previewModeBanner" role="status">
   🎬 <strong>DEMO</strong> — sample data only. Every name here is invented; nothing is saved or sent, and a reload resets it.
@@ -1126,11 +1126,6 @@
     <span class="version-tag" id="versionTagHeader"></span>
   </div>
   <div class="hdr-actions">
-    <!-- New look / Classic switch (2026-12-13). Saved per device. -->
-    <div class="look-switch" role="group" aria-label="Choose the look">
-      <button type="button" data-look="new" aria-pressed="false">New look</button>
-      <button type="button" data-look="classic" aria-pressed="true">Classic</button>
-    </div>
     <div class="text-size" role="group" aria-label="Text size">
       <span>Text <span data-tsval>100%</span></span>
       <button type="button" data-ts="-1" aria-label="Smaller text">A&minus;</button>
@@ -1582,7 +1577,6 @@
     <div class="nl-more-item nl-more-ts" role="group" aria-label="Text size"><span>Text size</span><button type="button" data-ts="-1" aria-label="Smaller text">A&minus;</button><span data-tsval>100%</span><button type="button" data-ts="1" aria-label="Larger text">A+</button></div>
     <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnRefreshData').click()">Refresh data<small id="nlMoreRefreshed"></small></button>
     <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);document.getElementById('btnSignOut').click()">Sign out or switch user<small id="nlMoreWho"></small></button>
-    <button type="button" class="nl-more-item" onclick="nlMoreOpen(false);setLook('classic')">Switch to the Classic look<small>The old tabs. You can come back from the New look / Classic switch at the top.</small></button>
   </div>
 </div>
 
@@ -1850,7 +1844,7 @@
 <script>
 // Bump this string every time you publish a change — open tabs poll for it
 // and prompt the user to reload once it no longer matches what's deployed.
-const APP_VERSION = "2027-01-01.3";
+const APP_VERSION = "2027-01-01.4";
 document.querySelectorAll('.version-tag').forEach(el => el.textContent = 'v' + APP_VERSION);
 
 /* =========================================================================
@@ -10657,11 +10651,15 @@ async function downloadStatDocx(leaders){
    back in sync at that point.
 ========================================================================= */
 const CHANGE_LOG = [
-  { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
+  { date: 'Jan 1, 2027', version: '2027-01-01.4', items: [
     'New (Statistics > Prayer asked for and received): people by sex, people by church (each Creekside campus, campus unknown for older intake forms, another church, no church, no intake form), and how many sessions used deliverance, inner healing and physical healing prayer.',
     'New: what people asked for now also shows for a single month, with the year to date beside each line. Longer ranges list the other churches by name.',
     'New: an "Asked for, not received so far" column, and notes explaining physical healing and deliverance during inner healing. All of this is in the Word files too.',
     'Fixed: editing a session no longer drops its link to the session before it, and a session booked from the Waiting List or typed without picking the name is linked to the person\'s last session. The report also links older sessions saved without one.'
+  ]},
+  { date: 'Jan 1, 2027', version: '2027-01-01.3', items: [
+    'Changed: the New look is now the only look. The New look / Classic switch is gone from the top of the screen and from More on phones.',
+    'Changed (My FPHM): prayer ministers get the New look too: plain tabs (a bar along the bottom on phones), Completed Sessions is now Schedule > Past, and Blackout Dates is called Time off.'
   ]},
   { date: 'Jan 1, 2027', version: '2027-01-01.2', items: [
     'Fixed: intake forms filled in before the church questions were reworded now show those two answers with their original questions ("Do you presently attend a church?" then "What church?"), so an old "Yes" no longer appears under "Which church?". Newer forms are unchanged.'
@@ -10671,10 +10669,6 @@ const CHANGE_LOG = [
   ]},
   { date: 'Dec 31, 2026', version: '2026-12-31.3', items: [
     'Changed: the built-in backup copy of the intake questions now matches the live form. The church questions keep their old places ("Which church do you attend?" and "Which church?"), so a form filled in from the backup stores its answers in the same place as one from the live form.'
-  ]},
-  { date: 'Dec 31, 2026', version: '2026-12-31.2', items: [
-    'New (Intake Forms > Edit Questions): a "Don\'t ask this any more" tick on each question. The public form stops asking it, but answers on forms already filled in still show. Use it instead of Delete for a question people have already answered, such as the old church questions.',
-    'Changed: the built-in backup copy of the intake questions (used only if the saved questions can\'t be loaded) now asks "Which church do you attend?" with the Creekside campuses, and "Which church?" for another church.'
   ]}
 ];
 // Older entries, newest first. The Recent tab (CHANGE_LOG above) holds the
@@ -10682,6 +10676,10 @@ const CHANGE_LOG = [
 // five moves here rather than being deleted - see the block comment above
 // for the maintenance rule.
 const CHANGE_LOG_ARCHIVE = [
+  { date: 'Dec 31, 2026', version: '2026-12-31.2', items: [
+    'New (Intake Forms > Edit Questions): a "Don\'t ask this any more" tick on each question. The public form stops asking it, but answers on forms already filled in still show. Use it instead of Delete for a question people have already answered, such as the old church questions.',
+    'Changed: the built-in backup copy of the intake questions (used only if the saved questions can\'t be loaded) now asks "Which church do you attend?" with the Creekside campuses, and "Which church?" for another church.'
+  ]},
   { date: 'Dec 31, 2026', version: '2026-12-31.1', items: [
     'New (Intake Forms > Edit Questions): questions can be used by reports, like on the intake call form. A "Reports: church attended" card picks the "Which church do you attend?" question; after Save changes it is locked (it can\'t be deleted, its answer type is fixed and its choices can\'t be changed) and required. It shows a "Used by reports" tag.',
     'New (Statistics): until that is done, the "Prayer asked for and received" section shows a note that the intake form has no church question marked for reports yet.'
@@ -11546,11 +11544,9 @@ function applyTextScale(i){
 })();
 
 (function nlInit(){
-  document.querySelectorAll('.look-switch [data-look]').forEach(b=>b.addEventListener('click', ()=>setLook(b.dataset.look)));
-  let look = 'classic';
-  try{ look = localStorage.getItem(NL_LOOK_KEY) || 'classic'; }catch(e){}
-  setLook(look, true);
-  if(look==='new') schedFilter = 'slots';
+  // 2027-01-01.3: the New look is the only look (Andrew). No Classic switch.
+  setLook('new', true);
+  schedFilter = 'slots';
   document.addEventListener('click', e=>{ const d = e.target.closest && e.target.closest('details.nl-menu'); nlCloseMenus(d); });
   document.addEventListener('keydown', e=>{
     if(e.key==='Escape'){ nlCloseMenus(); nlMoreOpen(false); return; }
